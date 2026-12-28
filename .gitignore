@@ -1,0 +1,21 @@
+# Sırlar
+.env
+.env.*
+!.env.example
+
+# Derleme çıktıları
+/bin/
+*.exe
+*.test
+*.out
+node_modules/
+dist/
+
+# Editör ve işletim sistemi
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Kişisel Claude Code ayarları
+.claude/settings.local.json
