@@ -55,3 +55,15 @@ func TestMockAnswersPassVerification(t *testing.T) {
 		})
 	}
 }
+
+func TestMockReportsABriefItCannotRead(t *testing.T) {
+	const brief = "Paris'teki müşterilerimize selam gönder"
+
+	got, err := compose.NewSegmentComposer(Model{}, fixedVocabulary{}).Compose(t.Context(), brief)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !reflect.DeepEqual(got.Unsupported, []string{brief}) {
+		t.Errorf("got unsupported %q, want the whole brief", got.Unsupported)
+	}
+}

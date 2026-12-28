@@ -18,9 +18,10 @@ import (
 const defaultWithinDays = 30
 
 var (
-	cartWords    = regexp.MustCompile(`(?i)sepet`)
-	noOrderWords = regexp.MustCompile(`(?i)(satın almayan|alışveriş yapmayan|sipariş vermeyen)`)
-	period       = regexp.MustCompile(`(?i)son (\d{1,3}) gün`)
+	everyoneWords = regexp.MustCompile(`(?i)(herkes|tüm müşteri|bütün müşteri)`)
+	cartWords     = regexp.MustCompile(`(?i)sepet`)
+	noOrderWords  = regexp.MustCompile(`(?i)(satın almayan|alışveriş yapmayan|sipariş vermeyen)`)
+	period        = regexp.MustCompile(`(?i)son (\d{1,3}) gün`)
 )
 
 // Model understands only a few Turkish phrases. Its answers go through the
@@ -47,9 +48,15 @@ func (Model) ProposeSegment(_ context.Context, request compose.SegmentRequest) (
 	if noOrderWords.MatchString(request.Brief) {
 		conditions = append(conditions, segment.Orders{Count: segment.AtMost(0), WithinDays: withinDays})
 	}
+
+	unsupported := []string{}
+	if len(conditions) == 0 && !everyoneWords.MatchString(request.Brief) {
+		// No conditions means "everyone", which must never be a guess.
+		unsupported = append(unsupported, request.Brief)
+	}
 	return json.Marshal(compose.SegmentProposal{
 		Rule:        segment.Rule{Conditions: conditions},
-		Unsupported: []string{},
+		Unsupported: unsupported,
 	})
 }
 
