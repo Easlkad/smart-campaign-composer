@@ -6,7 +6,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -24,11 +26,12 @@ var segmentPrompt string
 type Model struct {
 	client anthropic.Client
 	name   string
+	logger *slog.Logger
 }
 
-func New(apiKey, modelName string, options ...option.RequestOption) *Model {
+func New(apiKey, modelName string, logger *slog.Logger, options ...option.RequestOption) *Model {
 	options = append([]option.RequestOption{option.WithAPIKey(apiKey)}, options...)
-	return &Model{client: anthropic.NewClient(options...), name: modelName}
+	return &Model{client: anthropic.NewClient(options...), name: modelName, logger: logger}
 }
 
 // segmentInput is encoded as JSON, so quotes or tags inside the brief cannot
@@ -55,6 +58,7 @@ func (m *Model) askForJSON(ctx context.Context, systemPrompt string, input any, 
 		return nil, fmt.Errorf("encode input: %w", err)
 	}
 
+	startedAt := time.Now()
 	message, err := m.client.Messages.New(ctx, anthropic.MessageNewParams{
 		Model:     m.name,
 		MaxTokens: maxTokens,
@@ -70,7 +74,21 @@ func (m *Model) askForJSON(ctx context.Context, systemPrompt string, input any, 
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", compose.ErrModelUnavailable, err)
 	}
+	m.logAnswer(ctx, message, time.Since(startedAt))
 	return readAnswer(message)
+}
+
+// logAnswer leaves out the brief and the answer: they belong to the customer.
+// The message ID identifies the call when talking to Anthropic support.
+func (m *Model) logAnswer(ctx context.Context, message *anthropic.Message, duration time.Duration) {
+	m.logger.InfoContext(ctx, "claude answered",
+		"message_id", message.ID,
+		"model", message.Model,
+		"stop_reason", message.StopReason,
+		"input_tokens", message.Usage.InputTokens,
+		"output_tokens", message.Usage.OutputTokens,
+		"duration_ms", duration.Milliseconds(),
+	)
 }
 
 func readAnswer(message *anthropic.Message) ([]byte, error) {

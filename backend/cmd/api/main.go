@@ -38,7 +38,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	model, modelName := newModel(cfg)
+	model, modelName := newModel(cfg, logger)
 	logger.Info("llm selected", "llm", modelName)
 
 	segments := postgres.NewSegments(pool)
@@ -57,11 +57,11 @@ func run(ctx context.Context, logger *slog.Logger) error {
 }
 
 // newModel falls back to the mock, so the application runs without an API key.
-func newModel(cfg config.API) (compose.SegmentModel, string) {
+func newModel(cfg config.API, logger *slog.Logger) (compose.SegmentModel, string) {
 	if cfg.AnthropicAPIKey == "" {
 		return mock.Model{}, "mock"
 	}
-	return claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel), cfg.AnthropicModel
+	return claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, logger), cfg.AnthropicModel
 }
 
 // serve blocks until the server fails or ctx is cancelled, then lets

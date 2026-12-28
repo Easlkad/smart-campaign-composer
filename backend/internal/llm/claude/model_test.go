@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -56,7 +57,7 @@ func newTestModel(t *testing.T, stopReason string) (*Model, *sentRequest) {
 		})
 	}))
 	t.Cleanup(server.Close)
-	return New("test-key", "test-model", option.WithBaseURL(server.URL)), sent
+	return New("test-key", "test-model", slog.New(slog.DiscardHandler), option.WithBaseURL(server.URL)), sent
 }
 
 func TestProposeSegmentReturnsOnlyTheAnswerText(t *testing.T) {
