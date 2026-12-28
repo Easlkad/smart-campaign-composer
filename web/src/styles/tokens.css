@@ -1,0 +1,24 @@
+/* Every color and size of the application. Components use only these. */
+:root {
+  --color-background: #f6f6f4;
+  --color-surface: #ffffff;
+  --color-text: #1d2125;
+  --color-text-muted: #5d6570;
+  --color-border: #d9dce0;
+  --color-primary: #1f5f56;
+  --color-primary-hover: #184b44;
+  --color-on-primary: #ffffff;
+  --color-warning-text: #7a4b00;
+  --color-warning-surface: #fff4dc;
+  --color-danger-text: #9b1c1c;
+  --color-danger-surface: #fdecec;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 40px;
+
+  --radius: 8px;
+  --page-width: 760px;
+}

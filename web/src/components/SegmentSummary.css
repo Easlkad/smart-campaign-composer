@@ -1,0 +1,44 @@
+.summary {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.unsupported {
+  padding-left: var(--space-4);
+}
+
+.condition {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.condition dt,
+.audience dt {
+  color: var(--color-text-muted);
+}
+
+.audience {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
+
+.audience dt {
+  font-size: 0.875rem;
+}
+
+.audience dd {
+  font-size: 1.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .condition {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
