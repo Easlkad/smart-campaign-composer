@@ -1,0 +1,21 @@
+[EN] 200
+  [{"cities":["İstanbul"],"type":"city"},{"count":{"min":1},"type":"carts","within_days":30},{"count":{"max":0},"type":"orders","within_days":30}]
+  unsupported [] total 407
+[ES] 200
+  [{"cities":["İstanbul"],"type":"city"},{"count":{"min":1},"type":"carts","within_days":30},{"count":{"max":0},"type":"orders","within_days":30}]
+  unsupported [] total 407
+[DE] 200
+  [{"cities":["İstanbul"],"type":"city"},{"count":{"min":1},"type":"carts","within_days":30},{"count":{"max":0},"type":"orders","within_days":30}]
+  unsupported [] total 407
+[AR] 200
+  [{"cities":["İstanbul"],"type":"city"},{"count":{"min":1},"type":"carts","within_days":30},{"count":{"max":0},"type":"orders","within_days":30}]
+  unsupported [] total 407
+[EN kategori] 200
+  [{"cities":["İzmir"],"type":"city"},{"category":"Ayakkabı","count":{"min":2},"type":"orders","within_days":90}]
+  unsupported [] total 15
+[ES desteklenmeyen] 200
+  [{"category":"Kozmetik","count":{"min":1},"type":"orders","within_days":30}]
+  unsupported ["Mujeres de 25 a 35 años"] total 210
+[karışık] 200
+  [{"cities":["Ankara"],"type":"city"},{"days":{"max":30},"type":"membership"}]
+  unsupported [] total 21

@@ -1,0 +1,26 @@
+OK   Son 2 haftada sepetine giyim ürünü atanlara hatırlatma 
+       [{"category":"Giyim","count":{"min":1},"type":"carts","within_days":14}] []
+OK   Geçen ay elektronik ürün alan müşterilere aksesuar öner 
+       [{"category":"Elektronik","count":{"min":1},"type":"orders","within_days":30}] []
+OK   Son 45 günde spor ürünü satın almış olanlara teşekkür et 
+       [{"category":"Spor","count":{"min":1},"type":"orders","within_days":45}] []
+OK   Son 2 haftada sepetine giyim ürünü atanlara hatırlatma 
+       [{"category":"Giyim","count":{"min":1},"type":"carts","within_days":14}] []
+OK   Geçen ay elektronik ürün alan müşterilere aksesuar öner 
+       [{"category":"Elektronik","count":{"min":1},"type":"orders","within_days":30}] []
+OK   Son 3 ayda alışveriş yapan Bursalılara sadakat kuponu 
+       [{"cities":["Bursa"],"type":"city"},{"count":{"min":1},"type":"orders","within_days":90}] []
+OK   Son 3 ayda alışveriş yapan Bursalılara sadakat kuponu 
+       [{"cities":["Bursa"],"type":"city"},{"count":{"min":1},"type":"orders","within_days":90}] []
+OK   Son 45 günde spor ürünü satın almış olanlara teşekkür et 
+       [{"category":"Spor","count":{"min":1},"type":"orders","within_days":45}] []
+OK   Son 1 ayda kozmetik alanlara parfüm indirimi 
+       [{"category":"Kozmetik","count":{"min":1},"type":"orders","within_days":30}] []
+OK   Son 1 ayda kozmetik alanlara parfüm indirimi 
+       [{"category":"Kozmetik","count":{"min":1},"type":"orders","within_days":30}] []
+OK   Sepetinde ev ürünü bırakıp almayanlara %10 indirim, son 20 gün 
+       [{"category":"Ev","count":{"min":1},"type":"carts","within_days":20},{"category":"Ev","count":{"max":0},"type":"orders","within_days":20}] []
+OK   Sepetinde ev ürünü bırakıp almayanlara %10 indirim, son 20 gün 
+       [{"category":"Ev","count":{"min":1},"type":"carts","within_days":20},{"category":"Ev","count":{"max":0},"type":"orders","within_days":20}] []
+
+12/12

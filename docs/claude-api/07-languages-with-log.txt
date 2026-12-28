@@ -1,0 +1,28 @@
+[EN] 200
+  Remind customers in Istanbul who added something to their cart in the last 30 days but didn't buy. 30% off.
+  [{"cities":["İstanbul"],"type":"city"},{"count":{"min":1},"type":"carts","within_days":30},{"count":{"max":0},"type":"orders","within_days":30}]
+  unsupported [] total 407
+[ES] 200
+  Envía un recordatorio a los clientes de Estambul que añadieron productos al carrito en los últimos 30 días pero no compraron.
+  [{"cities":["İstanbul"],"type":"city"},{"count":{"min":1},"type":"carts","within_days":30},{"count":{"max":0},"type":"orders","within_days":30}]
+  unsupported [] total 407
+[DE] 200
+  Kunden aus Istanbul, die in den letzten 30 Tagen etwas in den Warenkorb gelegt, aber nichts gekauft haben
+  [{"cities":["İstanbul"],"type":"city"},{"count":{"min":1},"type":"carts","within_days":30},{"count":{"max":0},"type":"orders","within_days":30}]
+  unsupported [] total 407
+[AR] 200
+  أرسل تذكيرًا لعملاء إسطنبول الذين أضافوا منتجات إلى السلة خلال آخر 30 يومًا ولم يشتروا
+  [{"cities":["İstanbul"],"type":"city"},{"count":{"min":1},"type":"carts","within_days":30},{"count":{"max":0},"type":"orders","within_days":30}]
+  unsupported [] total 407
+[EN kategori] 200
+  Customers in Izmir who bought shoes at least twice in the last 3 months
+  [{"cities":["İzmir"],"type":"city"},{"category":"Ayakkabı","count":{"min":2},"type":"orders","within_days":90}]
+  unsupported [] total 15
+[ES desteklenmeyen] 200
+  Mujeres de 25 a 35 años que compraron cosméticos en el último mes
+  [{"category":"Kozmetik","count":{"min":1},"type":"orders","within_days":30}]
+  unsupported ["Mujeres","de 25 a 35 años"] total 210
+[karışık] 200
+  Ankara'daki new members, son 30 gün içinde join olanlar
+  [{"cities":["Ankara"],"type":"city"},{"days":{"max":30},"type":"membership"}]
+  unsupported [] total 21

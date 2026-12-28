@@ -6,6 +6,7 @@ Pazarlamacının brief'ini Claude ile segment kuralına ve SMS/email içeriğine
 - Küçük adımlarla ilerle. Her adımda diff'i göster, kullanıcı onaylamadan commit atma.
 - Commit'ler küçük ve tek bir anlamlı değişiklik içerir. Squash, rebase ve force push yasak.
 - Tasarım kararı veya tradeoff çıkarsa seçenekleri ve önerini sun, kararı kullanıcı verir. Karar `DECISIONS.md`'ye işlenir.
+- Gerçek Claude API'siyle yapılan denemelerin ham çıktısını ve log'unu `docs/claude-api/` altına koy. Kanıtı olmayan iddia yazma.
 - Yeni bir kütüphane eklemeden önce alternatifleriyle karşılaştır ve onay al. Standart kütüphane de her zaman bir seçenektir.
 
 ## Kod kuralları

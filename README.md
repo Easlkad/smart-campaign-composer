@@ -1,0 +1,38 @@
+# Smart Campaign Composer
+
+Pazarlamacının doğal dille yazdığı brief'i Claude ile hedef kitleye ve SMS/email mesajlarına çeviren, onaydan sonra gönderip durumu canlı gösteren sistem. Go, Vue 3 ve Postgres kullanır.
+
+> Geliştirme sürüyor. Şu an brief'ten segment kuralı ve kişi sayısı üretiliyor; içerik, onay, gönderim ve arayüz henüz yok.
+
+## Kurulum
+Yalnızca Docker gerekir:
+
+```sh
+docker compose up --build
+```
+
+Veritabanı şeması ve 5.000 sahte müşteri kendiliğinden hazırlanır. API `http://localhost:18081` adresinde açılır.
+
+```sh
+curl http://localhost:18081/segments/compose \
+  -d '{"brief":"Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'\''daki kullanıcılar"}'
+```
+
+- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe kalıbı tanır, gerçek dil anlama yeteneği yoktur.
+- Gerçek Claude için `cp .env.example .env` yapıp `ANTHROPIC_API_KEY` değerini doldurun. Hangi modelin çalıştığını `GET /info` gösterir.
+- Portlar `.env` ile değiştirilebilir.
+- Seed tarihleri ilk kurulum anına göredir. Veritabanı uzun süre beklediyse "son 30 gün" kitleleri küçülür; `docker compose down -v` sıfırlar.
+
+## Testler
+
+```sh
+make test
+```
+
+`make` yoksa: `docker compose run --rm --build backend-test`. API key gerekmez; veritabanı testleri ayrı, geçici bir Postgres'te koşar.
+
+## Gerçek Claude API denemesi
+Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar, Anthropic mesaj ID'lerini içeren log ve bulduğumuz hata [docs/claude-api](docs/claude-api/README.md) altında.
+
+## Kararlar
+Önemli kararlar ve nedenleri [DECISIONS.md](DECISIONS.md) dosyasında.
