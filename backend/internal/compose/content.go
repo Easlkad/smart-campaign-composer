@@ -65,7 +65,7 @@ func NewContentComposer(model ContentModel, store ContentStore) *ContentComposer
 func (c *ContentComposer) Compose(
 	ctx context.Context, brief string, rule segment.Rule, onProgress func(ContentProgress) error,
 ) (ContentDraft, error) {
-	brief, err := cleanBrief(brief)
+	brief, err := CleanBrief(brief)
 	if err != nil {
 		return ContentDraft{}, err
 	}

@@ -136,3 +136,15 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 **Dönemler:** "Son 30 gün" onay anından geriye sayılır, onaydan sonraki hareketler de görülür. Böylece kuyruk uzadığında kimse yalnızca zaman geçti diye listeden düşmez.
 
 **Bedeli:** Gönderimden önce ek sorgu çalışır. Kontrol ile gönderim arasındaki kısa anda alışveriş yapan kişiye mesaj yine gidebilir.
+
+## 15. Onay: sunucuda taslak ve sürüm numarası
+
+**Karar:** Kampanya sunucuda taslak olarak durur, her düzenleme sürümünü artırır. Onay isteği hangi sürümü onayladığını söyler. Onay ile mesajların kuyruğa yazılması tek transaction'dır.
+
+**Çift onay:** Taslak, veritabanında tek koşullu `UPDATE` ile onaylanır. Aynı anda gelen ikinci istek satır kilidinde bekler, taslak kalmadığını görür ve yeni mesaj üretmeden aynı kampanyayı döner. Son güvence, `messages` tablosundaki kampanya + kişi + kanal tekilliğidir.
+
+**Eski metin:** Kampanya bu arada değiştiyse onay `409` ile reddedilir; kimse görmediği metni onaylamaz. Onaylanmış kampanya düzenlenemez.
+
+**Alternatif:** ID'yi tarayıcının üretip kampanyayı yalnızca onayda kaydetmek de çift tıklamayı çözerdi ve daha az kod isterdi. Ama taslak sayfa yenilenince kaybolur, iki sekmede hazırlanan aynı kampanya iki kez gidebilirdi.
+
+**Bedeli:** Sürüm çakışmasını arayüzün anlatması gerekir. Onaylanmayan taslaklar veritabanında birikir. Kullanıcı girişi olmadığı için onaylayan kişi kaydedilmez.

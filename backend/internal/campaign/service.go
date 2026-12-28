@@ -1,0 +1,93 @@
+package campaign
+
+import (
+	"context"
+	"fmt"
+
+	"smart-campaign-composer/internal/compose"
+	"smart-campaign-composer/internal/content"
+	"smart-campaign-composer/internal/segment"
+)
+
+// Store keeps campaigns. Its changes are atomic, also when several requests
+// arrive at the same time.
+type Store interface {
+	Create(ctx context.Context, brief string, draft Draft) (Campaign, error)
+	Get(ctx context.Context, id string) (Campaign, error)
+	// Update fails with ErrVersionConflict or ErrAlreadyApproved when the
+	// campaign is no longer the draft that the caller has read.
+	Update(ctx context.Context, id string, version int, draft Draft) (Campaign, error)
+	// Approve freezes the campaign and queues its messages. Approving the
+	// same version again changes nothing and returns the campaign.
+	Approve(ctx context.Context, id string, version int) (Campaign, error)
+}
+
+// Audience knows the customers.
+type Audience interface {
+	compose.VocabularySource
+	LongestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error)
+}
+
+type Service struct {
+	store    Store
+	audience Audience
+}
+
+func NewService(store Store, audience Audience) *Service {
+	return &Service{store: store, audience: audience}
+}
+
+// Create saves a draft. Its content may still have problems, which only
+// matter at the approval.
+func (s *Service) Create(ctx context.Context, brief string, draft Draft) (Campaign, error) {
+	brief, err := compose.CleanBrief(brief)
+	if err != nil {
+		return Campaign{}, err
+	}
+	if err := s.checkRule(ctx, draft.Rule); err != nil {
+		return Campaign{}, err
+	}
+	return s.store.Create(ctx, brief, draft)
+}
+
+func (s *Service) Get(ctx context.Context, id string) (Campaign, error) {
+	return s.store.Get(ctx, id)
+}
+
+func (s *Service) Update(ctx context.Context, id string, version int, draft Draft) (Campaign, error) {
+	if err := s.checkRule(ctx, draft.Rule); err != nil {
+		return Campaign{}, err
+	}
+	return s.store.Update(ctx, id, version, draft)
+}
+
+// Approve accepts exactly the version that the marketer has seen.
+func (s *Service) Approve(ctx context.Context, id string, version int) (Campaign, error) {
+	saved, err := s.store.Get(ctx, id)
+	if err != nil {
+		return Campaign{}, err
+	}
+	if saved.Version != version {
+		return Campaign{}, ErrVersionConflict
+	}
+	if saved.ApprovedAt != nil {
+		return saved, nil
+	}
+
+	longest, err := s.audience.LongestValues(ctx, saved.Rule)
+	if err != nil {
+		return Campaign{}, err
+	}
+	if err := saved.Content.Validate(longest); err != nil {
+		return Campaign{}, fmt.Errorf("%w: %w", ErrInvalidContent, err)
+	}
+	return s.store.Approve(ctx, id, version)
+}
+
+func (s *Service) checkRule(ctx context.Context, rule segment.Rule) error {
+	vocabulary, err := s.audience.Vocabulary(ctx)
+	if err != nil {
+		return err
+	}
+	return rule.Validate(vocabulary)
+}

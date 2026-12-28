@@ -67,7 +67,7 @@ func NewSegmentComposer(model SegmentModel, vocabulary VocabularySource) *Segmen
 // Compose gives the model one chance to correct an answer that fails
 // verification.
 func (c *SegmentComposer) Compose(ctx context.Context, brief string) (SegmentProposal, error) {
-	brief, err := cleanBrief(brief)
+	brief, err := CleanBrief(brief)
 	if err != nil {
 		return SegmentProposal{}, err
 	}
