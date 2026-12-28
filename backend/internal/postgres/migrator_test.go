@@ -1,22 +1,9 @@
 package postgres
 
-import (
-	"os"
-	"testing"
-)
+import "testing"
 
-// The database is disposable: this test drops every table in it.
 func TestMigrationsApplyAndRollBack(t *testing.T) {
-	databaseURL := os.Getenv("TEST_DATABASE_URL")
-	if databaseURL == "" {
-		t.Skip("TEST_DATABASE_URL is not set")
-	}
-
-	migrator, err := NewMigrator(databaseURL)
-	if err != nil {
-		t.Fatalf("create migrator: %v", err)
-	}
-	defer migrator.Close()
+	migrator := newTestMigrator(t)
 
 	if _, err := migrator.Up(t.Context()); err != nil {
 		t.Fatalf("apply migrations: %v", err)

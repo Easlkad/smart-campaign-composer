@@ -1,0 +1,47 @@
+// Command seed fills an empty database with fake customers and exits.
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"time"
+
+	"smart-campaign-composer/internal/config"
+	"smart-campaign-composer/internal/postgres"
+	"smart-campaign-composer/internal/process"
+	"smart-campaign-composer/internal/seed"
+)
+
+const (
+	randomSeed    = 2026
+	customerCount = 5000
+)
+
+func main() { process.Main(run) }
+
+func run(ctx context.Context, logger *slog.Logger) error {
+	databaseURL, err := config.DatabaseURL(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+
+	pool, err := postgres.Connect(ctx, databaseURL)
+	if err != nil {
+		return fmt.Errorf("connect to postgres: %w", err)
+	}
+	defer pool.Close()
+
+	dataset := seed.Generate(randomSeed, time.Now(), customerCount)
+	inserted, err := postgres.InsertSeed(ctx, pool, dataset)
+	if err != nil {
+		return fmt.Errorf("insert seed: %w", err)
+	}
+	if !inserted {
+		logger.Info("seed skipped, database already has customers")
+		return nil
+	}
+	logger.Info("seed inserted", "customers", len(dataset.Customers), "orders", len(dataset.Orders))
+	return nil
+}
