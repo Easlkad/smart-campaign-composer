@@ -50,6 +50,8 @@ func describeError(err error) (int, apiError) {
 		return http.StatusConflict, apiError{Code: "version_conflict", Message: campaign.ErrVersionConflict.Error()}
 	case errors.Is(err, campaign.ErrAlreadyApproved):
 		return http.StatusConflict, apiError{Code: "already_approved", Message: campaign.ErrAlreadyApproved.Error()}
+	case errors.Is(err, campaign.ErrUnclearSegment):
+		return http.StatusUnprocessableEntity, apiError{Code: "unclear_segment", Message: campaign.ErrUnclearSegment.Error()}
 	case errors.Is(err, campaign.ErrNoRecipients):
 		return http.StatusUnprocessableEntity, apiError{Code: "no_recipients", Message: campaign.ErrNoRecipients.Error()}
 	case hasProblems && !errors.Is(err, compose.ErrUnusableAnswer):

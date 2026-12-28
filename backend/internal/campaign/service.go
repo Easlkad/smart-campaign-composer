@@ -12,7 +12,7 @@ import (
 // Store keeps campaigns. Its changes are atomic, also when several requests
 // arrive at the same time.
 type Store interface {
-	Create(ctx context.Context, brief string, draft Draft) (Campaign, error)
+	Create(ctx context.Context, origin Origin, draft Draft) (Campaign, error)
 	Get(ctx context.Context, id string) (Campaign, error)
 	// Update fails with ErrVersionConflict or ErrAlreadyApproved when the
 	// campaign is no longer the draft that the caller has read.
@@ -39,15 +39,16 @@ func NewService(store Store, audience Audience) *Service {
 
 // Create saves a draft. Its content may still have problems, which only
 // matter at the approval.
-func (s *Service) Create(ctx context.Context, brief string, draft Draft) (Campaign, error) {
-	brief, err := compose.CleanBrief(brief)
+func (s *Service) Create(ctx context.Context, origin Origin, draft Draft) (Campaign, error) {
+	brief, err := compose.CleanBrief(origin.Brief)
 	if err != nil {
 		return Campaign{}, err
 	}
+	origin.Brief = brief
 	if err := s.checkRule(ctx, draft.Rule); err != nil {
 		return Campaign{}, err
 	}
-	return s.store.Create(ctx, brief, draft)
+	return s.store.Create(ctx, origin, draft)
 }
 
 func (s *Service) Get(ctx context.Context, id string) (Campaign, error) {
@@ -72,6 +73,10 @@ func (s *Service) Approve(ctx context.Context, id string, version int) (Campaign
 	}
 	if saved.ApprovedAt != nil {
 		return saved, nil
+	}
+
+	if len(saved.Rule.Conditions) == 0 && len(saved.Unsupported) > 0 {
+		return Campaign{}, ErrUnclearSegment
 	}
 
 	longest, err := s.audience.LongestValues(ctx, saved.Rule)

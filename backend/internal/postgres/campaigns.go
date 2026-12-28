@@ -12,7 +12,7 @@ import (
 	"smart-campaign-composer/internal/campaign"
 )
 
-const campaignColumns = `id::text, brief, rule, sms, email_subject, email_body, version, created_at, approved_at`
+const campaignColumns = `id::text, brief, unsupported, rule, sms, email_subject, email_body, version, created_at, approved_at`
 
 // Campaigns implements campaign.Store.
 type Campaigns struct {
@@ -23,14 +23,14 @@ func NewCampaigns(pool *pgxpool.Pool) *Campaigns {
 	return &Campaigns{pool: pool}
 }
 
-func (c *Campaigns) Create(ctx context.Context, brief string, draft campaign.Draft) (campaign.Campaign, error) {
+func (c *Campaigns) Create(ctx context.Context, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error) {
 	const query = `
-		INSERT INTO campaigns (brief, rule, sms, email_subject, email_body)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO campaigns (brief, unsupported, rule, sms, email_subject, email_body)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING ` + campaignColumns
 
 	created, err := scanCampaign(c.pool.QueryRow(ctx, query,
-		brief, draft.Rule, draft.Content.SMS, draft.Content.EmailSubject, draft.Content.EmailBody))
+		origin.Brief, origin.Unsupported, draft.Rule, draft.Content.SMS, draft.Content.EmailSubject, draft.Content.EmailBody))
 	if err != nil {
 		return campaign.Campaign{}, fmt.Errorf("create campaign: %w", err)
 	}
@@ -173,7 +173,7 @@ func queueMessages(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) e
 
 func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
-	err := row.Scan(&c.ID, &c.Brief, &c.Rule, &c.Content.SMS, &c.Content.EmailSubject, &c.Content.EmailBody,
+	err := row.Scan(&c.ID, &c.Brief, &c.Unsupported, &c.Rule, &c.Content.SMS, &c.Content.EmailSubject, &c.Content.EmailBody,
 		&c.Version, &c.CreatedAt, &c.ApprovedAt)
 	return c, err
 }

@@ -12,7 +12,7 @@ import (
 )
 
 type CampaignService interface {
-	Create(ctx context.Context, brief string, draft campaign.Draft) (campaign.Campaign, error)
+	Create(ctx context.Context, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error)
 	Get(ctx context.Context, id string) (campaign.Campaign, error)
 	Update(ctx context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error)
 	Approve(ctx context.Context, id string, version int) (campaign.Campaign, error)
@@ -38,7 +38,7 @@ func (r draftRequest) draft() (campaign.Draft, error) {
 }
 
 type createCampaignRequest struct {
-	Brief string `json:"brief"`
+	campaign.Origin
 	draftRequest
 }
 
@@ -62,7 +62,12 @@ func (h campaignHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, err)
 		return
 	}
-	created, err := h.service.Create(r.Context(), request.Brief, draft)
+	if request.Unsupported == nil {
+		// The person who approves would not learn what the rule is missing.
+		writeInvalidJSON(w, errors.New("unsupported is required"))
+		return
+	}
+	created, err := h.service.Create(r.Context(), request.Origin, draft)
 	h.respond(w, r, http.StatusCreated, created, err)
 }
 

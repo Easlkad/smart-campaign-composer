@@ -15,6 +15,7 @@ var (
 	ErrAlreadyApproved = errors.New("the campaign is already approved")
 	ErrInvalidContent  = errors.New("the content has problems")
 	ErrNoRecipients    = errors.New("nobody in the segment may be contacted")
+	ErrUnclearSegment  = errors.New("the brief was not understood, so the rule selects everyone by accident")
 )
 
 // Draft is the part of a campaign that can change until the approval.
@@ -23,9 +24,16 @@ type Draft struct {
 	Content content.Content `json:"content"`
 }
 
-type Campaign struct {
-	ID    string `json:"id"`
+// Origin is where a campaign came from. It never changes.
+type Origin struct {
 	Brief string `json:"brief"`
+	// Unsupported lists the parts of the brief that the rule cannot express.
+	Unsupported []string `json:"unsupported"`
+}
+
+type Campaign struct {
+	ID string `json:"id"`
+	Origin
 	Draft
 	// Version grows with every edit.
 	Version    int        `json:"version"`

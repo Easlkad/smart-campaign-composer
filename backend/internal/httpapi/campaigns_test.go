@@ -16,8 +16,8 @@ import (
 // fakeCampaigns answers every call with the ID and version it was given.
 type fakeCampaigns struct{ err error }
 
-func (f fakeCampaigns) Create(_ context.Context, brief string, draft campaign.Draft) (campaign.Campaign, error) {
-	return campaign.Campaign{ID: "new", Brief: brief, Draft: draft, Version: 1}, f.err
+func (f fakeCampaigns) Create(_ context.Context, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error) {
+	return campaign.Campaign{ID: "new", Origin: origin, Draft: draft, Version: 1}, f.err
 }
 
 func (f fakeCampaigns) Get(_ context.Context, id string) (campaign.Campaign, error) {
@@ -47,10 +47,11 @@ func TestCampaignEndpoints(t *testing.T) {
 		wantStatus         int
 		wantInBody         string
 	}{
-		{"POST", "/campaigns", `{"brief":"x",` + draft + `}`, http.StatusCreated, `"id":"new"`},
+		{"POST", "/campaigns", `{"brief":"x","unsupported":[],` + draft + `}`, http.StatusCreated, `"id":"new"`},
 		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
 		{"POST", "/campaigns/7/approve", `{"version":2}`, http.StatusOK, `"version":2`},
+		{"POST", "/campaigns", `{"brief":"x",` + draft + `}`, http.StatusBadRequest, "unsupported is required"},
 		{"POST", "/campaigns", `{"brief":"x"}`, http.StatusBadRequest, "invalid_request"},
 		{"PUT", "/campaigns/7", `{"version":2}`, http.StatusBadRequest, "invalid_request"},
 	}
@@ -73,6 +74,7 @@ func TestCampaignErrors(t *testing.T) {
 		{campaign.ErrNotFound, http.StatusNotFound, "campaign_not_found"},
 		{campaign.ErrVersionConflict, http.StatusConflict, "version_conflict"},
 		{campaign.ErrAlreadyApproved, http.StatusConflict, "already_approved"},
+		{campaign.ErrUnclearSegment, http.StatusUnprocessableEntity, "unclear_segment"},
 		{fmt.Errorf("approve: %w", campaign.ErrNoRecipients), http.StatusUnprocessableEntity, "no_recipients"},
 		{fmt.Errorf("%w: %w", campaign.ErrInvalidContent, invalidContent), http.StatusUnprocessableEntity, "invalid_content"},
 	}

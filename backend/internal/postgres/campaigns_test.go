@@ -20,7 +20,7 @@ var everyone = campaign.Draft{
 
 func createCampaign(t *testing.T, campaigns *Campaigns, draft campaign.Draft) campaign.Campaign {
 	t.Helper()
-	created, err := campaigns.Create(t.Context(), "brief", draft)
+	created, err := campaigns.Create(t.Context(), campaign.Origin{Brief: "brief", Unsupported: []string{"kadın"}}, draft)
 	if err != nil {
 		t.Fatalf("create campaign: %v", err)
 	}
