@@ -47,12 +47,13 @@ func Render(text string, recipient Recipient) string {
 func checkVariables(problems *validation.Problems, path, text string) {
 	for _, match := range variable.FindAllStringSubmatch(text, -1) {
 		if _, known := (Recipient{}).value(match[1]); !known {
-			problems.Add(path, "unknown variable %q, use one of: %s", match[1], strings.Join(VariableNames, ", "))
+			problems.AddCoded(path, codeUnknownVariable, match[1],
+				"unknown variable %q, use one of: %s", match[1], strings.Join(VariableNames, ", "))
 		}
 	}
 
 	rest := variable.ReplaceAllString(text, "")
 	if strings.Contains(rest, "{{") || strings.Contains(rest, "}}") {
-		problems.Add(path, "has a variable with missing braces")
+		problems.AddCoded(path, codeBrokenVariable, "", "has a variable with missing braces")
 	}
 }

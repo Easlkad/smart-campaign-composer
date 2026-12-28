@@ -34,10 +34,17 @@ type ContentProgress struct {
 	Limit  int `json:"limit"`
 }
 
+// FieldSize compares a field, with the longest customer values, to its limit.
+type FieldSize struct {
+	Length int `json:"length"`
+	Limit  int `json:"limit"`
+}
+
 // ContentDraft is a finished text that the marketer can edit. It must not be
 // sent while it has problems. Warnings only ask for attention.
 type ContentDraft struct {
 	Content  content.Content      `json:"content"`
+	Sizes    map[string]FieldSize `json:"sizes"`
 	SMSSize  content.SMSSize      `json:"sms_size"`
 	Problems []validation.Problem `json:"problems"`
 	Warnings []validation.Problem `json:"warnings"`
@@ -79,7 +86,22 @@ func (c *ContentComposer) Compose(
 	if err != nil {
 		return ContentDraft{}, fmt.Errorf("write content: %w", err)
 	}
-	return newContentDraft(brief, answer.received, longest)
+	written, err := decodeContent(answer.received)
+	if err != nil {
+		return ContentDraft{}, err
+	}
+	return review(brief, written, longest), nil
+}
+
+// Check reviews a text that the marketer has edited.
+func (c *ContentComposer) Check(
+	ctx context.Context, brief string, rule segment.Rule, edited content.Content,
+) (ContentDraft, error) {
+	longest, err := c.longestValues(ctx, rule)
+	if err != nil {
+		return ContentDraft{}, err
+	}
+	return review(brief, edited, longest), nil
 }
 
 func (c *ContentComposer) longestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error) {
@@ -93,24 +115,31 @@ func (c *ContentComposer) longestValues(ctx context.Context, rule segment.Rule) 
 	return c.store.LongestValues(ctx, rule)
 }
 
-func newContentDraft(brief string, answer []byte, longest content.Recipient) (ContentDraft, error) {
+func decodeContent(answer []byte) (content.Content, error) {
 	decoder := json.NewDecoder(bytes.NewReader(answer))
 	decoder.DisallowUnknownFields()
 
 	var written content.Content
 	if err := decoder.Decode(&written); err != nil {
-		return ContentDraft{}, fmt.Errorf("%w: decode content: %w", ErrUnusableAnswer, err)
+		return content.Content{}, fmt.Errorf("%w: decode content: %w", ErrUnusableAnswer, err)
 	}
+	return written, nil
+}
 
+func review(brief string, written content.Content, longest content.Recipient) ContentDraft {
 	draft := ContentDraft{
 		Content:  written,
+		Sizes:    map[string]FieldSize{},
 		SMSSize:  content.MeasureSMS(content.Render(written.SMS, longest)),
 		Problems: []validation.Problem{},
 		Warnings: findInventedDiscounts(brief, written),
+	}
+	for _, field := range written.Fields() {
+		draft.Sizes[field.Name] = FieldSize{Length: content.Length(field.Text, longest), Limit: field.Limit}
 	}
 	var invalid *validation.Error
 	if errors.As(written.Validate(longest), &invalid) {
 		draft.Problems = invalid.Problems
 	}
-	return draft, nil
+	return draft
 }

@@ -102,11 +102,36 @@ func TestTooLongContentIsReturnedWithItsProblem(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(draft.Problems) != 1 || draft.Problems[0].Path != "sms" {
-		t.Errorf("got problems %+v, want one for sms", draft.Problems)
+	if len(draft.Problems) != 1 || draft.Problems[0].Path != "sms" || draft.Problems[0].Value != "1" {
+		t.Errorf("got problems %+v, want one extra character in sms", draft.Problems)
+	}
+	if want := (FieldSize{Length: 161, Limit: 160}); draft.Sizes["sms"] != want {
+		t.Errorf("got size %+v, want %+v", draft.Sizes["sms"], want)
 	}
 	if len(draft.Content.SMS) != 161 {
 		t.Error("the text was cut")
+	}
+}
+
+func TestCheckReviewsAnEditedText(t *testing.T) {
+	edited := content.Content{SMS: "Merhaba {{first_name}}, %50 indirim", EmailSubject: "Konu", EmailBody: "{{link}}"}
+
+	draft, err := NewContentComposer(&writingModel{}, contentStore{}).
+		Check(t.Context(), "%30 indirim", segment.Rule{}, edited)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if draft.Content != edited {
+		t.Errorf("the text was changed to %+v", draft.Content)
+	}
+	if want := len("Merhaba Abdurrahman, %50 indirim"); draft.Sizes["sms"].Length != want {
+		t.Errorf("got sms length %d, want %d", draft.Sizes["sms"].Length, want)
+	}
+	if len(draft.Problems) != 1 || draft.Problems[0].Path != "email_body" {
+		t.Errorf("got problems %+v, want one for email_body", draft.Problems)
+	}
+	if len(draft.Warnings) != 1 || draft.Warnings[0].Path != "sms" {
+		t.Errorf("got warnings %+v, want one for sms", draft.Warnings)
 	}
 }
 
@@ -125,7 +150,9 @@ func TestInventedDiscountsAreReported(t *testing.T) {
 	for _, tt := range tests {
 		var want []validation.Problem
 		for _, value := range tt.want {
-			want = append(want, validation.Problem{Path: "sms", Message: "mentions " + value + "%, which is not in the brief"})
+			want = append(want, validation.Problem{
+				Path: "sms", Message: "mentions " + value + "%, which is not in the brief", Code: "invented_discount", Value: value,
+			})
 		}
 		got := findInventedDiscounts(tt.brief, content.Content{SMS: tt.sms})
 		if len(got) != len(want) || len(want) > 0 && !reflect.DeepEqual(got, want) {

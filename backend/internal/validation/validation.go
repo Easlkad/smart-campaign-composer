@@ -12,6 +12,10 @@ import (
 type Problem struct {
 	Path    string `json:"path"`
 	Message string `json:"message"`
+	// Code and Value let the web application explain the problem in its own
+	// words. They are empty for mistakes that it does not show.
+	Code  string `json:"code,omitempty"`
+	Value string `json:"value,omitempty"`
 }
 
 // Error contains every problem that was found, not only the first one.
@@ -32,6 +36,11 @@ type Problems []Problem
 
 func (p *Problems) Add(path, format string, args ...any) {
 	*p = append(*p, Problem{Path: path, Message: fmt.Sprintf(format, args...)})
+}
+
+// AddCoded adds a mistake that the web application shows to the marketer.
+func (p *Problems) AddCoded(path, code, value, format string, args ...any) {
+	*p = append(*p, Problem{Path: path, Code: code, Value: value, Message: fmt.Sprintf(format, args...)})
 }
 
 // Err returns nil when nothing was collected, otherwise an *Error.

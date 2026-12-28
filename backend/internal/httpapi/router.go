@@ -29,6 +29,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	mux.HandleFunc("POST /segments/compose", segments.compose)
 	mux.HandleFunc("POST /segments/audience", segments.countAudience)
 	mux.HandleFunc("POST /content/compose", content.compose)
+	mux.HandleFunc("POST /content/check", content.check)
 	return mux
 }
 

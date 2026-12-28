@@ -37,10 +37,16 @@ func (f fakeWriter) Compose(
 	}, f.err
 }
 
-func postContent(composer ContentComposer, body string) *httptest.ResponseRecorder {
+func (f fakeWriter) Check(
+	_ context.Context, _ string, _ segment.Rule, edited content.Content,
+) (compose.ContentDraft, error) {
+	return compose.ContentDraft{Content: edited}, f.err
+}
+
+func postContent(composer ContentComposer, path, body string) *httptest.ResponseRecorder {
 	router := NewRouter(Dependencies{Content: composer, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/content/compose", strings.NewReader(body)))
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
 	return response
 }
 
@@ -49,10 +55,10 @@ var firstPiece = []compose.ContentProgress{{Field: "sms", Text: "Se\nlam", Lengt
 const firstEvent = "event: progress\ndata: {\"field\":\"sms\",\"text\":\"Se\\nlam\",\"length\":6,\"limit\":160}\n\n"
 
 func TestComposeContentStreamsProgressAndDraft(t *testing.T) {
-	response := postContent(fakeWriter{progress: firstPiece}, contentRequest)
+	response := postContent(fakeWriter{progress: firstPiece}, "/content/compose", contentRequest)
 
 	want := firstEvent + "event: draft\ndata: " +
-		`{"content":{"sms":"Selam","email_subject":"","email_body":""},"sms_size":{"encoding":"","parts":0},"problems":[],"warnings":[]}` + "\n\n"
+		`{"content":{"sms":"Selam","email_subject":"","email_body":""},"sizes":null,"sms_size":{"encoding":"","parts":0},"problems":[],"warnings":[]}` + "\n\n"
 	if got := response.Body.String(); got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
@@ -65,12 +71,12 @@ func TestComposeContentStreamsProgressAndDraft(t *testing.T) {
 }
 
 func TestComposeContentReportsAnEarlyErrorAsStatus(t *testing.T) {
-	response := postContent(fakeWriter{err: compose.ErrModelUnavailable}, contentRequest)
+	response := postContent(fakeWriter{err: compose.ErrModelUnavailable}, "/content/compose", contentRequest)
 	assertError(t, response, http.StatusBadGateway, "llm_unavailable")
 }
 
 func TestComposeContentReportsALateErrorAsEvent(t *testing.T) {
-	response := postContent(fakeWriter{progress: firstPiece, err: compose.ErrRefused}, contentRequest)
+	response := postContent(fakeWriter{progress: firstPiece, err: compose.ErrRefused}, "/content/compose", contentRequest)
 
 	want := firstEvent + "event: error\ndata: " +
 		`{"code":"brief_refused","message":"the model declined to process the brief"}` + "\n\n"
@@ -79,6 +85,20 @@ func TestComposeContentReportsALateErrorAsEvent(t *testing.T) {
 	}
 }
 
-func TestComposeContentRequiresARule(t *testing.T) {
-	assertError(t, postContent(fakeWriter{}, `{"brief":"x"}`), http.StatusBadRequest, "invalid_request")
+func TestContentEndpointsRequireTheirFields(t *testing.T) {
+	for path, body := range map[string]string{
+		"/content/compose": `{"brief":"x"}`,
+		"/content/check":   contentRequest,
+	} {
+		assertError(t, postContent(fakeWriter{}, path, body), http.StatusBadRequest, "invalid_request")
+	}
+}
+
+func TestCheckContentReturnsTheReview(t *testing.T) {
+	const body = `{"brief":"x","rule":{"conditions":[]},"content":{"sms":"Yeni metin","email_subject":"","email_body":""}}`
+
+	response := postContent(fakeWriter{}, "/content/check", body)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "Yeni metin") {
+		t.Errorf("got %d %s", response.Code, response.Body)
+	}
 }

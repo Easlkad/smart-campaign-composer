@@ -3,6 +3,7 @@
 package content
 
 import (
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -15,6 +16,15 @@ const (
 	MaxSMSLength          = 160
 	MaxEmailSubjectLength = 80
 	MaxEmailBodyLength    = 5000
+)
+
+// Codes of the problems that Validate finds.
+const (
+	codeEmpty           = "empty"
+	codeTooLong         = "too_long" // The value is the number of extra characters.
+	codeLineBreak       = "line_break"
+	codeUnknownVariable = "unknown_variable" // The value is the name.
+	codeBrokenVariable  = "broken_variable"
 )
 
 // Content is the text of a campaign. Every field may contain variables,
@@ -52,20 +62,21 @@ func (c Content) Validate(longest Recipient) error {
 
 	// A line break could add extra headers to the email.
 	if strings.ContainsFunc(c.EmailSubject, unicode.IsControl) {
-		problems.Add("email_subject", "must be a single line")
+		problems.AddCoded("email_subject", codeLineBreak, "", "must be a single line")
 	}
 	return problems.Err()
 }
 
 func checkField(problems *validation.Problems, field Field, longest Recipient) {
 	if strings.TrimSpace(field.Text) == "" {
-		problems.Add(field.Name, "must not be empty")
+		problems.AddCoded(field.Name, codeEmpty, "", "must not be empty")
 		return
 	}
 	checkVariables(problems, field.Name, field.Text)
 
 	if length := Length(field.Text, longest); length > field.Limit {
-		problems.Add(field.Name, "has %d characters with the longest customer values, the limit is %d", length, field.Limit)
+		problems.AddCoded(field.Name, codeTooLong, strconv.Itoa(length-field.Limit),
+			"has %d characters with the longest customer values, the limit is %d", length, field.Limit)
 	}
 }
 

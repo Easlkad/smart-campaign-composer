@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"smart-campaign-composer/internal/compose"
+	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
 
@@ -17,6 +18,7 @@ type ContentComposer interface {
 	Compose(
 		ctx context.Context, brief string, rule segment.Rule, onProgress func(compose.ContentProgress) error,
 	) (compose.ContentDraft, error)
+	Check(ctx context.Context, brief string, rule segment.Rule, edited content.Content) (compose.ContentDraft, error)
 }
 
 type contentHandler struct {
@@ -27,6 +29,12 @@ type contentHandler struct {
 type composeContentRequest struct {
 	Brief string        `json:"brief"`
 	Rule  *segment.Rule `json:"rule"`
+}
+
+type checkContentRequest struct {
+	Brief   string           `json:"brief"`
+	Rule    *segment.Rule    `json:"rule"`
+	Content *content.Content `json:"content"`
 }
 
 // compose streams any number of "progress" events, followed by one "draft"
@@ -56,6 +64,26 @@ func (h contentHandler) compose(w http.ResponseWriter, r *http.Request) {
 		return // Finished, or the marketer has closed the page.
 	}
 	h.reportError(ctx, stream, err)
+}
+
+// check serves texts that the marketer is editing. A text with problems is a
+// normal answer here, not an error.
+func (h contentHandler) check(w http.ResponseWriter, r *http.Request) {
+	var request checkContentRequest
+	if err := readJSON(w, r, &request); err != nil {
+		writeInvalidJSON(w, err)
+		return
+	}
+	if request.Rule == nil || request.Content == nil {
+		writeInvalidJSON(w, errors.New("rule and content are required"))
+		return
+	}
+	draft, err := h.composer.Check(r.Context(), request.Brief, *request.Rule, *request.Content)
+	if err != nil {
+		writeError(r.Context(), w, h.logger, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, draft)
 }
 
 func (h contentHandler) reportError(ctx context.Context, stream *eventStream, err error) {
