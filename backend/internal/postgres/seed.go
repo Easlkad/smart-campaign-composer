@@ -23,8 +23,16 @@ func InsertSeed(ctx context.Context, pool *pgxpool.Pool, dataset seed.Dataset) (
 		if hasCustomers {
 			return nil
 		}
+		if err := copyDataset(ctx, tx, dataset); err != nil {
+			return err
+		}
+		// Without fresh statistics the planner scans whole tables for every
+		// customer, and segment queries take seconds until autovacuum runs.
+		if _, err := tx.Exec(ctx, "ANALYZE"); err != nil {
+			return fmt.Errorf("analyze: %w", err)
+		}
 		inserted = true
-		return copyDataset(ctx, tx, dataset)
+		return nil
 	})
 	if err != nil {
 		return false, err
