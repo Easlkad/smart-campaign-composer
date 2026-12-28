@@ -1,6 +1,6 @@
 -- +goose Up
 CREATE TABLE customers (
-    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id          uuid PRIMARY KEY DEFAULT uuidv7(),
     first_name  text        NOT NULL,
     last_name   text        NOT NULL,
     email       text        NOT NULL UNIQUE,

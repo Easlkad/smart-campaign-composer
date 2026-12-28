@@ -30,3 +30,11 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 - **Postgres:** `pgx`. Kuyruk ve hız limiti sorguları açıkça görünür; GORM bunları gizler, `sqlc` dinamik segment sorgusuna uymaz.
 - **Migration:** `goose`. Up ve down tek dosyada durur, dosyalar binary'ye gömülür.
 - **Log ve test:** standart kütüphane (`slog`, `testing`).
+
+## 4. ID'ler: her yerde UUIDv7
+
+**Karar:** Bütün birincil anahtarlar `uuid` tipindedir ve varsayılan değerleri Postgres 18'in `uuidv7()` fonksiyonundan gelir.
+
+**Neden:** Tek kural vardır, ID'ler sistemler arasında çakışmaz ve URL'de kayıt sayısını ele vermez. UUIDv7 zaman sıralı olduğu için index'e UUIDv4 gibi dağınık yazılmaz.
+
+**Bedeli:** `bigint`'e göre ID başına 8 byte fazla yer; foreign key ve index'lerde tekrarlanır. ID, oluşturulma zamanını içerir ve erişim kontrolünün yerini tutmaz.
