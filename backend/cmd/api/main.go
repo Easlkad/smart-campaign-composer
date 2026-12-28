@@ -3,10 +3,8 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
 	"time"
 
@@ -20,13 +18,8 @@ import (
 	"smart-campaign-composer/internal/process"
 )
 
-const (
-	readHeaderTimeout = 5 * time.Second
-	shutdownTimeout   = 10 * time.Second
-
-	// mockPieceDelay makes the mock's text appear gradually, like a real answer.
-	mockPieceDelay = 30 * time.Millisecond
-)
+// mockPieceDelay makes the mock's text appear gradually, like a real answer.
+const mockPieceDelay = 30 * time.Millisecond
 
 func main() { process.Main(run) }
 
@@ -46,20 +39,16 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	logger.Info("llm selected", "llm", modelName)
 
 	segments := postgres.NewSegments(pool)
-	server := &http.Server{
-		Addr: cfg.HTTPAddr,
-		Handler: httpapi.NewRouter(httpapi.Dependencies{
-			Database:  pool,
-			Segments:  compose.NewSegmentComposer(model, segments),
-			Audience:  compose.NewAudienceCounter(segments),
-			Content:   compose.NewContentComposer(model, segments),
-			Campaigns: campaign.NewService(postgres.NewCampaigns(pool), segments),
-			LLMName:   modelName,
-			Logger:    logger,
-		}),
-		ReadHeaderTimeout: readHeaderTimeout,
-	}
-	return serve(ctx, server, logger)
+	router := httpapi.NewRouter(httpapi.Dependencies{
+		Database:  pool,
+		Segments:  compose.NewSegmentComposer(model, segments),
+		Audience:  compose.NewAudienceCounter(segments),
+		Content:   compose.NewContentComposer(model, segments),
+		Campaigns: campaign.NewService(postgres.NewCampaigns(pool), segments),
+		LLMName:   modelName,
+		Logger:    logger,
+	})
+	return process.Serve(ctx, cfg.HTTPAddr, router, logger)
 }
 
 // campaignModel writes every part of a campaign.
@@ -74,30 +63,4 @@ func newModel(cfg config.API, logger *slog.Logger) (campaignModel, string) {
 		return mock.Model{PieceDelay: mockPieceDelay}, "mock"
 	}
 	return claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, logger), cfg.AnthropicModel
-}
-
-// serve blocks until the server fails or ctx is cancelled, then lets
-// open requests finish within shutdownTimeout.
-func serve(ctx context.Context, server *http.Server, logger *slog.Logger) error {
-	serverErr := make(chan error, 1)
-	go func() { serverErr <- server.ListenAndServe() }()
-	logger.Info("api listening", "addr", server.Addr)
-
-	select {
-	case err := <-serverErr:
-		return fmt.Errorf("listen: %w", err)
-	case <-ctx.Done():
-	}
-
-	logger.Info("api shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown: %w", err)
-	}
-	if err := <-serverErr; !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("listen: %w", err)
-	}
-	return nil
 }
