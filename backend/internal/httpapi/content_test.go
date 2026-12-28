@@ -1,0 +1,84 @@
+package httpapi
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"smart-campaign-composer/internal/compose"
+	"smart-campaign-composer/internal/content"
+	"smart-campaign-composer/internal/segment"
+	"smart-campaign-composer/internal/validation"
+)
+
+const contentRequest = `{"brief":"x","rule":{"conditions":[]}}`
+
+// fakeWriter reports its progress, then returns a draft or its error.
+type fakeWriter struct {
+	progress []compose.ContentProgress
+	err      error
+}
+
+func (f fakeWriter) Compose(
+	_ context.Context, _ string, _ segment.Rule, onProgress func(compose.ContentProgress) error,
+) (compose.ContentDraft, error) {
+	for _, progress := range f.progress {
+		if err := onProgress(progress); err != nil {
+			return compose.ContentDraft{}, err
+		}
+	}
+	return compose.ContentDraft{
+		Content:  content.Content{SMS: "Selam"},
+		Problems: []validation.Problem{},
+		Warnings: []validation.Problem{},
+	}, f.err
+}
+
+func postContent(composer ContentComposer, body string) *httptest.ResponseRecorder {
+	router := NewRouter(Dependencies{Content: composer, Logger: slog.New(slog.DiscardHandler)})
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/content/compose", strings.NewReader(body)))
+	return response
+}
+
+var firstPiece = []compose.ContentProgress{{Field: "sms", Text: "Se\nlam", Length: 6, Limit: 160}}
+
+const firstEvent = "event: progress\ndata: {\"field\":\"sms\",\"text\":\"Se\\nlam\",\"length\":6,\"limit\":160}\n\n"
+
+func TestComposeContentStreamsProgressAndDraft(t *testing.T) {
+	response := postContent(fakeWriter{progress: firstPiece}, contentRequest)
+
+	want := firstEvent + "event: draft\ndata: " +
+		`{"content":{"sms":"Selam","email_subject":"","email_body":""},"sms_size":{"encoding":"","parts":0},"problems":[],"warnings":[]}` + "\n\n"
+	if got := response.Body.String(); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	if got := response.Header().Get("Content-Type"); got != "text/event-stream" {
+		t.Errorf("got content type %q", got)
+	}
+	if !response.Flushed {
+		t.Error("the events were not sent immediately")
+	}
+}
+
+func TestComposeContentReportsAnEarlyErrorAsStatus(t *testing.T) {
+	response := postContent(fakeWriter{err: compose.ErrModelUnavailable}, contentRequest)
+	assertError(t, response, http.StatusBadGateway, "llm_unavailable")
+}
+
+func TestComposeContentReportsALateErrorAsEvent(t *testing.T) {
+	response := postContent(fakeWriter{progress: firstPiece, err: compose.ErrRefused}, contentRequest)
+
+	want := firstEvent + "event: error\ndata: " +
+		`{"code":"brief_refused","message":"the model declined to process the brief"}` + "\n\n"
+	if got := response.Body.String(); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+func TestComposeContentRequiresARule(t *testing.T) {
+	assertError(t, postContent(fakeWriter{}, `{"brief":"x"}`), http.StatusBadRequest, "invalid_request")
+}

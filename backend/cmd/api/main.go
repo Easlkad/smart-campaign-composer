@@ -22,6 +22,9 @@ import (
 const (
 	readHeaderTimeout = 5 * time.Second
 	shutdownTimeout   = 10 * time.Second
+
+	// mockPieceDelay makes the mock's text appear gradually, like a real answer.
+	mockPieceDelay = 30 * time.Millisecond
 )
 
 func main() { process.Main(run) }
@@ -48,6 +51,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 			Database: pool,
 			Segments: compose.NewSegmentComposer(model, segments),
 			Audience: compose.NewAudienceCounter(segments),
+			Content:  compose.NewContentComposer(model, segments),
 			LLMName:  modelName,
 			Logger:   logger,
 		}),
@@ -56,10 +60,16 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	return serve(ctx, server, logger)
 }
 
+// campaignModel writes every part of a campaign.
+type campaignModel interface {
+	compose.SegmentModel
+	compose.ContentModel
+}
+
 // newModel falls back to the mock, so the application runs without an API key.
-func newModel(cfg config.API, logger *slog.Logger) (compose.SegmentModel, string) {
+func newModel(cfg config.API, logger *slog.Logger) (campaignModel, string) {
 	if cfg.AnthropicAPIKey == "" {
-		return mock.Model{}, "mock"
+		return mock.Model{PieceDelay: mockPieceDelay}, "mock"
 	}
 	return claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, logger), cfg.AnthropicModel
 }

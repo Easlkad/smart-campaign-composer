@@ -9,11 +9,10 @@ import (
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/segment"
-	"smart-campaign-composer/internal/validation"
 )
 
-// composeTimeout covers a model answer and one correction.
-const composeTimeout = 90 * time.Second
+// segmentTimeout covers a model answer and one correction.
+const segmentTimeout = 90 * time.Second
 
 type SegmentComposer interface {
 	Compose(ctx context.Context, brief string) (compose.SegmentProposal, error)
@@ -43,7 +42,7 @@ type countAudienceRequest struct {
 }
 
 func (h segmentHandler) compose(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), composeTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), segmentTimeout)
 	defer cancel()
 
 	var request composeSegmentRequest
@@ -53,12 +52,12 @@ func (h segmentHandler) compose(w http.ResponseWriter, r *http.Request) {
 	}
 	proposal, err := h.composer.Compose(ctx, request.Brief)
 	if err != nil {
-		h.writeError(ctx, w, err)
+		writeError(ctx, w, h.logger, err)
 		return
 	}
 	audience, err := h.audience.Count(ctx, proposal.Rule)
 	if err != nil {
-		h.writeError(ctx, w, err)
+		writeError(ctx, w, h.logger, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, composeSegmentResponse{SegmentProposal: proposal, Audience: audience})
@@ -77,40 +76,8 @@ func (h segmentHandler) countAudience(w http.ResponseWriter, r *http.Request) {
 	}
 	audience, err := h.audience.Count(r.Context(), *request.Rule)
 	if err != nil {
-		h.writeError(r.Context(), w, err)
+		writeError(r.Context(), w, h.logger, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, audience)
-}
-
-func writeInvalidJSON(w http.ResponseWriter, err error) {
-	writeJSON(w, http.StatusBadRequest, apiError{Code: "invalid_request", Message: err.Error()})
-}
-
-func (h segmentHandler) writeError(ctx context.Context, w http.ResponseWriter, err error) {
-	status, body := describeError(err)
-	if status >= http.StatusInternalServerError {
-		h.logger.ErrorContext(ctx, "segment request failed", "code", body.Code, "error", err)
-	}
-	writeJSON(w, status, body)
-}
-
-func describeError(err error) (int, apiError) {
-	var invalidRule *validation.Error
-	switch {
-	case errors.As(err, &invalidRule) && !errors.Is(err, compose.ErrUnusableAnswer):
-		return http.StatusUnprocessableEntity, apiError{
-			Code: "invalid_rule", Message: "the segment rule is not valid", Details: invalidRule.Problems,
-		}
-	case errors.Is(err, compose.ErrInvalidBrief):
-		return http.StatusUnprocessableEntity, apiError{Code: "invalid_brief", Message: err.Error()}
-	case errors.Is(err, compose.ErrRefused):
-		return http.StatusUnprocessableEntity, apiError{Code: "brief_refused", Message: compose.ErrRefused.Error()}
-	case errors.Is(err, compose.ErrUnusableAnswer):
-		return http.StatusBadGateway, apiError{Code: "unusable_answer", Message: compose.ErrUnusableAnswer.Error()}
-	case errors.Is(err, compose.ErrModelUnavailable):
-		return http.StatusBadGateway, apiError{Code: "llm_unavailable", Message: compose.ErrModelUnavailable.Error()}
-	default:
-		return http.StatusInternalServerError, apiError{Code: "internal", Message: "something went wrong"}
-	}
 }

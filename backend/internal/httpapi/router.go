@@ -11,6 +11,7 @@ type Dependencies struct {
 	Database Pinger
 	Segments SegmentComposer
 	Audience AudienceCounter
+	Content  ContentComposer
 	// LLMName tells users whether answers come from a real model or the mock.
 	LLMName string
 	Logger  *slog.Logger
@@ -19,6 +20,7 @@ type Dependencies struct {
 // NewRouter wires every endpoint of the api process.
 func NewRouter(deps Dependencies) http.Handler {
 	segments := segmentHandler{composer: deps.Segments, audience: deps.Audience, logger: deps.Logger}
+	content := contentHandler{composer: deps.Content, logger: deps.Logger}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", handleLive)
@@ -26,6 +28,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	mux.HandleFunc("GET /info", handleInfo(deps.LLMName))
 	mux.HandleFunc("POST /segments/compose", segments.compose)
 	mux.HandleFunc("POST /segments/audience", segments.countAudience)
+	mux.HandleFunc("POST /content/compose", content.compose)
 	return mux
 }
 
