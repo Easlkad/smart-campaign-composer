@@ -38,3 +38,11 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 **Neden:** Tek kural vardır, ID'ler sistemler arasında çakışmaz ve URL'de kayıt sayısını ele vermez. UUIDv7 zaman sıralı olduğu için index'e UUIDv4 gibi dağınık yazılmaz.
 
 **Bedeli:** `bigint`'e göre ID başına 8 byte fazla yer; foreign key ve index'lerde tekrarlanır. ID, oluşturulma zamanını içerir ve erişim kontrolünün yerini tutmaz.
+
+## 5. Kanal izinleri: ayrı tablo
+
+**Karar:** `channel_consents` her kişi ve kanal için bir satır tutar. Satır yoksa izin yok sayılır.
+
+**Neden:** İznin ne zaman değiştiği görünür ve kanal sayısı arttıkça `customers` büyümez.
+
+**Bedeli:** İzin kontrolü bir join ister. Yeni kanal, tablodaki `CHECK` kuralına eklenmelidir.
