@@ -64,3 +64,23 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 **Bedeli:** Farklı koşullar arasında VEYA yazılamaz: "İstanbul'da olanlar veya 3 kez alanlar".
 
 **Yeniden bakılacak:** Bileşik cümleler için iç içe VE/VEYA ağacı istiyoruz. Eval setine bu tür brief'ler girecek, iki yapıyı aynı setle karşılaştırıp karar vereceğiz. Koşul tipleri ve SQL karşılıkları ağaçta da aynen kullanılabilir.
+
+## 8. LLM: resmi SDK ve varsayılan olarak Haiku
+
+**Karar:** Claude'a resmi `anthropic-sdk-go` ile bağlanırız. Varsayılan model `claude-haiku-5-5` olur ve env ile değiştirilebilir.
+
+**Neden:** SDK; geçici hatalarda retry, streaming ve hata tiplerini hazır sunar, bağımlılığı tek pakette kalır. Haiku en ucuz ve hızlı seçenektir. LLM'e verilen iş dar, çıktısı da backend'de doğrulandığı için başlangıçta yeterli olmasını bekliyoruz.
+
+**Bedeli:** SDK çok sayıda dolaylı bağımlılık getirir. Haiku bileşik cümlelerde daha büyük modellerden zayıf kalabilir.
+
+**Yeniden bakılır:** Eval sonuçları yetersiz kalırsa `claude-sonnet-5-6` veya `claude-opus-5-6`'ya geçeriz.
+
+## 9. LLM çıktısına güven
+
+**Karar:** Mock dahil her modelin cevabı aynı doğrulamadan geçer. Geçmezse model hatayı görerek bir kez daha dener, yine olmazsa istek hata verir.
+
+**Injection'a karşı:** Brief, sistem prompt'una değil JSON olarak ayrı bir alana konur. Modele tool ve müşteri verisi verilmez. Çıktı yalnızca bilinen koşul tiplerini ve veritabanındaki değerleri içerebilir. Kitleyi gönderimden önce insan onaylar.
+
+**Bedeli:** Kötü niyetli bir brief yine de yanlış ama geçerli bir kitle ürettirebilir; bunu yakalayan son adım insan onayıdır.
+
+**Yeniden bakılacak:** Kasıtlı olarak kötü niyetli brief'ler için ek bir önlem düşüneceğiz; eval setine bu tür örnekler girecek.
