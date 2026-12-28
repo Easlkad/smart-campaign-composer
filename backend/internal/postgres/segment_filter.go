@@ -1,0 +1,111 @@
+package postgres
+
+import (
+	"fmt"
+	"strings"
+
+	"smart-campaign-composer/internal/segment"
+)
+
+const kurusPerTRY = 100
+
+// segmentFilter turns a rule into a SQL expression about the customer row "c".
+// Every value from the rule becomes a query argument; only text written in
+// this file ever reaches the SQL itself.
+type segmentFilter struct {
+	args []any
+}
+
+// buildSegmentFilter returns the expression and the arguments it refers to.
+func buildSegmentFilter(rule segment.Rule) (string, []any, error) {
+	filter := &segmentFilter{}
+	expressions := []string{"true"}
+	for _, condition := range rule.Conditions {
+		expression, err := filter.condition(condition)
+		if err != nil {
+			return "", nil, err
+		}
+		expressions = append(expressions, expression)
+	}
+	return strings.Join(expressions, "\nAND "), filter.args, nil
+}
+
+func (f *segmentFilter) condition(condition segment.Condition) (string, error) {
+	switch c := condition.(type) {
+	case segment.City:
+		return "c.city = ANY(" + f.arg(c.Cities) + ")", nil
+	case segment.Carts:
+		return f.carts(c), nil
+	case segment.Orders:
+		return f.orders(c), nil
+	case segment.TotalSpent:
+		return f.totalSpent(c), nil
+	case segment.Membership:
+		return f.inRange("extract(day FROM now() - c.created_at)", c.Days), nil
+	default:
+		return "", fmt.Errorf("no SQL for condition type %q", condition.Type())
+	}
+}
+
+func (f *segmentFilter) carts(c segment.Carts) string {
+	count := `(SELECT count(*) FROM carts
+	WHERE carts.customer_id = c.id AND EXISTS (
+		SELECT 1 FROM cart_items i JOIN products p ON p.id = i.product_id
+		WHERE i.cart_id = carts.id AND i.added_at >= ` + f.daysAgo(c.WithinDays) + f.inCategory(c.Category) + `))`
+	return f.inRange(count, c.Count)
+}
+
+func (f *segmentFilter) orders(c segment.Orders) string {
+	count := `(SELECT count(*) FROM orders
+	WHERE orders.customer_id = c.id AND orders.ordered_at >= ` + f.daysAgo(c.WithinDays) + ` AND EXISTS (
+		SELECT 1 FROM order_items i JOIN products p ON p.id = i.product_id
+		WHERE i.order_id = orders.id` + f.inCategory(c.Category) + `))`
+	return f.inRange(count, c.Count)
+}
+
+func (f *segmentFilter) totalSpent(c segment.TotalSpent) string {
+	total := `(SELECT coalesce(sum(i.quantity * i.unit_price_kurus), 0)
+	FROM orders JOIN order_items i ON i.order_id = orders.id
+	WHERE orders.customer_id = c.id AND orders.ordered_at >= ` + f.daysAgo(c.WithinDays) + `)`
+	return f.inRange(total, inKurus(c.AmountTRY))
+}
+
+func (f *segmentFilter) daysAgo(days int) string {
+	return "now() - make_interval(days => " + f.arg(days) + ")"
+}
+
+func (f *segmentFilter) inCategory(category string) string {
+	if category == "" {
+		return ""
+	}
+	return " AND p.category = " + f.arg(category)
+}
+
+func (f *segmentFilter) inRange(expression string, r segment.Range) string {
+	switch {
+	case r.Min != nil && r.Max != nil:
+		return expression + " BETWEEN " + f.arg(*r.Min) + "::bigint AND " + f.arg(*r.Max) + "::bigint"
+	case r.Min != nil:
+		return expression + " >= " + f.arg(*r.Min) + "::bigint"
+	default:
+		return expression + " <= " + f.arg(*r.Max) + "::bigint"
+	}
+}
+
+// arg stores a value and returns its placeholder, such as $3.
+func (f *segmentFilter) arg(value any) string {
+	f.args = append(f.args, value)
+	return fmt.Sprintf("$%d", len(f.args))
+}
+
+func inKurus(amountTRY segment.Range) segment.Range {
+	return segment.Range{Min: toKurus(amountTRY.Min), Max: toKurus(amountTRY.Max)}
+}
+
+func toKurus(amountTRY *int64) *int64 {
+	if amountTRY == nil {
+		return nil
+	}
+	kurus := *amountTRY * kurusPerTRY
+	return &kurus
+}

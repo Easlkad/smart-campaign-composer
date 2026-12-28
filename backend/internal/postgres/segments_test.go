@@ -1,0 +1,178 @@
+package postgres
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"smart-campaign-composer/internal/segment"
+)
+
+// Ada:   İstanbul, cart 5 days ago, no order, both consents.
+// Bora:  İstanbul, cart and shoe order 5 days ago (2 x 500 TL), sms consent withdrawn.
+// Cem:   İstanbul, cart 40 days ago, never asked for consent.
+// Derya: Ankara, two book orders 10 and 50 days ago (100 TL each), email consent only.
+const segmentFixture = `
+	INSERT INTO customers (first_name, last_name, email, phone, city, created_at) VALUES
+		('Ada',   'A', 'ada@example.com',   '1', 'İstanbul', now() - interval '10 days'),
+		('Bora',  'B', 'bora@example.com',  '2', 'İstanbul', now() - interval '100 days'),
+		('Cem',   'C', 'cem@example.com',   '3', 'İstanbul', now() - interval '200 days'),
+		('Derya', 'D', 'derya@example.com', '4', 'Ankara',   now() - interval '400 days');
+
+	INSERT INTO channel_consents (customer_id, channel, granted)
+	SELECT c.id, v.channel, v.granted
+	FROM (VALUES
+		('Ada', 'sms', true), ('Ada', 'email', true),
+		('Bora', 'sms', false), ('Bora', 'email', true),
+		('Derya', 'email', true)
+	) AS v (name, channel, granted) JOIN customers c ON c.first_name = v.name;
+
+	INSERT INTO products (name, category, price_kurus) VALUES
+		('Bot', 'Ayakkabı', 60000), ('Roman', 'Kitap', 10000);
+
+	INSERT INTO carts (customer_id) SELECT id FROM customers WHERE first_name <> 'Derya';
+	INSERT INTO cart_items (cart_id, product_id, quantity, added_at)
+	SELECT carts.id, p.id, 1, now() - make_interval(days => CASE c.first_name WHEN 'Cem' THEN 40 ELSE 5 END)
+	FROM carts JOIN customers c ON c.id = carts.customer_id JOIN products p ON p.name = 'Bot';
+
+	INSERT INTO orders (customer_id, ordered_at)
+	SELECT c.id, now() - make_interval(days => v.age)
+	FROM (VALUES ('Bora', 5), ('Derya', 10), ('Derya', 50)) AS v (name, age)
+	JOIN customers c ON c.first_name = v.name;
+	INSERT INTO order_items (order_id, product_id, quantity, unit_price_kurus)
+	SELECT o.id, p.id, CASE c.first_name WHEN 'Bora' THEN 2 ELSE 1 END, CASE c.first_name WHEN 'Bora' THEN 50000 ELSE 10000 END
+	FROM orders o JOIN customers c ON c.id = o.customer_id
+	JOIN products p ON p.name = CASE c.first_name WHEN 'Bora' THEN 'Bot' ELSE 'Roman' END;`
+
+func TestSegmentFilterSelectsTheRightCustomers(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	between := func(minimum, maximum int64) segment.Range {
+		return segment.Range{Min: &minimum, Max: &maximum}
+	}
+
+	tests := []struct {
+		name       string
+		conditions []segment.Condition
+		want       []string
+	}{
+		{"no conditions", nil, []string{"Ada", "Bora", "Cem", "Derya"}},
+		{"one city", []segment.Condition{
+			segment.City{Cities: []string{"Ankara"}},
+		}, []string{"Derya"}},
+		{"several cities", []segment.Condition{
+			segment.City{Cities: []string{"Ankara", "İstanbul"}},
+		}, []string{"Ada", "Bora", "Cem", "Derya"}},
+		{"recent cart", []segment.Condition{
+			segment.Carts{Count: segment.AtLeast(1), WithinDays: 30},
+		}, []string{"Ada", "Bora"}},
+		{"cart in a category nobody chose", []segment.Condition{
+			segment.Carts{Count: segment.AtLeast(1), WithinDays: 30, Category: "Kitap"},
+		}, nil},
+		{"no recent order", []segment.Condition{
+			segment.Orders{Count: segment.AtMost(0), WithinDays: 30},
+		}, []string{"Ada", "Cem"}},
+		{"repeat buyer", []segment.Condition{
+			segment.Orders{Count: segment.AtLeast(2), WithinDays: 60},
+		}, []string{"Derya"}},
+		{"bought from a category", []segment.Condition{
+			segment.Orders{Count: segment.AtLeast(1), WithinDays: 60, Category: "Ayakkabı"},
+		}, []string{"Bora"}},
+		{"spent at least 1000 TL", []segment.Condition{
+			segment.TotalSpent{AmountTRY: segment.AtLeast(1000), WithinDays: 60},
+		}, []string{"Bora"}},
+		{"spent between 100 and 200 TL", []segment.Condition{
+			segment.TotalSpent{AmountTRY: between(100, 200), WithinDays: 60},
+		}, []string{"Derya"}},
+		{"new member", []segment.Condition{
+			segment.Membership{Days: segment.AtMost(30)},
+		}, []string{"Ada"}},
+		{"example brief: abandoned cart in İstanbul", []segment.Condition{
+			segment.City{Cities: []string{"İstanbul"}},
+			segment.Carts{Count: segment.AtLeast(1), WithinDays: 30},
+			segment.Orders{Count: segment.AtMost(0), WithinDays: 30},
+		}, []string{"Ada"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := selectFirstNames(t, pool, segment.Rule{Conditions: tt.conditions})
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSegmentFilterKeepsValuesOutOfTheSQL(t *testing.T) {
+	const attack = "x'); DROP TABLE customers; --"
+	filter, args, err := buildSegmentFilter(segment.Rule{Conditions: []segment.Condition{
+		segment.City{Cities: []string{attack}},
+		segment.Orders{Count: segment.AtLeast(1), WithinDays: 30, Category: attack},
+	}})
+	if err != nil {
+		t.Fatalf("build filter: %v", err)
+	}
+	if strings.Contains(filter, "DROP") {
+		t.Errorf("value leaked into the SQL: %s", filter)
+	}
+	if len(args) != 4 {
+		t.Errorf("got %d arguments, want 4", len(args))
+	}
+}
+
+func TestCountAudienceCountsOnlyGrantedConsents(t *testing.T) {
+	segments := NewSegments(newSegmentTestPool(t))
+
+	got, err := segments.CountAudience(t.Context(), segment.Rule{})
+	if err != nil {
+		t.Fatalf("count audience: %v", err)
+	}
+	want := segment.Audience{Total: 4, SMS: 1, Email: 3}
+	if got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestVocabularyListsExistingValues(t *testing.T) {
+	segments := NewSegments(newSegmentTestPool(t))
+
+	got, err := segments.Vocabulary(t.Context())
+	if err != nil {
+		t.Fatalf("load vocabulary: %v", err)
+	}
+	slices.Sort(got.Cities)
+	if !slices.Equal(got.Cities, []string{"Ankara", "İstanbul"}) {
+		t.Errorf("unexpected cities %v", got.Cities)
+	}
+	if !slices.Equal(got.Categories, []string{"Ayakkabı", "Kitap"}) {
+		t.Errorf("unexpected categories %v", got.Categories)
+	}
+}
+
+func newSegmentTestPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	pool := newTestPool(t)
+	if _, err := pool.Exec(t.Context(), segmentFixture); err != nil {
+		t.Fatalf("insert fixture: %v", err)
+	}
+	return pool
+}
+
+func selectFirstNames(t *testing.T, pool *pgxpool.Pool, rule segment.Rule) []string {
+	t.Helper()
+	filter, args, err := buildSegmentFilter(rule)
+	if err != nil {
+		t.Fatalf("build filter: %v", err)
+	}
+	rows, err := pool.Query(t.Context(), "SELECT first_name FROM customers c WHERE "+filter+" ORDER BY first_name", args...)
+	if err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatalf("read names: %v", err)
+	}
+	return names
+}
