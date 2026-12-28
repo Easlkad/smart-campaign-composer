@@ -5,6 +5,12 @@ const messages: Record<string, string> = {
   brief_refused: 'Yapay zekâ bu brief’i işlemeyi reddetti. Brief’i değiştirip yeniden deneyin.',
   unusable_answer: 'Yapay zekâ geçerli bir sonuç üretemedi. Yeniden deneyin veya brief’i sadeleştirin.',
   llm_unavailable: 'Yapay zekâ servisine ulaşılamıyor. Biraz sonra yeniden deneyin.',
+  campaign_not_found: 'Bu kampanya bulunamadı.',
+  version_conflict: 'Bu kampanya başka bir yerde değiştirildi. Ekrandaki hali güncel değil.',
+  already_approved: 'Bu kampanya başka bir yerde onaylandı. Ekrandaki hali güncel değil.',
+  invalid_content: 'Metinlerde hata var. Düzeltip yeniden onaylayın.',
+  no_recipients: 'Bu kitlede SMS veya email izni olan kimse yok.',
+  unclear_segment: 'Hedef kitle anlaşılamadığı için kampanya onaylanamaz.',
   unreachable: 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.',
   interrupted: 'Bağlantı yarıda kesildi. Yeniden deneyin.',
 }

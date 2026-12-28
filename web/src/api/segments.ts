@@ -8,6 +8,10 @@ export interface SegmentProposal {
   audience: Audience
 }
 
+export function countAudience(rule: Rule): Promise<Audience> {
+  return postJSON('/segments/audience', { rule })
+}
+
 export function composeSegment(brief: string): Promise<SegmentProposal> {
   return postJSON('/segments/compose', { brief })
 }

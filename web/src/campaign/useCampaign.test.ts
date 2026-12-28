@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, mock, test } from 'node:test'
+import { effectScope, type EffectScope } from 'vue'
+
+import type { Campaign, Draft } from './campaign.ts'
+import { useCampaign } from './useCampaign.ts'
+
+const origin = { brief: 'brief', unsupported: [] }
+
+function draft(sms: string): Draft {
+  return { rule: { conditions: [] }, content: { sms, email_subject: '', email_body: '' } }
+}
+
+/** Behaves like the api: it checks the version and raises it. */
+class FakeServer {
+  campaign: Campaign | undefined
+  requests: string[] = []
+  offline = false
+
+  fetch = async (path: string, options: RequestInit = {}): Promise<Response> => {
+    this.requests.push(`${options.method ?? 'GET'} ${path}`)
+    if (this.offline) {
+      throw new TypeError('offline')
+    }
+    const body = options.body ? JSON.parse(options.body as string) : {}
+    if (path === '/api/campaigns') {
+      this.campaign = { ...body, id: '7', version: 1, approved_at: null, messages: { sms: 0, email: 0 } }
+      return Response.json(this.campaign)
+    }
+    const campaign = this.campaign!
+    if (body.version !== undefined && body.version !== campaign.version) {
+      return Response.json({ code: 'version_conflict' }, { status: 409 })
+    }
+    if (path.endsWith('/approve')) {
+      this.campaign = { ...campaign, approved_at: '2026-12-28T10:00:00Z' }
+    } else if (options.method === 'PUT') {
+      this.campaign = { ...campaign, ...body, version: campaign.version + 1 }
+    }
+    return Response.json(this.campaign)
+  }
+}
+
+let server: FakeServer
+let scope: EffectScope
+
+beforeEach(() => {
+  server = new FakeServer()
+  scope = effectScope()
+  mock.method(globalThis, 'fetch', server.fetch)
+})
+
+afterEach(() => {
+  scope.stop()
+  mock.restoreAll()
+})
+
+function newCampaign() {
+  return scope.run(() => useCampaign())!
+}
+
+test('edits made during a save are saved after it', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+
+  campaign.saveSoon(draft('b'))
+  const saving = campaign.save()
+  campaign.saveSoon(draft('c'))
+  assert.equal(campaign.upToDate.value, false)
+  await saving
+
+  assert.equal(server.campaign?.content.sms, 'c')
+  assert.equal(campaign.saved.value?.version, 3)
+  assert.equal(campaign.upToDate.value, true)
+})
+
+test('nothing is approved while an edit is not saved', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+
+  campaign.saveSoon(draft('b'))
+  await campaign.approve()
+  assert.equal(campaign.approved.value, false)
+
+  await campaign.save()
+  await campaign.approve()
+  assert.equal(campaign.approved.value, true)
+})
+
+test('a change from somewhere else stops saving and approving', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+  server.campaign!.version = 5
+
+  await campaign.approve()
+  assert.equal(campaign.outdated.value, true)
+  const requestsSoFar = server.requests.length
+  campaign.saveSoon(draft('b'))
+  await campaign.save()
+  await campaign.approve()
+  assert.equal(server.requests.length, requestsSoFar)
+
+  await campaign.load('7')
+  assert.equal(campaign.saved.value?.version, 5)
+  assert.equal(campaign.upToDate.value, true)
+})
+
+test('a failed save keeps the edit for another attempt', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+
+  server.offline = true
+  campaign.saveSoon(draft('b'))
+  await campaign.save()
+  assert.notEqual(campaign.error.value, '')
+  assert.equal(campaign.upToDate.value, false)
+
+  server.offline = false
+  await campaign.save()
+  assert.equal(server.campaign?.content.sms, 'b')
+  assert.equal(campaign.error.value, '')
+})
+
+test('a campaign that could not be created is created by a retry', async () => {
+  const campaign = newCampaign()
+  server.offline = true
+  await campaign.create(origin, draft('a'))
+  assert.equal(campaign.upToDate.value, false)
+
+  server.offline = false
+  campaign.saveSoon(draft('b'))
+  await campaign.retry()
+  assert.equal(server.campaign?.content.sms, 'b')
+  assert.equal(campaign.upToDate.value, true)
+})
+
+test('a failed approval can be repeated', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+  server.offline = true
+  await campaign.approve()
+  assert.equal(campaign.approved.value, false)
+
+  server.offline = false
+  await campaign.retry()
+  assert.equal(campaign.approved.value, true)
+})
+
+test('the answer for an abandoned campaign is ignored', async () => {
+  const campaign = newCampaign()
+  const creating = campaign.create(origin, draft('a'))
+  campaign.clear()
+  await creating
+  assert.equal(campaign.saved.value, undefined)
+})

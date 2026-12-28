@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 
 import { errorMessage } from '../api/errorMessage.ts'
-import { composeSegment, type SegmentProposal } from '../api/segments.ts'
+import { composeSegment, countAudience, type SegmentProposal } from '../api/segments.ts'
+import type { Draft, Origin } from '../campaign/campaign.ts'
 
 /** Holds the segment of the last brief and how its request is going. */
 export function useSegmentProposal() {
@@ -11,14 +12,28 @@ export function useSegmentProposal() {
   const loading = ref(false)
   const error = ref('')
 
-  async function compose(newBrief: string) {
-    // An old segment next to a new brief could be approved by mistake.
+  function compose(newBrief: string) {
+    return show(newBrief, () => composeSegment(newBrief))
+  }
+
+  /** Shows the segment of a saved campaign with its current audience. */
+  function restore({ brief: savedBrief, rule, unsupported }: Origin & Draft) {
+    return show(savedBrief, async () => ({ rule, unsupported, audience: await countAudience(rule) }))
+  }
+
+  function clear() {
+    brief.value = ''
     proposal.value = undefined
-    brief.value = newBrief
     error.value = ''
+  }
+
+  async function show(newBrief: string, load: () => Promise<SegmentProposal>) {
+    // An old segment next to a new brief could be approved by mistake.
+    clear()
+    brief.value = newBrief
     loading.value = true
     try {
-      proposal.value = await composeSegment(newBrief)
+      proposal.value = await load()
     } catch (reason) {
       error.value = errorMessage(reason)
     } finally {
@@ -26,5 +41,5 @@ export function useSegmentProposal() {
     }
   }
 
-  return { brief, proposal, loading, error, compose }
+  return { brief, proposal, loading, error, compose, restore, clear }
 }

@@ -45,7 +45,8 @@ export function useContentDraft() {
     edited.value = false
   }
 
-  async function write(newCampaign: Campaign) {
+  /** Returns whether the texts are complete. */
+  async function write(newCampaign: Campaign): Promise<boolean> {
     clear()
     campaign = newCampaign
     phase.value = 'writing'
@@ -56,18 +57,30 @@ export function useContentDraft() {
           addProgress(progress)
         }
       }, signal)
-      if (!signal.aborted) {
-        texts.value = draft.content
-        showReview(draft)
-        phase.value = 'editing'
+      if (signal.aborted) {
+        return false
       }
+      texts.value = draft.content
+      showReview(draft)
+      phase.value = 'editing'
+      return true
     } catch (reason) {
       if (!signal.aborted) {
         // Half a text looks finished, so nothing of it is kept.
         clear()
         error.value = errorMessage(reason)
       }
+      return false
     }
+  }
+
+  /** Shows the texts of a saved campaign. */
+  function restore(savedCampaign: Campaign, content: Content) {
+    clear()
+    campaign = savedCampaign
+    texts.value = { ...content }
+    phase.value = 'editing'
+    return check(startRequest())
   }
 
   function addProgress({ field, text, length, limit }: ContentProgress) {
@@ -107,7 +120,7 @@ export function useContentDraft() {
 
   onScopeDispose(stopRequest)
 
-  return { phase, texts, sizes, review, error, edited, write, edit, clear }
+  return { phase, texts, sizes, review, error, edited, write, restore, edit, clear }
 }
 
 function emptyContent(): Content {

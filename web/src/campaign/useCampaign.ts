@@ -1,0 +1,130 @@
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
+
+import { approveCampaign, createCampaign, getCampaign, updateCampaign } from '../api/campaigns.ts'
+import { errorMessage } from '../api/errorMessage.ts'
+import { ApiError } from '../api/http.ts'
+import type { Campaign, Draft, Origin } from './campaign.ts'
+
+const saveDelayMs = 500
+
+/** Keeps the campaign on the server in step with the page. */
+export function useCampaign() {
+  /** The campaign as the server knows it. */
+  const saved = shallowRef<Campaign>()
+  /** An edit that the server does not have yet. */
+  const unsaved = shallowRef<Draft>()
+  const busy = ref(false)
+  const error = ref('')
+  /** The campaign was changed or approved somewhere else. */
+  const outdated = ref(false)
+
+  const approved = computed(() => typeof saved.value?.approved_at === 'string')
+  const upToDate = computed(
+    () => saved.value !== undefined && unsaved.value === undefined && !busy.value && !outdated.value,
+  )
+
+  let origin: Origin | undefined
+  let saveTimer: ReturnType<typeof setTimeout> | undefined
+  // Answers to requests of an earlier campaign are ignored.
+  let session = 0
+
+  function clear() {
+    clearTimeout(saveTimer)
+    session++
+    origin = undefined
+    saved.value = undefined
+    unsaved.value = undefined
+    busy.value = false
+    error.value = ''
+    outdated.value = false
+  }
+
+  /** Runs one request at a time. The next save needs the version of this one. */
+  async function run(request: () => Promise<Campaign>): Promise<boolean> {
+    const startedIn = session
+    busy.value = true
+    error.value = ''
+    try {
+      const campaign = await request()
+      if (session !== startedIn) {
+        return false
+      }
+      saved.value = campaign
+      return true
+    } catch (reason) {
+      if (session === startedIn) {
+        error.value = errorMessage(reason)
+        outdated.value = isOutdated(reason)
+      }
+      return false
+    } finally {
+      if (session === startedIn) {
+        busy.value = false
+      }
+    }
+  }
+
+  async function load(id: string): Promise<boolean> {
+    clear()
+    return run(() => getCampaign(id))
+  }
+
+  function create(newOrigin: Origin, draft: Draft): Promise<void> {
+    clear()
+    origin = newOrigin
+    unsaved.value = draft
+    return save()
+  }
+
+  function saveSoon(draft: Draft) {
+    unsaved.value = draft
+    clearTimeout(saveTimer)
+    saveTimer = setTimeout(save, saveDelayMs)
+  }
+
+  async function save(): Promise<void> {
+    const draft = unsaved.value
+    if (draft === undefined || busy.value || outdated.value || !(await run(() => send(draft)))) {
+      return
+    }
+    if (unsaved.value === draft) {
+      unsaved.value = undefined
+    } else {
+      await save()
+    }
+  }
+
+  function send(draft: Draft): Promise<Campaign> {
+    if (saved.value) {
+      return updateCampaign(saved.value.id, saved.value.version, draft)
+    }
+    if (origin) {
+      return createCampaign(origin, draft)
+    }
+    throw new Error('there is no campaign to save')
+  }
+
+  /** Repeats what has failed. */
+  async function retry() {
+    if (unsaved.value) {
+      await save()
+    } else {
+      await approve()
+    }
+  }
+
+  async function approve() {
+    const campaign = saved.value
+    if (campaign !== undefined && upToDate.value) {
+      await run(() => approveCampaign(campaign.id, campaign.version))
+    }
+  }
+
+  onScopeDispose(clear)
+
+  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, saveSoon, save, approve, retry, clear }
+}
+
+function isOutdated(reason: unknown): boolean {
+  return reason instanceof ApiError && ['version_conflict', 'already_approved'].includes(reason.code)
+}

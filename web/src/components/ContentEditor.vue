@@ -15,6 +15,7 @@ const props = defineProps<{
   sizes: Partial<Record<FieldName, FieldSize>>
   review?: ContentDraft
   writing: boolean
+  locked: boolean
 }>()
 const emit = defineEmits<{ edit: [field: FieldName, text: string] }>()
 
@@ -22,6 +23,7 @@ const waiting = computed(() => props.writing && Object.keys(props.sizes).length 
 const status = computed(() => {
   if (waiting.value) return 'Mesajlar hazırlanıyor…'
   if (props.writing) return 'Yazılıyor…'
+  if (props.locked) return 'Kampanya onaylandığı için metinler değiştirilemez.'
   return 'Metinleri düzenleyebilirsiniz.'
 })
 const smsParts = computed(() => props.review?.sms_size.parts ?? 1)
@@ -48,7 +50,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
       :size="sizes[field.name]"
       :problems="findingsOf('problems', field.name)"
       :warnings="findingsOf('warnings', field.name)"
-      :readonly="writing"
+      :readonly="writing || locked"
       @edit="(text) => emit('edit', field.name, text)"
     >
       <p v-if="field.name === 'sms' && smsParts > 1">

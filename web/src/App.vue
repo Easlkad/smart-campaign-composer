@@ -1,41 +1,114 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { getInfo } from './api/info.ts'
+import { readCampaignID, writeCampaignID } from './campaign/address.ts'
+import { findReadiness } from './campaign/readiness.ts'
+import { useCampaign } from './campaign/useCampaign.ts'
+import ApprovalPanel from './components/ApprovalPanel.vue'
 import BriefForm from './components/BriefForm.vue'
 import ContentEditor from './components/ContentEditor.vue'
+import SaveError from './components/SaveError.vue'
 import SegmentSummary from './components/SegmentSummary.vue'
+import type { FieldName } from './content/content.ts'
 import { useContentDraft } from './content/useContentDraft.ts'
 import { findObstacle } from './segment/obstacle.ts'
 import { useSegmentProposal } from './segment/useSegmentProposal.ts'
 
 const segment = useSegmentProposal()
 const content = useContentDraft()
+const campaign = useCampaign()
 const { proposal } = segment
 const { phase } = content
+const { saved, approved } = campaign
 
+const brief = ref('')
 const usesMock = ref(false)
 const obstacle = computed(() => proposal.value && findObstacle(proposal.value))
+const readiness = computed(() =>
+  findReadiness({
+    review: content.review.value,
+    upToDate: campaign.upToDate.value,
+    failed: campaign.error.value !== '' || content.error.value !== '',
+  }),
+)
 
-onMounted(async () => {
+onMounted(() => {
+  showMockNote()
+  const id = readCampaignID()
+  if (id !== null) {
+    openCampaign(id)
+  }
+})
+
+watch(() => saved.value?.id, writeCampaignID)
+
+async function showMockNote() {
   try {
     usesMock.value = (await getInfo()).llm === 'mock'
   } catch {
     // The note is only a hint. A real problem shows up with the first brief.
   }
-})
+}
 
-function composeSegment(brief: string) {
-  if (mayDiscardEdits()) {
-    content.clear()
-    segment.compose(brief)
+async function openCampaign(id: string) {
+  if (!(await campaign.load(id)) || !saved.value) {
+    return
+  }
+  const opened = saved.value
+  brief.value = opened.brief
+  await segment.restore(opened)
+  if (proposal.value) {
+    await content.restore({ brief: opened.brief, rule: opened.rule }, opened.content)
   }
 }
 
-function writeContent() {
-  if (proposal.value && mayDiscardEdits()) {
-    content.write({ brief: segment.brief.value, rule: proposal.value.rule })
+function composeSegment() {
+  if (mayDiscardEdits()) {
+    content.clear()
+    campaign.clear()
+    segment.compose(brief.value)
   }
+}
+
+async function writeContent() {
+  if (!proposal.value || !mayDiscardEdits()) {
+    return
+  }
+  const { rule, unsupported } = proposal.value
+  const origin = { brief: segment.brief.value, unsupported }
+  if (!(await content.write({ brief: origin.brief, rule }))) {
+    return
+  }
+  const draft = { rule, content: { ...content.texts.value } }
+  if (saved.value) {
+    campaign.saveSoon(draft)
+  } else {
+    campaign.create(origin, draft)
+  }
+}
+
+function editContent(field: FieldName, text: string) {
+  if (proposal.value) {
+    content.edit(field, text)
+    campaign.saveSoon({ rule: proposal.value.rule, content: { ...content.texts.value } })
+  }
+}
+
+function retry() {
+  const id = readCampaignID()
+  if (phase.value === 'empty' && id !== null) {
+    openCampaign(id)
+  } else {
+    campaign.retry()
+  }
+}
+
+function restart() {
+  brief.value = ''
+  segment.clear()
+  content.clear()
+  campaign.clear()
 }
 
 function mayDiscardEdits(): boolean {
@@ -54,13 +127,13 @@ function mayDiscardEdits(): boolean {
       Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe kalıp anlaşılıyor.
     </p>
 
-    <BriefForm :busy="segment.loading.value" @submit="composeSegment" />
+    <BriefForm v-model="brief" :busy="segment.loading.value" :locked="approved" @submit="composeSegment" />
     <p v-if="segment.error.value" class="notice notice-danger" role="alert">{{ segment.error.value }}</p>
 
     <template v-if="proposal">
       <SegmentSummary :proposal="proposal" />
       <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
-      <button v-else class="write" type="button" :disabled="phase === 'writing'" @click="writeContent">
+      <button v-else-if="!approved" class="write" type="button" :disabled="phase === 'writing'" @click="writeContent">
         {{ phase === 'empty' ? 'Kitle doğru, mesajları yaz' : 'Mesajları baştan yaz' }}
       </button>
     </template>
@@ -71,9 +144,26 @@ function mayDiscardEdits(): boolean {
       :sizes="content.sizes.value"
       :review="content.review.value"
       :writing="phase === 'writing'"
-      @edit="content.edit"
+      :locked="approved"
+      @edit="editContent"
     />
     <p v-if="content.error.value" class="notice notice-danger" role="alert">{{ content.error.value }}</p>
+
+    <SaveError
+      v-if="campaign.error.value"
+      :message="campaign.error.value"
+      :outdated="campaign.outdated.value"
+      @retry="retry"
+      @reload="saved && openCampaign(saved.id)"
+    />
+    <ApprovalPanel
+      v-if="proposal && phase === 'editing'"
+      :audience="proposal.audience"
+      :approved="approved ? saved : undefined"
+      :readiness="readiness"
+      @approve="campaign.approve"
+      @restart="restart"
+    />
   </main>
 </template>
 

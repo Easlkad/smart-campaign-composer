@@ -1,0 +1,23 @@
+// The JSON shapes of backend/internal/campaign.
+
+import type { Content } from '../content/content.ts'
+import type { Rule } from '../segment/rule.ts'
+
+/** Where a campaign came from. It never changes. */
+export interface Origin {
+  brief: string
+  unsupported: string[]
+}
+
+/** The part that can change until the approval. */
+export interface Draft {
+  rule: Rule
+  content: Content
+}
+
+export interface Campaign extends Origin, Draft {
+  id: string
+  version: number
+  approved_at: string | null
+  messages: { sms: number; email: number }
+}
