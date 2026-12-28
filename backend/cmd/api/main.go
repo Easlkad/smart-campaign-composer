@@ -8,13 +8,12 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"smart-campaign-composer/internal/config"
 	"smart-campaign-composer/internal/httpapi"
 	"smart-campaign-composer/internal/postgres"
+	"smart-campaign-composer/internal/process"
 )
 
 const (
@@ -22,18 +21,9 @@ const (
 	shutdownTimeout   = 10 * time.Second
 )
 
-func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	if err := run(logger); err != nil {
-		logger.Error("api stopped", "error", err)
-		os.Exit(1)
-	}
-}
+func main() { process.Main(run) }
 
-func run(logger *slog.Logger) error {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
+func run(ctx context.Context, logger *slog.Logger) error {
 	cfg, err := config.LoadAPI(os.Getenv)
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)

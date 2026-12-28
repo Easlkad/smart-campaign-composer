@@ -6,25 +6,15 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"smart-campaign-composer/internal/config"
 	"smart-campaign-composer/internal/postgres"
+	"smart-campaign-composer/internal/process"
 )
 
-func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	if err := run(logger); err != nil {
-		logger.Error("migration failed", "error", err)
-		os.Exit(1)
-	}
-}
+func main() { process.Main(run) }
 
-func run(logger *slog.Logger) error {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
+func run(ctx context.Context, logger *slog.Logger) error {
 	databaseURL, err := config.DatabaseURL(os.Getenv)
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
