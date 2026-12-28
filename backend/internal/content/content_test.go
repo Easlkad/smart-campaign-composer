@@ -109,3 +109,17 @@ func assertProblems(t *testing.T, err error, want ...string) {
 		t.Errorf("got problems %v, want %v: %v", got, want, err)
 	}
 }
+
+func TestLengthSoFarSkipsAnUnfinishedVariable(t *testing.T) {
+	recipient := Recipient{FirstName: "Can"}
+	for text, want := range map[string]int{
+		"Merhaba ":               8,
+		"Merhaba {{first_na":     8,
+		"Merhaba {{first_name}":  8,
+		"Merhaba {{first_name}}": 11,
+	} {
+		if got := LengthSoFar(text, recipient); got != want {
+			t.Errorf("%q: got %d, want %d", text, got, want)
+		}
+	}
+}

@@ -1,5 +1,3 @@
-// Package mock imitates the LLM with simple keyword rules, so that the
-// application and its tests run without an API key.
 package mock
 
 import (
@@ -23,10 +21,6 @@ var (
 	noOrderWords  = regexp.MustCompile(`(?i)(satın almayan|alışveriş yapmayan|sipariş vermeyen)`)
 	period        = regexp.MustCompile(`(?i)son (\d{1,3}) gün`)
 )
-
-// Model understands only a few Turkish phrases. Its answers go through the
-// same verification as the answers of the real model.
-type Model struct{}
 
 func (Model) ProposeSegment(_ context.Context, request compose.SegmentRequest) ([]byte, error) {
 	words := splitWords(request.Brief)

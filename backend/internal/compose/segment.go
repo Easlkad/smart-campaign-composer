@@ -8,19 +8,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
-	"unicode/utf8"
 
 	"smart-campaign-composer/internal/segment"
 )
 
-const (
-	maxBriefLength = 2000
-	maxAttempts    = 2
-)
+const maxAttempts = 2
 
 var (
-	ErrInvalidBrief     = fmt.Errorf("brief must have between 1 and %d characters", maxBriefLength)
 	ErrRefused          = errors.New("the model declined to process the brief")
 	ErrUnusableAnswer   = errors.New("the model did not return a valid answer")
 	ErrModelUnavailable = errors.New("the model could not be reached")
@@ -73,9 +67,9 @@ func NewSegmentComposer(model SegmentModel, vocabulary VocabularySource) *Segmen
 // Compose gives the model one chance to correct an answer that fails
 // verification.
 func (c *SegmentComposer) Compose(ctx context.Context, brief string) (SegmentProposal, error) {
-	brief = strings.TrimSpace(brief)
-	if brief == "" || utf8.RuneCountInString(brief) > maxBriefLength {
-		return SegmentProposal{}, ErrInvalidBrief
+	brief, err := cleanBrief(brief)
+	if err != nil {
+		return SegmentProposal{}, err
 	}
 	vocabulary, err := c.vocabulary.Vocabulary(ctx)
 	if err != nil {
