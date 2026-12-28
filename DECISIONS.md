@@ -107,7 +107,11 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Karar:** Model tek bir JSON yazar (SMS, konu, gövde). Backend yarım JSON'dan alanları okuyup server-sent events ile gönderir: `progress` olayları, sonunda doğrulanmış `draft` veya `error`. İstek `POST`'tur, çünkü brief ve kural URL'ye sığmayabilir.
 
-**Neden:** Veri tek yönde akar, WebSocket gerekmez. Tek çağrıda SMS ve email birbiriyle tutarlı olur. Akan metin yalnızca önizlemedir; doğrulanan ve kaydedilecek olan `draft`'tır.
+**Neden:** Veri tek yönde akar. Tek çağrıda SMS ve email birbiriyle tutarlı olur. Akan metin yalnızca önizlemedir; doğrulanan ve kaydedilecek olan `draft`'tır.
+
+**Alternatifler:**
+- WebSocket iki yönlüdür, ama üretim sürerken tarayıcının gönderecek bir şeyi yok. Ek kütüphane, kendi mesaj biçimimiz ve bağlantı canlılık kontrolü gerektirirdi.
+- Polling'de metin blok blok gelir ve yarım metni veritabanında tutmak gerekir. Karşılığında kopan bağlantı kaldığı yerden devam ederdi. Canlı gönderim paneli için ayrıca değerlendirilecek.
 
 **Bedeli:** Tarayıcının hazır `EventSource`'u yalnızca `GET` yapar; arayüz akışı `fetch` ile okur ve bağlantı koparsa kaldığı yerden devam edemez, baştan üretir.
 
