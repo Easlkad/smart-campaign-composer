@@ -10,7 +10,13 @@ CMD ["sh", "-c", "go vet ./... && go test -race ./..."]
 FROM source AS build
 RUN CGO_ENABLED=0 go build -o /out/ ./cmd/...
 
-FROM alpine:3.23 AS api
-COPY --from=build /out/api /usr/local/bin/api
+FROM alpine:3.23 AS runtime
 USER nobody
+
+FROM runtime AS migrate
+COPY --from=build /out/migrate /usr/local/bin/migrate
+ENTRYPOINT ["migrate"]
+
+FROM runtime AS api
+COPY --from=build /out/api /usr/local/bin/api
 ENTRYPOINT ["api"]
