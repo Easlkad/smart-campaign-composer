@@ -3,7 +3,8 @@ package segment
 import (
 	"fmt"
 	"slices"
-	"strings"
+
+	"smart-campaign-composer/internal/validation"
 )
 
 const (
@@ -19,27 +20,7 @@ type Vocabulary struct {
 	Categories []string
 }
 
-// Problem describes one mistake, precisely enough for the LLM or the
-// marketer to correct it.
-type Problem struct {
-	Path    string `json:"path"`
-	Message string `json:"message"`
-}
-
-// ValidationError contains every problem of a rule, not only the first one.
-type ValidationError struct {
-	Problems []Problem
-}
-
-func (e *ValidationError) Error() string {
-	lines := make([]string, len(e.Problems))
-	for i, problem := range e.Problems {
-		lines[i] = problem.Path + ": " + problem.Message
-	}
-	return "invalid segment rule: " + strings.Join(lines, "; ")
-}
-
-// Validate returns a *ValidationError when the rule must not be used.
+// Validate returns a *validation.Error when the rule must not be used.
 func (r Rule) Validate(vocabulary Vocabulary) error {
 	v := &validator{vocabulary: vocabulary, path: "conditions"}
 	if len(r.Conditions) > maxConditions {
@@ -49,11 +30,7 @@ func (r Rule) Validate(vocabulary Vocabulary) error {
 		v.path = fmt.Sprintf("conditions[%d]", i)
 		condition.validate(v)
 	}
-
-	if len(v.problems) > 0 {
-		return &ValidationError{Problems: v.problems}
-	}
-	return nil
+	return v.problems.Err()
 }
 
 func (c City) validate(v *validator) {
@@ -86,14 +63,11 @@ func (m Membership) validate(v *validator) {
 type validator struct {
 	vocabulary Vocabulary
 	path       string
-	problems   []Problem
+	problems   validation.Problems
 }
 
 func (v *validator) report(field, format string, args ...any) {
-	v.problems = append(v.problems, Problem{
-		Path:    v.path + field,
-		Message: fmt.Sprintf(format, args...),
-	})
+	v.problems.Add(v.path+field, format, args...)
 }
 
 func (v *validator) checkActivity(count Range, withinDays int, category string) {

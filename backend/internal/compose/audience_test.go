@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"smart-campaign-composer/internal/segment"
+	"smart-campaign-composer/internal/validation"
 )
 
 type countingStore struct {
@@ -24,9 +25,9 @@ func TestCountRejectsAnInvalidRuleBeforeQuerying(t *testing.T) {
 
 	_, err := NewAudienceCounter(store).Count(t.Context(), rule)
 
-	var validationError *segment.ValidationError
+	var validationError *validation.Error
 	if !errors.As(err, &validationError) {
-		t.Errorf("got error %v, want a ValidationError", err)
+		t.Errorf("got error %v, want a validation.Error", err)
 	}
 	if store.counted != 0 {
 		t.Error("an invalid rule reached the store")

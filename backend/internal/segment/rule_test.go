@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"smart-campaign-composer/internal/validation"
 )
 
 var testVocabulary = Vocabulary{
@@ -109,9 +111,9 @@ func TestValidateLimitsTheNumberOfConditions(t *testing.T) {
 
 func assertProblemPaths(t *testing.T, err error, want ...string) {
 	t.Helper()
-	var validationError *ValidationError
+	var validationError *validation.Error
 	if !errors.As(err, &validationError) {
-		t.Fatalf("got error %v, want a ValidationError", err)
+		t.Fatalf("got error %v, want a validation.Error", err)
 	}
 	var got []string
 	for _, problem := range validationError.Problems {

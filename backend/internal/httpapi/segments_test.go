@@ -13,6 +13,7 @@ import (
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/segment"
+	"smart-campaign-composer/internal/validation"
 )
 
 type fakeComposer struct{ err error }
@@ -47,7 +48,7 @@ func TestComposeSegmentReturnsRuleAndAudience(t *testing.T) {
 }
 
 func TestComposeSegmentReportsErrors(t *testing.T) {
-	invalidRule := &segment.ValidationError{Problems: []segment.Problem{{Path: "conditions[0]", Message: "bad"}}}
+	invalidRule := &validation.Error{Problems: []validation.Problem{{Path: "conditions[0]", Message: "bad"}}}
 
 	tests := []struct {
 		err        error
@@ -72,7 +73,7 @@ func TestComposeSegmentReportsErrors(t *testing.T) {
 }
 
 func TestCountAudienceReportsEveryProblem(t *testing.T) {
-	counter := fakeCounter{err: &segment.ValidationError{Problems: []segment.Problem{{Path: "conditions[0].days", Message: "bad"}}}}
+	counter := fakeCounter{err: &validation.Error{Problems: []validation.Problem{{Path: "conditions[0].days", Message: "bad"}}}}
 
 	response := post(fakeComposer{}, counter, "/segments/audience", `{"rule":{"conditions":[]}}`)
 	assertError(t, response, http.StatusUnprocessableEntity, "invalid_rule")

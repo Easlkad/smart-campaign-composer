@@ -9,6 +9,7 @@ import (
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/segment"
+	"smart-campaign-composer/internal/validation"
 )
 
 // composeTimeout covers a model answer and one correction.
@@ -95,7 +96,7 @@ func (h segmentHandler) writeError(ctx context.Context, w http.ResponseWriter, e
 }
 
 func describeError(err error) (int, apiError) {
-	var invalidRule *segment.ValidationError
+	var invalidRule *validation.Error
 	switch {
 	case errors.As(err, &invalidRule) && !errors.Is(err, compose.ErrUnusableAnswer):
 		return http.StatusUnprocessableEntity, apiError{
