@@ -46,3 +46,11 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 **Neden:** İznin ne zaman değiştiği görünür ve kanal sayısı arttıkça `customers` büyümez.
 
 **Bedeli:** İzin kontrolü bir join ister. Yeni kanal, tablodaki `CHECK` kuralına eklenmelidir.
+
+## 6. Alışveriş geçmişi: normalize tablolar
+
+**Karar:** `products`, `carts`, `cart_items`, `orders` ve `order_items` tabloları kullanılır.
+
+**Neden:** Tek olay tablosuna göre veri bütünlüğü daha güçlüdür; kategori, adet ve harcama tutarıyla da segment kurulabilir. Özet kolonlar yalnızca önceden düşünülmüş soruları yanıtlar.
+
+**Bedeli:** Segment sorguları daha çok join içerir ve seed daha karmaşıktır.
