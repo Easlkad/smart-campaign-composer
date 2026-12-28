@@ -47,3 +47,21 @@ func TestLoadAPIRequiresDatabaseURL(t *testing.T) {
 		t.Errorf("got error %v, want %v", err, errMissing)
 	}
 }
+
+func TestLoadMockProvider(t *testing.T) {
+	got, err := LoadMockProvider(lookupIn(nil))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := (MockProvider{HTTPAddr: ":8080", Idempotent: true, Failures: true}); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+
+	got, err = LoadMockProvider(lookupIn(map[string]string{"PROVIDER_IDEMPOTENT": "false", "PROVIDER_FAILURES": "false"}))
+	if err != nil || got.Idempotent || got.Failures {
+		t.Errorf("got %+v and error %v, want both switched off", got, err)
+	}
+	if _, err := LoadMockProvider(lookupIn(map[string]string{"PROVIDER_IDEMPOTENT": "maybe"})); err == nil {
+		t.Error("an unclear value was accepted")
+	}
+}

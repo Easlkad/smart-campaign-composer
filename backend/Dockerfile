@@ -21,6 +21,10 @@ FROM runtime AS seed
 COPY --from=build /out/seed /usr/local/bin/seed
 ENTRYPOINT ["seed"]
 
+FROM runtime AS mock-provider
+COPY --from=build /out/mock-provider /usr/local/bin/mock-provider
+ENTRYPOINT ["mock-provider"]
+
 FROM runtime AS api
 COPY --from=build /out/api /usr/local/bin/api
 ENTRYPOINT ["api"]

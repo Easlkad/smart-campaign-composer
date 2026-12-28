@@ -148,3 +148,17 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 **Alternatif:** ID'yi tarayıcının üretip kampanyayı yalnızca onayda kaydetmek de çift tıklamayı çözerdi ve daha az kod isterdi. Ama taslak sayfa yenilenince kaybolur, iki sekmede hazırlanan aynı kampanya iki kez gidebilirdi.
 
 **Bedeli:** Sürüm çakışmasını arayüzün anlatması gerekir. Onaylanmayan taslaklar veritabanında birikir. Kullanıcı girişi olmadığı için onaylayan kişi kaydedilmez.
+
+## 16. Belirsiz gönderim: tekrar anahtarı, yoksa göndermemek
+
+**Sorun:** Provider mesajı kabul etti, ama cevabı bize ulaşmadı ya da worker o anda çöktü. Mesajın gidip gitmediğini bilemeyiz.
+
+**Karar:** Her mesaj kendi ID'siyle (`Idempotency-Key`) gönderilir.
+- Provider anahtarı destekliyorsa tekrar deneriz; aynı anahtarı ikinci kez teslim etmez.
+- Desteklemiyorsa belirsiz mesajı tekrar göndermeyiz ve "belirsiz" olarak kaydederiz.
+
+Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provider iki şekilde de çalışır.
+
+**Neden:** Aynı mesajın iki kez gitmemesi, arada bir mesajın kaybolmasından daha önemli. Provider'ın açıkça "işlemedim" dediği hatalar (429, 503) belirsiz değildir ve iki durumda da tekrar denenir.
+
+**Bedeli:** Anahtar desteklemeyen provider'da bazı mesajlar hiç gitmeyebilir. Mock provider anahtarları bellekte tutar; yeniden başlarsa unutur.

@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"strconv"
 )
 
 const (
@@ -37,6 +38,37 @@ func LoadAPI(getenv func(string) string) (API, error) {
 	}, nil
 }
 
+// MockProvider holds the settings of the mock-provider process.
+type MockProvider struct {
+	HTTPAddr string
+	// Idempotent providers recognize a message that is sent again.
+	Idempotent bool
+	// Failures switches random errors on.
+	Failures bool
+}
+
+func LoadMockProvider(getenv func(string) string) (MockProvider, error) {
+	idempotent, err := ProviderIsIdempotent(getenv)
+	if err != nil {
+		return MockProvider{}, err
+	}
+	failures, err := boolOr(getenv, "PROVIDER_FAILURES", true)
+	if err != nil {
+		return MockProvider{}, err
+	}
+	return MockProvider{
+		HTTPAddr:   valueOr(getenv("HTTP_ADDR"), defaultHTTPAddr),
+		Idempotent: idempotent,
+		Failures:   failures,
+	}, nil
+}
+
+// ProviderIsIdempotent is read by the provider and by its callers, who must
+// know whether sending a message again is safe.
+func ProviderIsIdempotent(getenv func(string) string) (bool, error) {
+	return boolOr(getenv, "PROVIDER_IDEMPOTENT", true)
+}
+
 // DatabaseURL reads the one setting that every process needs.
 func DatabaseURL(getenv func(string) string) (string, error) {
 	databaseURL := getenv("DATABASE_URL")
@@ -51,4 +83,16 @@ func valueOr(value, fallback string) string {
 		return fallback
 	}
 	return value
+}
+
+func boolOr(getenv func(string) string, name string, fallback bool) (bool, error) {
+	value := getenv(name)
+	if value == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("%s must be true or false, got %q", name, value)
+	}
+	return parsed, nil
 }

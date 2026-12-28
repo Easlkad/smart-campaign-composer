@@ -58,6 +58,22 @@ services:
       timeout: 3s
       retries: 10
 
+  # Stands in for a real SMS and email provider.
+  mock-provider:
+    build:
+      context: backend
+      target: mock-provider
+    environment:
+      PROVIDER_IDEMPOTENT: ${PROVIDER_IDEMPOTENT:-true}
+      PROVIDER_FAILURES: ${PROVIDER_FAILURES:-true}
+    ports:
+      - "127.0.0.1:${MOCK_PROVIDER_PORT:-18082}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   web:
     build:
       context: web
