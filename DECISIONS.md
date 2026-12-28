@@ -84,3 +84,19 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 **Bedeli:** Kötü niyetli bir brief yine de yanlış ama geçerli bir kitle ürettirebilir; bunu yakalayan son adım insan onayıdır.
 
 **Yeniden bakılacak:** Kasıtlı olarak kötü niyetli brief'ler için ek bir önlem düşüneceğiz; eval setine bu tür örnekler girecek.
+
+## 10. Mesaj uzunluğu
+
+**Karar:** SMS 160, email konusu 80 karakterle sınırlıdır. Sınır, değişkenler kitledeki en uzun değerlerle doldurulduktan sonra kontrol edilir. Türkçe harfler sadeleştirilmez; SMS'in kaç parçaya bölüneceği kullanıcıya gösterilir.
+
+**Neden:** "Can" için sığan metin "Muhammed Abdurrahman" için taşabilir. Bunu gönderim sırasında değil onaydan önce görmek gerekir. `ş`, `ğ`, `ı` gibi harfler SMS başına 160 yerine 70 karakter sığdırır, yani 160 karakterlik bir metin 3 parça ücretlendirilebilir.
+
+**Bedeli:** En uzun değerler farklı kişilerden gelebilir; bu yüzden sınır gerçekte kimsede aşılmayacak bir metni de reddedebilir.
+
+## 11. Mesaj dili: şimdilik brief'in dili
+
+**Karar:** Mesajlar brief'in dilinde, brief başka bir dil isterse o dilde yazılır. Kampanyanın tek dili olur.
+
+**Neden:** Ek veri gerekmez, tek içerik onaylanır.
+
+**Yeniden bakılacak:** Alıcının kendi diline göre içerik bonus bölümünde ele alınacak. Müşteriye dil alanı eklemeyi ve her dil için ayrı içerik onaylatmayı gerektirir.
