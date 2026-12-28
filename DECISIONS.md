@@ -54,3 +54,13 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 **Neden:** Tek olay tablosuna göre veri bütünlüğü daha güçlüdür; kategori, adet ve harcama tutarıyla da segment kurulabilir. Özet kolonlar yalnızca önceden düşünülmüş soruları yanıtlar.
 
 **Bedeli:** Segment sorguları daha çok join içerir ve seed daha karmaşıktır.
+
+## 7. Segment kuralı: şimdilik düz koşul listesi
+
+**Karar:** Kural, hepsi VE ile bağlanan bir koşul listesidir. Bir koşulun içindeki liste VEYA anlamına gelir ("İstanbul veya Ankara"). Boş liste tüm müşterilerdir; alanın hiç gelmemesi ise hatadır.
+
+**Neden:** Doğrulaması, ekranda göstermesi ve düzenlemesi kolaydır; modelin hata payı düşüktür.
+
+**Bedeli:** Farklı koşullar arasında VEYA yazılamaz: "İstanbul'da olanlar veya 3 kez alanlar".
+
+**Yeniden bakılacak:** Bileşik cümleler için iç içe VE/VEYA ağacı istiyoruz. Eval setine bu tür brief'ler girecek, iki yapıyı aynı setle karşılaştırıp karar vereceğiz. Koşul tipleri ve SQL karşılıkları ağaçta da aynen kullanılabilir.
