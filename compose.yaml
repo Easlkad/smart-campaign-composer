@@ -58,6 +58,21 @@ services:
       timeout: 3s
       retries: 10
 
+  web:
+    build:
+      context: web
+      target: web
+    ports:
+      - "127.0.0.1:${WEB_PORT:-18080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # Separate from the application database, so tests can never touch its data.
   postgres-test:
     profiles: [test]
@@ -84,6 +99,12 @@ services:
     depends_on:
       postgres-test:
         condition: service_healthy
+
+  web-test:
+    profiles: [test]
+    build:
+      context: web
+      target: test
 
 volumes:
   postgres-data:

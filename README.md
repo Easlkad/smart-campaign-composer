@@ -2,7 +2,7 @@
 
 Pazarlamacının doğal dille yazdığı brief'i Claude ile hedef kitleye ve SMS/email mesajlarına çeviren, onaydan sonra gönderip durumu canlı gösteren sistem. Go, Vue 3 ve Postgres kullanır.
 
-> Geliştirme sürüyor. Şu an brief'ten segment kuralı, kişi sayısı ve SMS/email içeriği üretiliyor; onay, gönderim ve arayüz henüz yok.
+> Geliştirme sürüyor. Şu an brief'ten segment kuralı, kişi sayısı ve SMS/email içeriği üretiliyor. Arayüz hedef kitleyi gösteriyor; içerik ekranı, onay ve gönderim henüz yok.
 
 ## Kurulum
 Yalnızca Docker gerekir:
@@ -11,7 +11,7 @@ Yalnızca Docker gerekir:
 docker compose up --build
 ```
 
-Veritabanı şeması ve 5.000 sahte müşteri kendiliğinden hazırlanır. API `http://localhost:18081` adresinde açılır.
+Veritabanı şeması ve 5.000 sahte müşteri kendiliğinden hazırlanır. Arayüz `http://localhost:18080`, API `http://localhost:18081` adresinde açılır.
 
 ```sh
 curl http://localhost:18081/segments/compose \
@@ -36,7 +36,14 @@ curl -N http://localhost:18081/content/compose \
 make test
 ```
 
-`make` yoksa: `docker compose run --rm --build backend-test`. API key gerekmez; veritabanı testleri ayrı, geçici bir Postgres'te koşar.
+`make` yoksa: `docker compose run --rm --build backend-test` ve `docker compose run --rm --build web-test`. API key gerekmez; veritabanı testleri ayrı, geçici bir Postgres'te koşar.
+
+## Arayüzü geliştirmek
+`docker compose up` çalışırken, Node.js 24 ile:
+
+```sh
+cd web && npm install && npm run dev
+```
 
 ## Gerçek Claude API denemesi
 Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar, Anthropic mesaj ID'lerini içeren log ve bulduğumuz hata [docs/claude-api](docs/claude-api/README.md) altında.

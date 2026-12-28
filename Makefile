@@ -6,8 +6,11 @@ up:
 down:
 	docker compose down
 
+# Runs both test suites, even when the first one fails.
 test:
+	docker compose run --rm --build web-test; \
+	web=$$?; \
 	docker compose run --rm --build backend-test; \
-	status=$$?; \
+	backend=$$?; \
 	docker compose rm --stop --force --volumes postgres-test; \
-	exit $$status
+	test $$web -eq 0 && test $$backend -eq 0
