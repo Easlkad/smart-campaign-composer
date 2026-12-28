@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/validation"
 )
@@ -36,11 +37,24 @@ func logFailure(ctx context.Context, logger *slog.Logger, status int, body apiEr
 }
 
 func describeError(err error) (int, apiError) {
-	var invalidRule *validation.Error
+	var invalid *validation.Error
+	hasProblems := errors.As(err, &invalid)
 	switch {
-	case errors.As(err, &invalidRule) && !errors.Is(err, compose.ErrUnusableAnswer):
+	case hasProblems && errors.Is(err, campaign.ErrInvalidContent):
 		return http.StatusUnprocessableEntity, apiError{
-			Code: "invalid_rule", Message: "the segment rule is not valid", Details: invalidRule.Problems,
+			Code: "invalid_content", Message: campaign.ErrInvalidContent.Error(), Details: invalid.Problems,
+		}
+	case errors.Is(err, campaign.ErrNotFound):
+		return http.StatusNotFound, apiError{Code: "campaign_not_found", Message: campaign.ErrNotFound.Error()}
+	case errors.Is(err, campaign.ErrVersionConflict):
+		return http.StatusConflict, apiError{Code: "version_conflict", Message: campaign.ErrVersionConflict.Error()}
+	case errors.Is(err, campaign.ErrAlreadyApproved):
+		return http.StatusConflict, apiError{Code: "already_approved", Message: campaign.ErrAlreadyApproved.Error()}
+	case errors.Is(err, campaign.ErrNoRecipients):
+		return http.StatusUnprocessableEntity, apiError{Code: "no_recipients", Message: campaign.ErrNoRecipients.Error()}
+	case hasProblems && !errors.Is(err, compose.ErrUnusableAnswer):
+		return http.StatusUnprocessableEntity, apiError{
+			Code: "invalid_rule", Message: "the segment rule is not valid", Details: invalid.Problems,
 		}
 	case errors.Is(err, compose.ErrInvalidBrief):
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_brief", Message: err.Error()}

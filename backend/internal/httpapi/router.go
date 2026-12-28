@@ -8,10 +8,11 @@ import (
 
 // Dependencies are the application services behind the endpoints.
 type Dependencies struct {
-	Database Pinger
-	Segments SegmentComposer
-	Audience AudienceCounter
-	Content  ContentComposer
+	Database  Pinger
+	Segments  SegmentComposer
+	Audience  AudienceCounter
+	Content   ContentComposer
+	Campaigns CampaignService
 	// LLMName tells users whether answers come from a real model or the mock.
 	LLMName string
 	Logger  *slog.Logger
@@ -21,6 +22,7 @@ type Dependencies struct {
 func NewRouter(deps Dependencies) http.Handler {
 	segments := segmentHandler{composer: deps.Segments, audience: deps.Audience, logger: deps.Logger}
 	content := contentHandler{composer: deps.Content, logger: deps.Logger}
+	campaigns := campaignHandler{service: deps.Campaigns, logger: deps.Logger}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", handleLive)
@@ -30,6 +32,10 @@ func NewRouter(deps Dependencies) http.Handler {
 	mux.HandleFunc("POST /segments/audience", segments.countAudience)
 	mux.HandleFunc("POST /content/compose", content.compose)
 	mux.HandleFunc("POST /content/check", content.check)
+	mux.HandleFunc("POST /campaigns", campaigns.create)
+	mux.HandleFunc("GET /campaigns/{id}", campaigns.get)
+	mux.HandleFunc("PUT /campaigns/{id}", campaigns.update)
+	mux.HandleFunc("POST /campaigns/{id}/approve", campaigns.approve)
 	return mux
 }
 

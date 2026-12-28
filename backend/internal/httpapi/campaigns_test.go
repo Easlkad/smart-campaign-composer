@@ -1,0 +1,85 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/validation"
+)
+
+// fakeCampaigns answers every call with the ID and version it was given.
+type fakeCampaigns struct{ err error }
+
+func (f fakeCampaigns) Create(_ context.Context, brief string, draft campaign.Draft) (campaign.Campaign, error) {
+	return campaign.Campaign{ID: "new", Brief: brief, Draft: draft, Version: 1}, f.err
+}
+
+func (f fakeCampaigns) Get(_ context.Context, id string) (campaign.Campaign, error) {
+	return campaign.Campaign{ID: id, Version: 1}, f.err
+}
+
+func (f fakeCampaigns) Update(_ context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error) {
+	return campaign.Campaign{ID: id, Draft: draft, Version: version + 1}, f.err
+}
+
+func (f fakeCampaigns) Approve(_ context.Context, id string, version int) (campaign.Campaign, error) {
+	return campaign.Campaign{ID: id, Version: version}, f.err
+}
+
+func requestCampaign(service CampaignService, method, path, body string) *httptest.ResponseRecorder {
+	router := NewRouter(Dependencies{Campaigns: service, Logger: slog.New(slog.DiscardHandler)})
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(method, path, strings.NewReader(body)))
+	return response
+}
+
+func TestCampaignEndpoints(t *testing.T) {
+	const draft = `"rule":{"conditions":[]},"content":{"sms":"Selam","email_subject":"","email_body":""}`
+
+	tests := []struct {
+		method, path, body string
+		wantStatus         int
+		wantInBody         string
+	}{
+		{"POST", "/campaigns", `{"brief":"x",` + draft + `}`, http.StatusCreated, `"id":"new"`},
+		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},
+		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
+		{"POST", "/campaigns/7/approve", `{"version":2}`, http.StatusOK, `"version":2`},
+		{"POST", "/campaigns", `{"brief":"x"}`, http.StatusBadRequest, "invalid_request"},
+		{"PUT", "/campaigns/7", `{"version":2}`, http.StatusBadRequest, "invalid_request"},
+	}
+	for _, tt := range tests {
+		response := requestCampaign(fakeCampaigns{}, tt.method, tt.path, tt.body)
+		if response.Code != tt.wantStatus || !strings.Contains(response.Body.String(), tt.wantInBody) {
+			t.Errorf("%s %s %s: got %d %s", tt.method, tt.path, tt.body, response.Code, response.Body)
+		}
+	}
+}
+
+func TestCampaignErrors(t *testing.T) {
+	invalidContent := &validation.Error{Problems: []validation.Problem{{Path: "sms", Message: "too long"}}}
+
+	tests := []struct {
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{campaign.ErrNotFound, http.StatusNotFound, "campaign_not_found"},
+		{campaign.ErrVersionConflict, http.StatusConflict, "version_conflict"},
+		{campaign.ErrAlreadyApproved, http.StatusConflict, "already_approved"},
+		{fmt.Errorf("approve: %w", campaign.ErrNoRecipients), http.StatusUnprocessableEntity, "no_recipients"},
+		{fmt.Errorf("%w: %w", campaign.ErrInvalidContent, invalidContent), http.StatusUnprocessableEntity, "invalid_content"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.wantCode, func(t *testing.T) {
+			response := requestCampaign(fakeCampaigns{err: tt.err}, "POST", "/campaigns/7/approve", `{"version":1}`)
+			assertError(t, response, tt.wantStatus, tt.wantCode)
+		})
+	}
+}

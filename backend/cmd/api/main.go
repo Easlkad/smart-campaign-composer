@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/config"
 	"smart-campaign-composer/internal/httpapi"
@@ -48,12 +49,13 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	server := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpapi.NewRouter(httpapi.Dependencies{
-			Database: pool,
-			Segments: compose.NewSegmentComposer(model, segments),
-			Audience: compose.NewAudienceCounter(segments),
-			Content:  compose.NewContentComposer(model, segments),
-			LLMName:  modelName,
-			Logger:   logger,
+			Database:  pool,
+			Segments:  compose.NewSegmentComposer(model, segments),
+			Audience:  compose.NewAudienceCounter(segments),
+			Content:   compose.NewContentComposer(model, segments),
+			Campaigns: campaign.NewService(postgres.NewCampaigns(pool), segments),
+			LLMName:   modelName,
+			Logger:    logger,
 		}),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
