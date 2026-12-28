@@ -116,3 +116,13 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 **Bedeli:** Tarayıcının hazır `EventSource`'u yalnızca `GET` yapar; arayüz akışı `fetch` ile okur ve bağlantı koparsa kaldığı yerden devam edemez, baştan üretir.
 
 **Uydurma indirim:** Metinde brief'te geçmeyen bir yüzde varsa uyarı gösterilir, onay engellenmez. Yazıyla verilen oranı ("yüzde otuz") tanımadığı için yanlış uyarı verebilir. Uydurma kod, link veya tarih kontrol edilmez.
+
+## 13. Arayüzü nginx sunar
+
+**Karar:** Derlenmiş arayüz dosyalarını ayrı bir nginx container'ı sunar ve `/api` isteklerini API'ye iletir.
+
+**Neden:** Dosyaları birinin sunması gerekir; Vite'ın sunucusu yalnızca geliştirme içindir. Arayüz ve API ayrı derlenir, API yalnızca API olarak kalır. Tarayıcı tek adresle konuştuğu için CORS ayarı gerekmez.
+
+**Alternatif:** Dosyaları Go API'ye gömmek bir container eksiltirdi, ama API imajını derlemek Node isterdi.
+
+**Bedeli:** Bir container ve ayar dosyası daha. Canlı akış fazladan bir katmandan geçer; nginx'in olayları biriktirmemesi için API `X-Accel-Buffering: no` gönderir.
