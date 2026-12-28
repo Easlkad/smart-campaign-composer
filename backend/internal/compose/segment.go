@@ -20,9 +20,10 @@ const (
 )
 
 var (
-	ErrInvalidBrief   = fmt.Errorf("brief must have between 1 and %d characters", maxBriefLength)
-	ErrRefused        = errors.New("the model declined to process the brief")
-	ErrUnusableAnswer = errors.New("the model did not return a valid answer")
+	ErrInvalidBrief     = fmt.Errorf("brief must have between 1 and %d characters", maxBriefLength)
+	ErrRefused          = errors.New("the model declined to process the brief")
+	ErrUnusableAnswer   = errors.New("the model did not return a valid answer")
+	ErrModelUnavailable = errors.New("the model could not be reached")
 )
 
 // SegmentRequest is everything the model may know. It never contains

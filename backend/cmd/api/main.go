@@ -10,8 +10,11 @@ import (
 	"os"
 	"time"
 
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/config"
 	"smart-campaign-composer/internal/httpapi"
+	"smart-campaign-composer/internal/llm/claude"
+	"smart-campaign-composer/internal/llm/mock"
 	"smart-campaign-composer/internal/postgres"
 	"smart-campaign-composer/internal/process"
 )
@@ -35,12 +38,30 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	model, modelName := newModel(cfg)
+	logger.Info("llm selected", "llm", modelName)
+
+	segments := postgres.NewSegments(pool)
 	server := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewRouter(pool, logger),
+		Addr: cfg.HTTPAddr,
+		Handler: httpapi.NewRouter(httpapi.Dependencies{
+			Database: pool,
+			Segments: compose.NewSegmentComposer(model, segments),
+			Audience: compose.NewAudienceCounter(segments),
+			LLMName:  modelName,
+			Logger:   logger,
+		}),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 	return serve(ctx, server, logger)
+}
+
+// newModel falls back to the mock, so the application runs without an API key.
+func newModel(cfg config.API) (compose.SegmentModel, string) {
+	if cfg.AnthropicAPIKey == "" {
+		return mock.Model{}, "mock"
+	}
+	return claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel), cfg.AnthropicModel
 }
 
 // serve blocks until the server fails or ctx is cancelled, then lets

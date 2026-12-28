@@ -1,0 +1,109 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"smart-campaign-composer/internal/compose"
+	"smart-campaign-composer/internal/segment"
+)
+
+type fakeComposer struct{ err error }
+
+func (f fakeComposer) Compose(context.Context, string) (compose.SegmentProposal, error) {
+	return compose.SegmentProposal{
+		Rule:        segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"İstanbul"}}}},
+		Unsupported: []string{},
+	}, f.err
+}
+
+type fakeCounter struct{ err error }
+
+func (f fakeCounter) Count(context.Context, segment.Rule) (segment.Audience, error) {
+	return segment.Audience{Total: 3, SMS: 2, Email: 1}, f.err
+}
+
+func post(composer SegmentComposer, counter AudienceCounter, path, body string) *httptest.ResponseRecorder {
+	router := NewRouter(Dependencies{Segments: composer, Audience: counter, Logger: slog.New(slog.DiscardHandler)})
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+	return response
+}
+
+func TestComposeSegmentReturnsRuleAndAudience(t *testing.T) {
+	response := post(fakeComposer{}, fakeCounter{}, "/segments/compose", `{"brief":"İstanbul"}`)
+
+	want := `{"rule":{"conditions":[{"cities":["İstanbul"],"type":"city"}]},"unsupported":[],"audience":{"total":3,"sms":2,"email":1}}`
+	if got := strings.TrimSpace(response.Body.String()); response.Code != http.StatusOK || got != want {
+		t.Errorf("got %d %s, want 200 %s", response.Code, got, want)
+	}
+}
+
+func TestComposeSegmentReportsErrors(t *testing.T) {
+	invalidRule := &segment.ValidationError{Problems: []segment.Problem{{Path: "conditions[0]", Message: "bad"}}}
+
+	tests := []struct {
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{compose.ErrInvalidBrief, http.StatusUnprocessableEntity, "invalid_brief"},
+		{fmt.Errorf("propose: %w", compose.ErrRefused), http.StatusUnprocessableEntity, "brief_refused"},
+		{fmt.Errorf("%w: %w", compose.ErrUnusableAnswer, invalidRule), http.StatusBadGateway, "unusable_answer"},
+		{compose.ErrModelUnavailable, http.StatusBadGateway, "llm_unavailable"},
+		{errors.New("password=secret"), http.StatusInternalServerError, "internal"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.wantCode, func(t *testing.T) {
+			response := post(fakeComposer{err: tt.err}, fakeCounter{}, "/segments/compose", `{"brief":"x"}`)
+			assertError(t, response, tt.wantStatus, tt.wantCode)
+			if strings.Contains(response.Body.String(), "secret") {
+				t.Error("internal error details reached the client")
+			}
+		})
+	}
+}
+
+func TestCountAudienceReportsEveryProblem(t *testing.T) {
+	counter := fakeCounter{err: &segment.ValidationError{Problems: []segment.Problem{{Path: "conditions[0].days", Message: "bad"}}}}
+
+	response := post(fakeComposer{}, counter, "/segments/audience", `{"rule":{"conditions":[]}}`)
+	assertError(t, response, http.StatusUnprocessableEntity, "invalid_rule")
+	if !strings.Contains(response.Body.String(), "conditions[0].days") {
+		t.Errorf("problem path is missing from %s", response.Body)
+	}
+}
+
+func TestSegmentEndpointsRejectMalformedBodies(t *testing.T) {
+	tests := map[string]struct{ path, body string }{
+		"not json":       {"/segments/compose", `brief`},
+		"unknown field":  {"/segments/compose", `{"brief":"x","admin":true}`},
+		"too large":      {"/segments/compose", `{"brief":"` + strings.Repeat("x", maxBodyBytes) + `"}`},
+		"missing rule":   {"/segments/audience", `{}`},
+		"unknown filter": {"/segments/audience", `{"rule":{"conditions":[{"type":"raw_sql"}]}}`},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			response := post(fakeComposer{}, fakeCounter{}, tt.path, tt.body)
+			assertError(t, response, http.StatusBadRequest, "invalid_request")
+		})
+	}
+}
+
+func assertError(t *testing.T, response *httptest.ResponseRecorder, wantStatus int, wantCode string) {
+	t.Helper()
+	var body apiError
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode %s: %v", response.Body, err)
+	}
+	if response.Code != wantStatus || body.Code != wantCode {
+		t.Errorf("got %d %q, want %d %q", response.Code, body.Code, wantStatus, wantCode)
+	}
+}

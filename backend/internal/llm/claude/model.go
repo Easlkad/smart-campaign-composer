@@ -68,7 +68,7 @@ func (m *Model) askForJSON(ctx context.Context, systemPrompt string, input any, 
 		},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("call claude: %w", err)
+		return nil, fmt.Errorf("%w: %w", compose.ErrModelUnavailable, err)
 	}
 	return readAnswer(message)
 }

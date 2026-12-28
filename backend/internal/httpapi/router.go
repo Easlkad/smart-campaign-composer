@@ -2,22 +2,35 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 )
 
+// Dependencies are the application services behind the endpoints.
+type Dependencies struct {
+	Database Pinger
+	Segments SegmentComposer
+	Audience AudienceCounter
+	// LLMName tells users whether answers come from a real model or the mock.
+	LLMName string
+	Logger  *slog.Logger
+}
+
 // NewRouter wires every endpoint of the api process.
-func NewRouter(database Pinger, logger *slog.Logger) http.Handler {
+func NewRouter(deps Dependencies) http.Handler {
+	segments := segmentHandler{composer: deps.Segments, audience: deps.Audience, logger: deps.Logger}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", handleLive)
-	mux.HandleFunc("GET /health/ready", handleReady(database, logger))
+	mux.HandleFunc("GET /health/ready", handleReady(deps.Database, deps.Logger))
+	mux.HandleFunc("GET /info", handleInfo(deps.LLMName))
+	mux.HandleFunc("POST /segments/compose", segments.compose)
+	mux.HandleFunc("POST /segments/audience", segments.countAudience)
 	return mux
 }
 
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	// The status line is already sent, so a failed write cannot be reported to the client.
-	_ = json.NewEncoder(w).Encode(body)
+func handleInfo(llmName string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"llm": llmName})
+	}
 }

@@ -6,7 +6,10 @@ import (
 	"fmt"
 )
 
-const defaultHTTPAddr = ":8080"
+const (
+	defaultHTTPAddr       = ":8080"
+	defaultAnthropicModel = "claude-haiku-5-5"
+)
 
 var errMissing = errors.New("required environment variable is not set")
 
@@ -14,6 +17,9 @@ var errMissing = errors.New("required environment variable is not set")
 type API struct {
 	HTTPAddr    string
 	DatabaseURL string
+	// AnthropicAPIKey is empty when the mock LLM should be used.
+	AnthropicAPIKey string
+	AnthropicModel  string
 }
 
 // LoadAPI takes the lookup function as a parameter so that tests
@@ -23,13 +29,12 @@ func LoadAPI(getenv func(string) string) (API, error) {
 	if err != nil {
 		return API{}, err
 	}
-
-	httpAddr := getenv("HTTP_ADDR")
-	if httpAddr == "" {
-		httpAddr = defaultHTTPAddr
-	}
-
-	return API{HTTPAddr: httpAddr, DatabaseURL: databaseURL}, nil
+	return API{
+		HTTPAddr:        valueOr(getenv("HTTP_ADDR"), defaultHTTPAddr),
+		DatabaseURL:     databaseURL,
+		AnthropicAPIKey: getenv("ANTHROPIC_API_KEY"),
+		AnthropicModel:  valueOr(getenv("ANTHROPIC_MODEL"), defaultAnthropicModel),
+	}, nil
 }
 
 // DatabaseURL reads the one setting that every process needs.
@@ -39,4 +44,11 @@ func DatabaseURL(getenv func(string) string) (string, error) {
 		return "", fmt.Errorf("DATABASE_URL: %w", errMissing)
 	}
 	return databaseURL, nil
+}
+
+func valueOr(value, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return value
 }

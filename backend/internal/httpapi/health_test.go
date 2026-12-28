@@ -31,7 +31,7 @@ func TestHealthEndpoints(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			router := NewRouter(tt.database, slog.New(slog.DiscardHandler))
+			router := NewRouter(Dependencies{Database: tt.database, Logger: slog.New(slog.DiscardHandler)})
 			response := httptest.NewRecorder()
 
 			router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, tt.path, nil))
