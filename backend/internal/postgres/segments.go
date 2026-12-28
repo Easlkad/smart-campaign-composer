@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -21,7 +22,7 @@ func NewSegments(pool *pgxpool.Pool) *Segments {
 
 // CountAudience expects a rule that has already been validated.
 func (s *Segments) CountAudience(ctx context.Context, rule segment.Rule) (segment.Audience, error) {
-	filter, args, err := buildSegmentFilter(rule)
+	filter, args, err := buildSegmentFilter(rule, time.Now())
 	if err != nil {
 		return segment.Audience{}, err
 	}
@@ -47,7 +48,7 @@ func (s *Segments) CountAudience(ctx context.Context, rule segment.Rule) (segmen
 // They may come from different customers, so the result is a safe upper bound.
 // It expects a rule that has already been validated.
 func (s *Segments) LongestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error) {
-	filter, args, err := buildSegmentFilter(rule)
+	filter, args, err := buildSegmentFilter(rule, time.Now())
 	if err != nil {
 		return content.Recipient{}, err
 	}

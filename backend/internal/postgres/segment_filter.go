@@ -3,6 +3,7 @@ package postgres
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"smart-campaign-composer/internal/segment"
 )
@@ -13,12 +14,17 @@ const kurusPerTRY = 100
 // Every value from the rule becomes a query argument; only text written in
 // this file ever reaches the SQL itself.
 type segmentFilter struct {
+	asOf time.Time
 	args []any
 }
 
 // buildSegmentFilter returns the expression and the arguments it refers to.
-func buildSegmentFilter(rule segment.Rule) (string, []any, error) {
-	filter := &segmentFilter{}
+//
+// Periods such as "the last 30 days" are counted back from asOf. Activity
+// after asOf counts as well, so asking again later about an approved campaign
+// notices a new order, while nobody drops out only because time has passed.
+func buildSegmentFilter(rule segment.Rule, asOf time.Time) (string, []any, error) {
+	filter := &segmentFilter{asOf: asOf}
 	expressions := []string{"true"}
 	for _, condition := range rule.Conditions {
 		expression, err := filter.condition(condition)
@@ -41,7 +47,7 @@ func (f *segmentFilter) condition(condition segment.Condition) (string, error) {
 	case segment.TotalSpent:
 		return f.totalSpent(c), nil
 	case segment.Membership:
-		return f.inRange("extract(day FROM now() - c.created_at)", c.Days), nil
+		return f.inRange("extract(day FROM "+f.arg(f.asOf)+"::timestamptz - c.created_at)", c.Days), nil
 	default:
 		return "", fmt.Errorf("no SQL for condition type %q", condition.Type())
 	}
@@ -71,7 +77,7 @@ func (f *segmentFilter) totalSpent(c segment.TotalSpent) string {
 }
 
 func (f *segmentFilter) daysAgo(days int) string {
-	return "now() - make_interval(days => " + f.arg(days) + ")"
+	return f.arg(f.asOf) + "::timestamptz - make_interval(days => " + f.arg(days) + ")"
 }
 
 func (f *segmentFilter) inCategory(category string) string {

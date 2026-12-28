@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -98,7 +99,32 @@ func TestSegmentFilterSelectsTheRightCustomers(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := selectFirstNames(t, pool, segment.Rule{Conditions: tt.conditions})
+			got := selectFirstNames(t, pool, segment.Rule{Conditions: tt.conditions}, time.Now())
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// Fifteen days ago, Cem's cart was 25 days old. Ada, Bora and Derya have
+// been active since then.
+func TestSegmentFilterCountsPeriodsFromAGivenMoment(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	fifteenDaysAgo := time.Now().AddDate(0, 0, -15)
+
+	tests := []struct {
+		name      string
+		condition segment.Condition
+		want      []string
+	}{
+		{"an older cart stays in the period", segment.Carts{Count: segment.AtLeast(1), WithinDays: 30}, []string{"Ada", "Bora", "Cem"}},
+		{"a later order is noticed", segment.Orders{Count: segment.AtMost(0), WithinDays: 30}, []string{"Ada", "Cem"}},
+		{"membership does not grow", segment.Membership{Days: segment.AtMost(90)}, []string{"Ada", "Bora"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := selectFirstNames(t, pool, segment.Rule{Conditions: []segment.Condition{tt.condition}}, fifteenDaysAgo)
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
@@ -111,15 +137,15 @@ func TestSegmentFilterKeepsValuesOutOfTheSQL(t *testing.T) {
 	filter, args, err := buildSegmentFilter(segment.Rule{Conditions: []segment.Condition{
 		segment.City{Cities: []string{attack}},
 		segment.Orders{Count: segment.AtLeast(1), WithinDays: 30, Category: attack},
-	}})
+	}}, time.Now())
 	if err != nil {
 		t.Fatalf("build filter: %v", err)
 	}
 	if strings.Contains(filter, "DROP") {
 		t.Errorf("value leaked into the SQL: %s", filter)
 	}
-	if len(args) != 4 {
-		t.Errorf("got %d arguments, want 4", len(args))
+	if len(args) != 5 {
+		t.Errorf("got %d arguments, want 5", len(args))
 	}
 }
 
@@ -186,9 +212,9 @@ func newSegmentTestPool(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-func selectFirstNames(t *testing.T, pool *pgxpool.Pool, rule segment.Rule) []string {
+func selectFirstNames(t *testing.T, pool *pgxpool.Pool, rule segment.Rule, asOf time.Time) []string {
 	t.Helper()
-	filter, args, err := buildSegmentFilter(rule)
+	filter, args, err := buildSegmentFilter(rule, asOf)
 	if err != nil {
 		t.Fatalf("build filter: %v", err)
 	}

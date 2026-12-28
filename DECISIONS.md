@@ -126,3 +126,13 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 **Alternatif:** Dosyaları Go API'ye gömmek bir container eksiltirdi, ama API imajını derlemek Node isterdi.
 
 **Bedeli:** Bir container ve ayar dosyası daha. Canlı akış fazladan bir katmandan geçer; nginx'in olayları biriktirmemesi için API `X-Accel-Buffering: no` gönderir.
+
+## 14. Alıcı listesi: onayda dondurulur, gönderimden önce daraltılır
+
+**Karar:** Alıcılar onay anında tabloya yazılır. Worker, gönderimden hemen önce iznin yanında kişinin kurala hâlâ uyduğunu da kontrol eder; uymuyorsa mesaj gitmez ve nedeni kaydedilir. Sonradan kurala uyanlar eklenmez.
+
+**Neden:** Yalnızca dondurmak, onaydan sonra alışveriş yapan kişiye "sepetini tamamla" mesajı gönderirdi. Yalnızca gönderimde hesaplamak ise onaylanandan farklı kişilere gönderir ve yarıda kalan işe devam etmeyi zorlaştırırdı.
+
+**Dönemler:** "Son 30 gün" onay anından geriye sayılır, onaydan sonraki hareketler de görülür. Böylece kuyruk uzadığında kimse yalnızca zaman geçti diye listeden düşmez.
+
+**Bedeli:** Gönderimden önce ek sorgu çalışır. Kontrol ile gönderim arasındaki kısa anda alışveriş yapan kişiye mesaj yine gidebilir.
