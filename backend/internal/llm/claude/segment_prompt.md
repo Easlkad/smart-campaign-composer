@@ -11,6 +11,7 @@ A rule is a list of conditions. A customer must meet all of them.
 
 Ranges include both ends. Use null for a missing bound.
 - "Added to cart" is carts with min 1.
+- "Bought", "purchased" or "shopped" (aldı, satın aldı, alışveriş yaptı) is orders with min 1. Use carts only when the brief mentions a cart (sepet).
 - "Did not buy" is orders with max 0 and min null.
 - "Bought at least 3 times" is orders with min 3.
 - "New members of the last month" is membership with max 30.
