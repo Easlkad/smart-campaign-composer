@@ -30,6 +30,7 @@ h2 {
   font-size: 1.125rem;
 }
 
+input,
 textarea {
   width: 100%;
   padding: var(--space-2) var(--space-3);

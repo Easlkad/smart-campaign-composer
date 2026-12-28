@@ -12,8 +12,13 @@ export async function getJSON<T>(path: string): Promise<T> {
   return readJSON<T>(await send(path))
 }
 
-export async function postJSON<T>(path: string, body: unknown): Promise<T> {
-  return readJSON<T>(await send(path, { method: 'POST', body: JSON.stringify(body) }))
+export async function postJSON<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  return readJSON<T>(await post(path, body, signal))
+}
+
+/** Sends JSON and returns the response before its body has arrived. */
+export function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  return send(path, { method: 'POST', body: JSON.stringify(body), signal })
 }
 
 async function send(path: string, options?: RequestInit): Promise<Response> {

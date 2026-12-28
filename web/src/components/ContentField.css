@@ -1,0 +1,38 @@
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.heading label {
+  font-weight: 600;
+}
+
+.size {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.size-exceeded {
+  color: var(--color-danger-text);
+  font-weight: 600;
+}
+
+.notes {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.problem {
+  color: var(--color-danger-text);
+}
+
+.warning {
+  color: var(--color-warning-text);
+}

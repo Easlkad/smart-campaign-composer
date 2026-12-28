@@ -6,6 +6,7 @@ const messages: Record<string, string> = {
   unusable_answer: 'Yapay zekâ geçerli bir sonuç üretemedi. Yeniden deneyin veya brief’i sadeleştirin.',
   llm_unavailable: 'Yapay zekâ servisine ulaşılamıyor. Biraz sonra yeniden deneyin.',
   unreachable: 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.',
+  interrupted: 'Bağlantı yarıda kesildi. Yeniden deneyin.',
 }
 
 export function errorMessage(error: unknown): string {

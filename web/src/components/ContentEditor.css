@@ -1,0 +1,13 @@
+.editor {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.status,
+.hint {
+  color: var(--color-text-muted);
+}
+
+.hint {
+  font-size: 0.875rem;
+}

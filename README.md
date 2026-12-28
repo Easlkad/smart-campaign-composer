@@ -2,7 +2,7 @@
 
 Pazarlamacının doğal dille yazdığı brief'i Claude ile hedef kitleye ve SMS/email mesajlarına çeviren, onaydan sonra gönderip durumu canlı gösteren sistem. Go, Vue 3 ve Postgres kullanır.
 
-> Geliştirme sürüyor. Şu an brief'ten segment kuralı, kişi sayısı ve SMS/email içeriği üretiliyor. Arayüz hedef kitleyi gösteriyor; içerik ekranı, onay ve gönderim henüz yok.
+> Geliştirme sürüyor. Şu an brief'ten segment kuralı, kişi sayısı ve SMS/email içeriği üretiliyor, metinler arayüzde düzenlenebiliyor; onay ve gönderim henüz yok.
 
 ## Kurulum
 Yalnızca Docker gerekir:

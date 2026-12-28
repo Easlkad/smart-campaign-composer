@@ -1,0 +1,37 @@
+// The JSON shapes of backend/internal/content and backend/internal/compose.
+
+export interface Content {
+  sms: string
+  email_subject: string
+  email_body: string
+}
+
+export type FieldName = keyof Content
+
+/** The length counts the longest customer values instead of the variables. */
+export interface FieldSize {
+  length: number
+  limit: number
+}
+
+export interface Problem {
+  path: FieldName
+  code: string
+  value?: string
+}
+
+/** The next piece of one field while the model is writing. */
+export interface ContentProgress extends FieldSize {
+  field: FieldName
+  text: string
+}
+
+export interface ContentDraft {
+  content: Content
+  sizes: Record<FieldName, FieldSize>
+  sms_size: { encoding: string; parts: number }
+  /** The content must not be sent while it has problems. */
+  problems: Problem[]
+  /** Warnings only ask for attention. */
+  warnings: Problem[]
+}

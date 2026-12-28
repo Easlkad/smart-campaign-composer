@@ -9,3 +9,7 @@
 .intro {
   color: var(--color-text-muted);
 }
+
+.write {
+  justify-self: start;
+}
