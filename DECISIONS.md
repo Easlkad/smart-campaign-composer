@@ -91,7 +91,9 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Neden:** "Can" için sığan metin "Muhammed Abdurrahman" için taşabilir. Bunu gönderim sırasında değil onaydan önce görmek gerekir. `ş`, `ğ`, `ı` gibi harfler SMS başına 160 yerine 70 karakter sığdırır, yani 160 karakterlik bir metin 3 parça ücretlendirilebilir.
 
-**Bedeli:** En uzun değerler farklı kişilerden gelebilir; bu yüzden sınır gerçekte kimsede aşılmayacak bir metni de reddedebilir.
+**Model sınırı aşarsa:** Sınırlar prompt'ta yazar, ama model karakter sayamadığı için bu garanti değildir; API de şemadaki `maxLength` değerini uygulamaz. Uzunluk akış sırasında canlı sayılır. Aşan metin kesilmez ve yeniden yazdırılmaz: hatasıyla gösterilir, kullanıcı düzeltmeden onaylayamaz. Kesmek; kodu, linki veya son tarihi sessizce kaybettirebilirdi.
+
+**Bedeli:** En uzun değerler farklı kişilerden gelebilir; bu yüzden sınır gerçekte kimsede aşılmayacak bir metni de reddedebilir. Model aşarsa düzeltmek kullanıcıya kalır.
 
 ## 11. Mesaj dili: şimdilik brief'in dili
 
@@ -100,3 +102,13 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 **Neden:** Ek veri gerekmez, tek içerik onaylanır.
 
 **Yeniden bakılacak:** Alıcının kendi diline göre içerik bonus bölümünde ele alınacak. Müşteriye dil alanı eklemeyi ve her dil için ayrı içerik onaylatmayı gerektirir.
+
+## 12. İçeriğin akması
+
+**Karar:** Model tek bir JSON yazar (SMS, konu, gövde). Backend yarım JSON'dan alanları okuyup server-sent events ile gönderir: `progress` olayları, sonunda doğrulanmış `draft` veya `error`. İstek `POST`'tur, çünkü brief ve kural URL'ye sığmayabilir.
+
+**Neden:** Veri tek yönde akar, WebSocket gerekmez. Tek çağrıda SMS ve email birbiriyle tutarlı olur. Akan metin yalnızca önizlemedir; doğrulanan ve kaydedilecek olan `draft`'tır.
+
+**Bedeli:** Tarayıcının hazır `EventSource`'u yalnızca `GET` yapar; arayüz akışı `fetch` ile okur ve bağlantı koparsa kaldığı yerden devam edemez, baştan üretir.
+
+**Uydurma indirim:** Metinde brief'te geçmeyen bir yüzde varsa uyarı gösterilir, onay engellenmez. Yazıyla verilen oranı ("yüzde otuz") tanımadığı için yanlış uyarı verebilir. Uydurma kod, link veya tarih kontrol edilmez.

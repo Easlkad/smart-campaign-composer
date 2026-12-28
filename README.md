@@ -2,7 +2,7 @@
 
 Pazarlamacının doğal dille yazdığı brief'i Claude ile hedef kitleye ve SMS/email mesajlarına çeviren, onaydan sonra gönderip durumu canlı gösteren sistem. Go, Vue 3 ve Postgres kullanır.
 
-> Geliştirme sürüyor. Şu an brief'ten segment kuralı ve kişi sayısı üretiliyor; içerik, onay, gönderim ve arayüz henüz yok.
+> Geliştirme sürüyor. Şu an brief'ten segment kuralı, kişi sayısı ve SMS/email içeriği üretiliyor; onay, gönderim ve arayüz henüz yok.
 
 ## Kurulum
 Yalnızca Docker gerekir:
@@ -16,6 +16,13 @@ Veritabanı şeması ve 5.000 sahte müşteri kendiliğinden hazırlanır. API `
 ```sh
 curl http://localhost:18081/segments/compose \
   -d '{"brief":"Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'\''daki kullanıcılar"}'
+```
+
+İçerik, yazıldıkça akar:
+
+```sh
+curl -N http://localhost:18081/content/compose \
+  -d '{"brief":"Herkese %30 indirim duyur, samimi olsun","rule":{"conditions":[]}}'
 ```
 
 - `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe kalıbı tanır, gerçek dil anlama yeteneği yoktur.
