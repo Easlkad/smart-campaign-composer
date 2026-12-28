@@ -19,9 +19,9 @@ type API struct {
 // LoadAPI takes the lookup function as a parameter so that tests
 // do not have to change the real process environment.
 func LoadAPI(getenv func(string) string) (API, error) {
-	databaseURL := getenv("DATABASE_URL")
-	if databaseURL == "" {
-		return API{}, fmt.Errorf("DATABASE_URL: %w", errMissing)
+	databaseURL, err := DatabaseURL(getenv)
+	if err != nil {
+		return API{}, err
 	}
 
 	httpAddr := getenv("HTTP_ADDR")
@@ -30,4 +30,13 @@ func LoadAPI(getenv func(string) string) (API, error) {
 	}
 
 	return API{HTTPAddr: httpAddr, DatabaseURL: databaseURL}, nil
+}
+
+// DatabaseURL reads the one setting that every process needs.
+func DatabaseURL(getenv func(string) string) (string, error) {
+	databaseURL := getenv("DATABASE_URL")
+	if databaseURL == "" {
+		return "", fmt.Errorf("DATABASE_URL: %w", errMissing)
+	}
+	return databaseURL, nil
 }
