@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
 
@@ -132,6 +133,31 @@ func TestCountAudienceCountsOnlyGrantedConsents(t *testing.T) {
 	want := segment.Audience{Total: 4, SMS: 1, Email: 3}
 	if got != want {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestLongestValuesComeFromTheAudience(t *testing.T) {
+	segments := NewSegments(newSegmentTestPool(t))
+
+	tests := []struct {
+		name string
+		city string
+		want content.Recipient
+	}{
+		{"only customers of the segment", "Ankara", content.Recipient{FirstName: "Derya", LastName: "D", City: "Ankara"}},
+		{"nobody", "Atlantis", content.Recipient{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rule := segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{tt.city}}}}
+			got, err := segments.LongestValues(t.Context(), rule)
+			if err != nil {
+				t.Fatalf("find longest values: %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("got %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }
 

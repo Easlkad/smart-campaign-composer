@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
 
@@ -40,6 +41,31 @@ func (s *Segments) CountAudience(ctx context.Context, rule segment.Rule) (segmen
 		return segment.Audience{}, fmt.Errorf("count audience: %w", err)
 	}
 	return audience, nil
+}
+
+// LongestValues returns the longest value of each variable in the audience.
+// They may come from different customers, so the result is a safe upper bound.
+// It expects a rule that has already been validated.
+func (s *Segments) LongestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error) {
+	filter, args, err := buildSegmentFilter(rule)
+	if err != nil {
+		return content.Recipient{}, err
+	}
+
+	query := `
+		SELECT
+			coalesce((array_agg(first_name ORDER BY char_length(first_name) DESC))[1], ''),
+			coalesce((array_agg(last_name ORDER BY char_length(last_name) DESC))[1], ''),
+			coalesce((array_agg(city ORDER BY char_length(city) DESC))[1], '')
+		FROM customers c
+		WHERE ` + filter
+
+	var longest content.Recipient
+	err = s.pool.QueryRow(ctx, query, args...).Scan(&longest.FirstName, &longest.LastName, &longest.City)
+	if err != nil {
+		return content.Recipient{}, fmt.Errorf("find longest values: %w", err)
+	}
+	return longest, nil
 }
 
 // Vocabulary returns the cities and product categories that exist in the data.
