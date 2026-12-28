@@ -1,0 +1,56 @@
+
+[EN] Remind customers who left something in their cart that it is still waiting. 10% off with code CART10. Playful tone.
+  EN TR EN EN TR EN
+  sms: Hi {{first_name}}, your cart misses you! Come back and get 10% off with code CART10 before the fun runs out.
+  sms: Sepetinde unutulmuş bir şeyler seni bekliyor! 10 indirim için CART10 kodunu kullan. Hemen göz at!
+  sms: Hi {{first_name}}, your cart misses you! Come back and take 10% off with code CART10. Your items are still waiting for you.
+  sms: Your cart misses you! Your items are still waiting. Use code CART10 for 10% off.
+  sms: Sepetinde unutulan ürünler seni bekliyor! CART10 koduyla %10 indirim seni bekliyor. Hemen gözat, kaçırma!
+  sms: Your cart misses you! Your items are still waiting. Use code CART10 for 10% off.
+
+[EN] Announce our new shoe collection to all customers in Istanbul.
+  EN EN EN EN EN EN
+  sms: Hi {{first_name}}, our new shoe collection has arrived in Istanbul. Come see the latest styles and find your next pair!
+  sms: Hi {{first_name}}, our new shoe collection has arrived. Come and find your next pair in Istanbul!
+  sms: Hi {{first_name}}, our new shoe collection is here! Come discover the latest styles, now in Istanbul.
+  sms: Our new shoe collection has arrived! Discover the latest styles and find your next pair today.
+  sms: Hi {{first_name}}, our new shoe collection has arrived! Come discover the latest styles, made for Istanbul.
+  sms: Hi {{first_name}}, our new shoe collection has arrived in Istanbul. Come and discover the latest styles!
+
+[DE] Erinnere Kunden in Ankara an ihren Warenkorb, 15% Rabatt.
+  DE DE DE DE DE DE
+  sms: Hallo {{first_name}}, dein Warenkorb wartet auf dich! Sichere dir jetzt 15% Rabatt auf deine Auswahl.
+  sms: Hallo {{first_name}}, Ihr Warenkorb wartet noch auf Sie. Sichern Sie sich jetzt 15% Rabatt auf Ihre Auswahl!
+  sms: Hallo {{first_name}}, dein Warenkorb wartet auf dich! Sichere dir jetzt 15% Rabatt auf deinen Einkauf in Ankara.
+  sms: Hallo {{first_name}}, dein Warenkorb wartet auf dich! Sichere dir jetzt 15% Rabatt auf deine Bestellung in Ankara.
+  sms: Hallo {{first_name}}, dein Warenkorb wartet auf dich! Sichere dir jetzt 15% Rabatt. Jetzt zurück zu deinem Einkauf.
+  sms: Hallo {{first_name}}, Ihr Warenkorb wartet auf Sie! Sichern Sie sich jetzt 15% Rabatt auf Ihren Einkauf. Wir freuen uns auf Sie!
+
+[ES] Anuncia a todos los clientes las rebajas de verano con un 20% de descuento.
+  ES ES ES ES ES ES
+  sms: ¡Rebajas de verano! Disfruta un 20% de descuento en toda la tienda. ¡No te lo pierdas, {{first_name}}!
+  sms: ¡Rebajas de verano! Disfruta un 20% de descuento en toda la tienda. ¡No te lo pierdas, {{first_name}}!
+  sms: ¡Rebajas de verano! Disfruta un 20% de descuento en toda la tienda. ¡No te lo pierdas, {{first_name}}!
+  sms: ¡Rebajas de verano! Disfruta un 20% de descuento en toda la tienda. Hola {{first_name}}, no te lo pierdas.
+  sms: Rebajas de verano: 20% de descuento en toda la tienda. ¡Aprovecha ya!
+  sms: ¡Rebajas de verano! Disfruta un 20% de descuento en toda la tienda. ¡Te esperamos!
+
+[TR] Sepetinde ürün bırakanlara %10 indirim hatırlat, kod CART10.
+  TR TR TR TR TR TR
+  sms: {{first_name}}, sepetinde bıraktığın ürünler seni bekliyor. CART10 koduyla %10 indirim fırsatını kaçırma.
+  sms: {{first_name}}, sepetinde bıraktığın ürünler seni bekliyor. Kod CART10 ile %10 indirim fırsatını kaçırma.
+  sms: {{first_name}}, sepetinde bıraktığın ürünler seni bekliyor. Kod CART10 ile %10 indirim fırsatını kaçırma.
+  sms: Sepetindeki ürünler seni bekliyor! {{first_name}}, CART10 kodunu kullanarak %10 indirimden yararlan.
+  sms: {{first_name}}, sepetinde bıraktığın ürünler seni bekliyor. CART10 koduyla %10 indirim fırsatını kaçırma!
+  sms: {{first_name}}, sepetinde bıraktığın ürünler seni bekliyor. Kod CART10 ile %10 indirim fırsatını kaçırma!
+
+[EN] Tüm müşterilere yeni sezonu duyur. Mesajlar İngilizce olsun.
+  EN EN EN EN EN EN
+  sms: Hi {{first_name}}, our new season is here! Come discover what's new in store for you.
+  sms: Hi {{first_name}}, our new season is here! Come discover what's new in {{city}}.
+  sms: Hi {{first_name}}, our new season has arrived. Come discover what's new in store for you.
+  sms: Hi {{first_name}}, our new season is here! Come explore the latest arrivals in {{city}}.
+  sms: Hi {{first_name}}, our new season is here! Come see what's new and find your next favorite piece.
+  sms: Hi {{first_name}}, our new season is here! Explore the latest collection and find your favorites.
+
+TOTAL 34/36 in the expected language
