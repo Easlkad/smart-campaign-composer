@@ -39,18 +39,38 @@ func TestContactDetailsAreFakeAndUnique(t *testing.T) {
 	}
 }
 
-func TestShoppingHistoryIsInThePast(t *testing.T) {
+func TestShoppingHappensBetweenSignUpAndNow(t *testing.T) {
 	dataset := Generate(1, testNow, 2000)
+	signedUpAt := map[pgtype.UUID]time.Time{}
+	for _, customer := range dataset.Customers {
+		signedUpAt[customer.ID] = customer.CreatedAt
+	}
 
 	for _, cart := range dataset.Carts {
-		if cart.CreatedAt.After(testNow) {
-			t.Errorf("cart created in the future: %v", cart.CreatedAt)
+		if cart.CreatedAt.Before(signedUpAt[cart.CustomerID]) || cart.CreatedAt.After(testNow) {
+			t.Errorf("cart created at an impossible time: %v", cart.CreatedAt)
 		}
 	}
 	for _, order := range dataset.Orders {
-		if order.OrderedAt.After(testNow) {
-			t.Errorf("order placed in the future: %v", order.OrderedAt)
+		if order.OrderedAt.Before(signedUpAt[order.CustomerID]) || order.OrderedAt.After(testNow) {
+			t.Errorf("order placed at an impossible time: %v", order.OrderedAt)
 		}
+	}
+}
+
+func TestSomeCustomersAreNewAndSomeAreOld(t *testing.T) {
+	newMembers, oldMembers := 0, 0
+	for _, customer := range Generate(1, testNow, 2000).Customers {
+		age := testNow.Sub(customer.CreatedAt)
+		if age < 30*day {
+			newMembers++
+		}
+		if age > 365*day {
+			oldMembers++
+		}
+	}
+	if newMembers == 0 || oldMembers == 0 {
+		t.Errorf("got %d new and %d old members, want some of both", newMembers, oldMembers)
 	}
 }
 

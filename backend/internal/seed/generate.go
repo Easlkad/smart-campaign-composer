@@ -13,6 +13,7 @@ import (
 const (
 	day              = 24 * time.Hour
 	historyDays      = 180
+	membershipDays   = 3 * 365
 	maxItemsPerOrder = 3
 )
 
@@ -73,7 +74,7 @@ func (g *generator) addProducts() {
 }
 
 func (g *generator) addCustomer(number int) Customer {
-	createdAt := g.daysAgo(historyDays, 2*historyDays)
+	createdAt := g.daysAgo(0, membershipDays)
 	firstName := pick(g.random, firstNames)
 	lastName := pick(g.random, lastNames)
 
@@ -100,7 +101,7 @@ func (g *generator) addConsents(customer Customer) {
 			CustomerID: customer.ID,
 			Channel:    channel,
 			Granted:    state == granted,
-			UpdatedAt:  g.daysAgo(0, historyDays),
+			UpdatedAt:  g.momentSince(customer.CreatedAt),
 		})
 	}
 }
@@ -109,7 +110,9 @@ func (g *generator) addShoppingHistory(customer Customer) {
 	switch pickWeighted(g.random, behaviours) {
 	case inactive:
 	case cartAbandoner:
-		g.addCart(customer, g.daysAgo(0, 30), g.pickProducts())
+		if cartAt := g.daysAgo(0, 30); cartAt.After(customer.CreatedAt) {
+			g.addCart(customer, cartAt, g.pickProducts())
+		}
 	case regularBuyer:
 		for range 1 + g.random.IntN(5) {
 			g.addPurchase(customer, g.daysAgo(0, historyDays))
@@ -122,9 +125,14 @@ func (g *generator) addShoppingHistory(customer Customer) {
 }
 
 // addPurchase records a cart and the order placed from it an hour later.
+// It does nothing when the customer had not signed up yet.
 func (g *generator) addPurchase(customer Customer, orderedAt time.Time) {
+	cartAt := orderedAt.Add(-time.Hour)
+	if cartAt.Before(customer.CreatedAt) {
+		return
+	}
 	products := g.pickProducts()
-	g.addCart(customer, orderedAt.Add(-time.Hour), products)
+	g.addCart(customer, cartAt, products)
 
 	order := Order{ID: g.newID(orderedAt), CustomerID: customer.ID, OrderedAt: orderedAt}
 	g.dataset.Orders = append(g.dataset.Orders, order)
@@ -166,6 +174,10 @@ func (g *generator) daysAgo(youngest, oldest int) time.Time {
 	age := time.Duration(youngest) * day
 	age += time.Duration(g.random.Int64N(int64(oldest-youngest) * int64(day)))
 	return g.now.Add(-age)
+}
+
+func (g *generator) momentSince(start time.Time) time.Time {
+	return start.Add(time.Duration(g.random.Int64N(int64(g.now.Sub(start)) + 1)))
 }
 
 // newID builds a UUIDv7 from the generator's own randomness. IDs made by the
