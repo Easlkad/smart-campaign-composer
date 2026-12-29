@@ -276,3 +276,22 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 **Sınır:** Etki, modelin bildirdiği nedene ve koşula dayanır. Model bunları yanlış bildirirse açıklama da yanlış olur. Kaç kişinin fazladan seçildiği hesaplanamaz, çünkü eksik bilgi veride yoktur.
 
 **VE/VEYA ağacına geçilirse** yön hesabı ağaca göre yeniden yazılmalı; açık onay ve ekran aynı kalır.
+
+## 23. Hedef kitle kuralını elle düzenleme
+
+**Karar:** Pazarlamacı koşulları ekler, siler ve değiştirir, sonra "Uygula" der. Şehir ve kategoriler veritabanından gelir; kuralı yine backend doğrular.
+
+| Konu | Seçim | Neden |
+|---|---|---|
+| Karşılanamayan kısım uyarısı | Kalır, ama "genişledi / daraldı" açıklaması silinir ve onay yeniden istenir | Açıklama eski koşulu anlatıyordu. Uyarı tamamen kalksaydı, yalnızca şehri değiştiren biri "kitap" uyarısını fark etmeden kaybederdi |
+| Yazılmış metinler | Kalır, "önceki hedef kitleye göre yazıldı" uyarısı çıkar | Otomatik yeniden yazmak elle yapılan düzenlemeleri siler ve her değişiklikte Claude çağrısı harcar; API bütçemiz sınırlı |
+| Ne zaman geçerli olur | "Uygula" ile | Yarım kalmış bir kural (örneğin silinmiş bir sayı) hiç kaydedilmez. Düzenleme açıkken onay kapalıdır |
+
+**Backend neyi garanti eder:** Kayıtlı bir kampanyada kural değişirse eski açıklamaları backend siler; tarayıcının bunu hatırlaması gerekmez.
+
+**Sınır:** "Önceki hedef kitleye göre yazıldı" uyarısı kaydedilmez, sayfa yenilenince kaybolur.
+
+**Sonra dönülecek (kullanıcı deneyimi iyileştirmeleri):**
+- Kural değişince metinleri otomatik yeniden yazmak. Maliyeti sınırlamak için ancak uygulanan kuralda, elle düzenlenmemiş metinlerde ve bir çağrı sınırıyla.
+- Değişikliği anında geçerli kılmak. Geçici olarak geçersiz kuralları, sık gelen sayım isteklerini ve geri almayı ayrıca yönetmek gerekir.
+- Uyarıların tek tek kapatılabilmesi.
