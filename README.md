@@ -25,7 +25,7 @@ curl -N http://localhost:18081/content/compose \
   -d '{"brief":"Herkese %30 indirim duyur, samimi olsun","rule":{"conditions":[]}}'
 ```
 
-- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe kalıbı tanır, gerçek dil anlama yeteneği yoktur.
+- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe kalıbı tanır, gerçek dil anlama yeteneği yoktur. Brief kutusunun altındaki 4 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
 - Gerçek Claude için `cp .env.example .env` yapıp `ANTHROPIC_API_KEY` değerini doldurun. Hangi modelin çalıştığını `GET /info` gösterir.
 - Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir.
 - Portlar `.env` ile değiştirilebilir.

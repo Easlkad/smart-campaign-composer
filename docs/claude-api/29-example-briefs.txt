@@ -1,0 +1,33 @@
+LLM: claude-haiku-5-5
+
+Sepetini unutanlar
+brief: Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.
+status 200 rule {"conditions":[{"cities":["İstanbul"],"type":"city"},{"count":{"min":1},"type":"carts","within_days":30},{"count":{"max":0},"type":"orders","within_days":30}]}
+unsupported []
+audience {"total":407,"sms":272,"email":275}
+content {"sms":"{{first_name}}, sepetinde bıraktığın ürünler seni bekliyor! Şimdi %30 indirim fırsatını kaçırma.","email_subject":"Sepetindeki ürünler için %30 indirim!","email_body":"Merhaba {{first_name}},\n\nSepetine eklediğin ürünler hâlâ seni bekliyor. Şimdi %30 indirimle alışveriş yapabilirsin.\n\nİstersen sepetine dönüp siparişini hemen tamamlayabilirsin. Keyifli alışverişler!"}
+problems [] warnings []
+
+Kategori ve iki şehir
+brief: Son 60 günde sepetine ayakkabı ekleyen Ankara ve İzmir'deki müşterilere %15 indirim duyur. Kısa ve net olsun.
+status 200 rule {"conditions":[{"cities":["Ankara","İzmir"],"type":"city"},{"category":"Ayakkabı","count":{"min":1},"type":"carts","within_days":60}]}
+unsupported []
+audience {"total":254,"sms":170,"email":166}
+content {"sms":"{{first_name}}, sepetine eklediğin ayakkabılarda %15 indirim! {{city}} için geçerli bu fırsatı kaçırma.","email_subject":"Sepetindeki ayakkabılarda %15 indirim","email_body":"Merhaba {{first_name}}, sepetine eklediğin ayakkabılarda %15 indirim seni bekliyor. {{city}} şehrinde yaşayan müşterilerimize özel bu fırsatı kaçırma. Ayakkabıları hemen incele ve indirimli fiyatla sipariş ver."}
+problems [] warnings []
+
+Herkese duyuru
+brief: Yeni sezonun başladığını tüm müşterilere heyecanlı bir dille duyur.
+status 200 rule {"conditions":[]}
+unsupported []
+audience {"total":5000,"sms":3515,"email":3472}
+content {"sms":"Merhaba {{first_name}}! Yeni sezon başladı ve heyecan sizi bekliyor. Yeni sezonu birlikte keşfedelim!","email_subject":"Yeni sezon başladı, heyecan sizi bekliyor!","email_body":"Merhaba {{first_name}},\n\nYeni sezon başladı! Bu heyecanlı dönemi sizinle paylaşmak istiyoruz. Yeni sezonun ilk adımlarını birlikte atmak için sabırsızlanıyoruz.\n\nSizi yeni sezonda görmek bizi çok mutlu edecek. Heyecanımıza siz de katılın!"}
+problems [] warnings []
+
+Karşılanamayan istek
+brief: İzmir'deki kadın müşterilere %20 indirim duyur. Nazik bir dille yaz.
+status 200 rule {"conditions":[{"cities":["İzmir"],"type":"city"}]}
+unsupported [{"quote":"kadın müşterilere","reason":"not_selectable","replaced_by":null,"effect":"wider"}]
+audience {"total":537,"sms":385,"email":384}
+content {"sms":"Sevgili {{first_name}}, {{city}} müşterilerimize özel %20 indirim! Bu fırsatı nazikçe değerlendirmenizi rica ederiz. Sizi görmekten mutluluk duyarız.","email_subject":"{{city}} müşterilerimize özel %20 indirim","email_body":"Sayın {{first_name}} {{last_name}},\n\n{{city}} müşterilerimiz için hazırladığımız özel bir fırsatı nazikçe paylaşmak isteriz: %20 indirim.\n\nBu fırsatı değerlendirmenizi rica ederiz. Sizi aramızda görmekten mutluluk duyarız.\n\nSaygılarımızla"}
+problems [] warnings []

@@ -361,3 +361,5 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 **Liste:** En yeni 50 kampanya, durumu ve gönderilen mesaj sayısı. Gönderilen kampanya varken 5 saniyede bir yenilenir, sonra durur. Kampanya ekranındaki gibi SSE kullanmadık: listede saniyelik kesinlik gerekmez.
 
 **Sınır:** Sayılar her istekte mesajlardan sayılır. 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19); çok sayıda büyük kampanya olursa biten kampanyaların sayıları saklanmalı. Sayfalama ve arama yok. Kullanıcı girişi olmadığı için herkes bütün kampanyaları görür.
+
+**Örnek brief'ler:** Boş brief kutusunun altında 4 örnek durur. Tıklamak yalnızca metni yazar; göndermek Claude çağrısı harcadığı için kullanıcıya kalır. Örnekler backend'dedir ve `/info` ile gelir. Böylece bir test, her birinin mock ile beklenen kuralı verdiğini denetler. Arayüzde dursalardı mock'un kalıpları değişince sessizce bozulabilirlerdi.

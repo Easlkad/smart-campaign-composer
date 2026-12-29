@@ -35,6 +35,8 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `26-content-deadline-both-prompts.txt` | Tarihli brief x 15, kuraldan önceki ve sonraki prompt | 15/15 ve 8/15 |
 | `27-content-final-prompt.txt` | Tarih kuralı eklenmiş son prompt: tarihli brief x 15, bütün set x 3, "son 90 gün" brief'i x 20 | 15/15, 47/48, 19/20 |
 | `28-content-prompt-log.jsonl` | 25-27 sırasındaki log | 161 çağrı |
+| `29-example-briefs.txt` | Arayüzdeki 4 örnek brief, kural ve içerik, birer kez | 4/4 doğru kural, içerikte sorun veya uyarı yok |
+| `30-example-briefs-log.jsonl` | 29 sırasındaki log | 8 çağrı |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 
