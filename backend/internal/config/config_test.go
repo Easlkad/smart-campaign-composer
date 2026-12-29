@@ -16,7 +16,7 @@ func TestLoadAPIUsesDefaults(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	want := API{HTTPAddr: ":8080", DatabaseURL: "postgres://db", RedisAddr: "redis:6379", AnthropicModel: "claude-haiku-5-5"}
+	want := API{HTTPAddr: ":8080", DatabaseURL: "postgres://db", RedisAddr: "redis:6379", LLM: LLM{AnthropicModel: "claude-haiku-5-5"}}
 	if got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -36,7 +36,7 @@ func TestLoadAPIReadsEverySetting(t *testing.T) {
 
 	want := API{
 		HTTPAddr: ":9000", DatabaseURL: "postgres://db", RedisAddr: "redis:6379",
-		AnthropicAPIKey: "test-key", AnthropicModel: "test-model",
+		LLM: LLM{AnthropicAPIKey: "test-key", AnthropicModel: "test-model"},
 	}
 	if got != want {
 		t.Errorf("got %+v, want %+v", got, want)

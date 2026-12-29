@@ -19,9 +19,21 @@ type API struct {
 	HTTPAddr    string
 	DatabaseURL string
 	RedisAddr   string
+	LLM
+}
+
+// LLM selects the language model.
+type LLM struct {
 	// AnthropicAPIKey is empty when the mock LLM should be used.
 	AnthropicAPIKey string
 	AnthropicModel  string
+}
+
+func LoadLLM(getenv func(string) string) LLM {
+	return LLM{
+		AnthropicAPIKey: getenv("ANTHROPIC_API_KEY"),
+		AnthropicModel:  valueOr(getenv("ANTHROPIC_MODEL"), defaultAnthropicModel),
+	}
 }
 
 // LoadAPI takes the lookup function as a parameter so that tests
@@ -33,11 +45,10 @@ func LoadAPI(getenv func(string) string) (API, error) {
 		return API{}, err
 	}
 	return API{
-		HTTPAddr:        valueOr(getenv("HTTP_ADDR"), defaultHTTPAddr),
-		DatabaseURL:     databaseURL,
-		RedisAddr:       redisAddr,
-		AnthropicAPIKey: getenv("ANTHROPIC_API_KEY"),
-		AnthropicModel:  valueOr(getenv("ANTHROPIC_MODEL"), defaultAnthropicModel),
+		HTTPAddr:    valueOr(getenv("HTTP_ADDR"), defaultHTTPAddr),
+		DatabaseURL: databaseURL,
+		RedisAddr:   redisAddr,
+		LLM:         LoadLLM(getenv),
 	}, nil
 }
 

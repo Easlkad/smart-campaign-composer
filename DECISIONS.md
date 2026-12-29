@@ -240,3 +240,15 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 **Güvenlik:** nginx `/api/metrics` adresini dışarı kapatır.
 
 **Sonra dönülecek:** Bonus aşamasında Prometheus + Grafana panosu, uyarı kuralları ve gerekirse OpenTelemetry ile trace.
+
+## 21. Eval: beklenen kuralla karşılaştırma
+
+**Karar:** Her brief için doğru kural elle yazılır, modelin kuralı bununla birebir karşılaştırılır. Birden fazla makul yorum varsa hepsi kabul listesine girer. Eval uygulamanın kendi kodundan geçer.
+
+**Hatalar ayrılır:** "Yanlış ama uyardı" ile "sessizce yanlış" aynı şey değildir. İkincisinde pazarlamacı yanlış kitleyi fark etmeyebilir.
+
+**Alternatifler:**
+- Seçilen müşterileri karşılaştırmak: farklı yazılmış ama eşdeğer kuralları kabul ederdi, ama yanlış bir kural tesadüfen aynı kişileri seçebilir.
+- Başka bir modele puanlatmak: esnektir, ama puanın kendisi de yanılabilir ve ek maliyet getirir.
+
+**Bedeli:** Doğru cevaplar elle bakım ister. İçeriğin etkileyiciliği ölçülmez.

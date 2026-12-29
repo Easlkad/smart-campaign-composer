@@ -21,6 +21,10 @@ FROM runtime AS seed
 COPY --from=build /out/seed /usr/local/bin/seed
 ENTRYPOINT ["seed"]
 
+FROM runtime AS eval
+COPY --from=build /out/eval /usr/local/bin/eval
+ENTRYPOINT ["eval"]
+
 FROM runtime AS worker
 COPY --from=build /out/worker /usr/local/bin/worker
 ENTRYPOINT ["worker"]

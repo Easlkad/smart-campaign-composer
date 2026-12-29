@@ -1,5 +1,14 @@
 package seed
 
+import (
+	"cmp"
+	"slices"
+	"unicode/utf8"
+
+	"smart-campaign-composer/internal/content"
+	"smart-campaign-composer/internal/segment"
+)
+
 // weighted pairs a value with how often it should be picked, relative to
 // the other values of the same list.
 type weighted[T any] struct {
@@ -45,4 +54,32 @@ var catalog = []Product{
 	{Name: "Parfüm", Category: "Kozmetik", PriceKurus: 189990},
 	{Name: "Yoga Matı", Category: "Spor", PriceKurus: 59990},
 	{Name: "Dambıl Seti", Category: "Spor", PriceKurus: 149990},
+}
+
+// Vocabulary lists the cities and categories that the generated customers
+// and products use.
+func Vocabulary() segment.Vocabulary {
+	var vocabulary segment.Vocabulary
+	for _, city := range cities {
+		vocabulary.Cities = append(vocabulary.Cities, city.value)
+	}
+	for _, product := range catalog {
+		if !slices.Contains(vocabulary.Categories, product.Category) {
+			vocabulary.Categories = append(vocabulary.Categories, product.Category)
+		}
+	}
+	return vocabulary
+}
+
+// LongestValues is the customer whose personalized texts are the longest.
+func LongestValues() content.Recipient {
+	return content.Recipient{
+		FirstName: longest(firstNames), LastName: longest(lastNames), City: longest(Vocabulary().Cities),
+	}
+}
+
+func longest(values []string) string {
+	return slices.MaxFunc(values, func(a, b string) int {
+		return cmp.Compare(utf8.RuneCountInString(a), utf8.RuneCountInString(b))
+	})
 }

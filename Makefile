@@ -1,4 +1,4 @@
-.PHONY: up down test
+.PHONY: up down test eval
 
 up:
 	docker compose up --build
@@ -14,3 +14,7 @@ test:
 	backend=$$?; \
 	docker compose rm --stop --force --volumes postgres-test redis-test; \
 	test $$web -eq 0 && test $$backend -eq 0
+
+# Uses the real Claude API when ANTHROPIC_API_KEY is set in .env.
+eval:
+	docker compose run --rm --build -T eval

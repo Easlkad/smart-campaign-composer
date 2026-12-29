@@ -12,6 +12,11 @@ func EqualFold(a, b string) bool {
 	return toUpper(a) == toUpper(b)
 }
 
+// ContainsFold reports whether text contains part in any letter case.
+func ContainsFold(text, part string) bool {
+	return strings.Contains(toUpper(text), toUpper(part))
+}
+
 func toUpper(text string) string {
 	return strings.ToUpperSpecial(unicode.TurkishCase, text)
 }

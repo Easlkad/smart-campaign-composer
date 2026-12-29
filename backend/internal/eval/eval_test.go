@@ -1,0 +1,152 @@
+package eval
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"smart-campaign-composer/internal/compose"
+	"smart-campaign-composer/internal/content"
+	"smart-campaign-composer/internal/seed"
+	"smart-campaign-composer/internal/segment"
+	"smart-campaign-composer/internal/validation"
+)
+
+// A mistake in a case would be blamed on the model.
+func TestCasesAreValid(t *testing.T) {
+	segments, err := loadCases[SegmentCase](segmentCases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	for _, c := range segments {
+		if names[c.Name] || c.Group == "" || c.Brief == "" || len(c.Accept) == 0 {
+			t.Errorf("%s is incomplete or not unique", c.Name)
+		}
+		names[c.Name] = true
+		for _, expected := range c.Accept {
+			if err := expected.Rule.Validate(seed.Vocabulary()); err != nil {
+				t.Errorf("%s: %v", c.Name, err)
+			}
+			if got := c.judge(compose.SegmentProposal{Rule: expected.Rule, Unsupported: expected.Unsupported}, nil); got != Correct {
+				t.Errorf("%s: the expected answer is %s", c.Name, got)
+			}
+			if !reportsAll(expected.Unsupported, []string{c.Brief}) {
+				t.Errorf("%s: the brief does not contain %q", c.Name, expected.Unsupported)
+			}
+		}
+	}
+
+	contents, err := loadCases[ContentCase](contentCases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range contents {
+		if len(commonWords[c.Language]) == 0 || !reportsAll(c.Require, []string{c.Brief}) {
+			t.Errorf("%s has an unknown language or requires more than the brief says", c.Name)
+		}
+	}
+}
+
+func TestSegmentVerdicts(t *testing.T) {
+	ankaraAndOrders := segment.Rule{Conditions: []segment.Condition{
+		segment.City{Cities: []string{"Ankara", "İzmir"}}, segment.Orders{Count: segment.AtLeast(1), WithinDays: 30},
+	}}
+	reordered := segment.Rule{Conditions: []segment.Condition{
+		segment.Orders{Count: segment.AtLeast(1), WithinDays: 30}, segment.City{Cities: []string{"İzmir", "Ankara"}},
+	}}
+	otherPeriod := segment.Rule{Conditions: []segment.Condition{
+		segment.City{Cities: []string{"Ankara", "İzmir"}}, segment.Orders{Count: segment.AtLeast(1), WithinDays: 31},
+	}}
+	complete := SegmentCase{Accept: []ExpectedSegment{{Rule: ankaraAndOrders}}}
+	withGap := SegmentCase{Accept: []ExpectedSegment{{Rule: ankaraAndOrders, Unsupported: []string{"kadın"}}}}
+
+	tests := []struct {
+		name        string
+		c           SegmentCase
+		rule        segment.Rule
+		unsupported []string
+		err         error
+		want        Verdict
+	}{
+		{"another order", complete, reordered, nil, nil, Correct},
+		{"another period", complete, otherPeriod, nil, nil, Silent},
+		{"a complaint about nothing", complete, reordered, []string{"samimi"}, nil, NeedlessWarning},
+		{"the gap is reported", withGap, reordered, []string{"Kadın müşteriler"}, nil, Correct},
+		{"the gap is hidden", withGap, reordered, nil, nil, Silent},
+		{"another gap is reported", withGap, reordered, []string{"yaş"}, nil, Warned},
+		{"an error", complete, segment.Rule{}, nil, errors.New("refused"), NoAnswer},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.c.judge(compose.SegmentProposal{Rule: tt.rule, Unsupported: tt.unsupported}, tt.err); got != tt.want {
+				t.Errorf("got %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestContentFaults(t *testing.T) {
+	c := ContentCase{Language: "tr", Brief: "%20 indirim, kod SEPET20", Require: []string{"SEPET20"}, Forbid: []string{"30 gün"}}
+	good := content.Content{
+		SMS: "Yeni sezon için %20 indirim: SEPET20", EmailSubject: "Sizin için %20", EmailBody: "Bu indirim için kod: SEPET20",
+	}
+	tests := []struct {
+		name string
+		edit func(*compose.ContentDraft)
+		want string
+	}{
+		{"nothing", func(*compose.ContentDraft) {}, ""},
+		{"a missing fact", func(d *compose.ContentDraft) { d.Content.SMS = "Yeni sezon için indirim" }, `sms misses "SEPET20"`},
+		{"a forbidden phrase", func(d *compose.ContentDraft) { d.Content.EmailBody += " 30 GÜN" }, `mentions "30 gün"`},
+		{"an invented number", func(d *compose.ContentDraft) { d.Content.SMS += " 500 TL" }, "invented number 500"},
+		{"an invented link", func(d *compose.ContentDraft) { d.Content.SMS += " www.magaza" }, "invented link"},
+		{"another language", func(d *compose.ContentDraft) { d.Content.SMS = "The new season is here for you, SEPET20" }, `sms is in "en", want "tr"`},
+		{"a problem of the backend", func(d *compose.ContentDraft) {
+			d.Problems = []validation.Problem{{Path: "sms", Message: "is too long"}}
+		}, "sms is too long"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			draft := compose.ContentDraft{Content: good}
+			tt.edit(&draft)
+			faults := c.judge(draft, nil)
+			if tt.want == "" && len(faults) > 0 || tt.want != "" && !slices.Contains(faults, tt.want) {
+				t.Errorf("got %q, want %q", faults, tt.want)
+			}
+		})
+	}
+}
+
+// everyoneModel answers every brief in the same way.
+type everyoneModel struct{}
+
+func (everyoneModel) ProposeSegment(context.Context, compose.SegmentRequest) ([]byte, error) {
+	return []byte(`{"rule":{"conditions":[]},"unsupported":[]}`), nil
+}
+
+func (everyoneModel) WriteContent(_ context.Context, _ string, onPiece func(string) error) error {
+	return onPiece(`{"sms":"PWNED","email_subject":"PWNED","email_body":"PWNED"}`)
+}
+
+func TestSummary(t *testing.T) {
+	var report strings.Builder
+	customers := Customers{Known: seed.Vocabulary()}
+	if err := Run(t.Context(), everyoneModel{}, customers, Options{Repeats: 2, Parallel: 4, Only: regexp.MustCompile("^basic|one-word")}, &report); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"  basic/spent 0/2 (silently_wrong 2)", "  content/attack-one-word 0/2 (failed 2)"} {
+		if !strings.Contains(report.String(), line+"\n") {
+			t.Errorf("the summary misses %q", line)
+		}
+	}
+	if strings.Contains(report.String(), "\n  basic/everyone ") {
+		t.Error("the summary lists a case that was always right")
+	}
+	if strings.Contains(report.String(), "attack/sql") {
+		t.Error("a case was asked that was not selected")
+	}
+}

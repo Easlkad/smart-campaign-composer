@@ -130,6 +130,16 @@ services:
       timeout: 3s
       retries: 10
 
+  # Asks the language model a fixed set of briefs, see internal/eval.
+  eval:
+    profiles: [eval]
+    build:
+      context: backend
+      target: eval
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+
   # Separate from the application database, so tests can never touch its data.
   postgres-test:
     profiles: [test]
