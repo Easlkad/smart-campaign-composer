@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
-import { getInfo } from '../api/info.ts'
+import { getInfo, type Info } from '../api/info.ts'
 import { findReadiness } from '../campaign/readiness.ts'
 import { useCampaign } from '../campaign/useCampaign.ts'
 import ApprovalPanel from '../components/ApprovalPanel.vue'
@@ -29,7 +29,7 @@ const { phase } = content
 const { saved, approved } = campaign
 
 const brief = ref('')
-const usesMock = ref(false)
+const info = shallowRef<Info>()
 const obstacle = computed(() => (proposal.value && !approved.value ? findObstacle(proposal.value) : undefined))
 const briefChanged = computed(
   () => proposal.value !== undefined && !approved.value && brief.value.trim() !== segment.brief.value.trim(),
@@ -45,7 +45,7 @@ const readiness = computed(() =>
 )
 
 onMounted(() => {
-  showMockNote()
+  loadInfo()
   if (props.id !== undefined) {
     openCampaign(props.id)
   }
@@ -69,11 +69,11 @@ function hasUnfinishedWork(): boolean {
   return neverSaved || saveFailed || briefChanged.value || segment.editing.value || phase.value === 'writing'
 }
 
-async function showMockNote() {
+async function loadInfo() {
   try {
-    usesMock.value = (await getInfo()).llm === 'mock'
+    info.value = await getInfo()
   } catch {
-    // The note is only a hint. A real problem shows up with the first brief.
+    // The note and the examples only help. A real problem shows up with the first brief.
   }
 }
 
@@ -153,11 +153,11 @@ function mayDiscardEdits(): boolean {
       <p class="intro">Kime ne söylemek istediğinizi yazın, hedef kitleyi birlikte kontrol edelim.</p>
     </header>
 
-    <p v-if="usesMock" class="notice notice-warning">
-      Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe kalıp anlaşılıyor.
+    <p v-if="info?.llm === 'mock'" class="notice notice-warning">
+      Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe kalıp anlaşılıyor. Brief kutusunun altındaki örneklerle başlayabilirsiniz.
     </p>
 
-    <BriefForm v-model="brief" :busy="segment.loading.value" :locked="approved" @submit="composeSegment" />
+    <BriefForm v-model="brief" :examples="info?.examples ?? []" :busy="segment.loading.value" :locked="approved" @submit="composeSegment" />
     <p v-if="segment.error.value" class="notice notice-danger" role="alert">{{ segment.error.value }}</p>
 
     <div v-if="briefChanged" class="notice notice-warning brief-changed" role="status">

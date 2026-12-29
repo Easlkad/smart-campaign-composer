@@ -1,8 +1,14 @@
 import { getJSON } from './http.ts'
 
+export interface ExampleBrief {
+  title: string
+  text: string
+}
+
 export interface Info {
-  /** The model name, or "mock" when the api runs without an API key. */
+  /** The name of the model, or "mock". */
   llm: string
+  examples: ExampleBrief[]
 }
 
 export function getInfo(): Promise<Info> {
