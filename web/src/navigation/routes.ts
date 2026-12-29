@@ -1,6 +1,7 @@
 /** Every place that has its own address. */
 export type Route =
   | { screen: 'compose' }
+  | { screen: 'campaigns' }
   | { screen: 'campaign'; id: string }
   | { screen: 'not_found' }
 
@@ -9,8 +10,8 @@ export function readRoute(path: string): Route {
   if (section === undefined) {
     return { screen: 'compose' }
   }
-  if (section === 'campaigns' && id !== undefined && rest.length === 0) {
-    return { screen: 'campaign', id }
+  if (section === 'campaigns' && rest.length === 0) {
+    return id === undefined ? { screen: 'campaigns' } : { screen: 'campaign', id }
   }
   return { screen: 'not_found' }
 }
@@ -20,6 +21,8 @@ export function pathOf(route: Route): string {
     case 'compose':
     case 'not_found':
       return '/'
+    case 'campaigns':
+      return '/campaigns'
     case 'campaign':
       return `/campaigns/${encodeURIComponent(route.id)}`
   }

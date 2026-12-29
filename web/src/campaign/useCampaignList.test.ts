@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, mock, test } from 'node:test'
+import { effectScope } from 'vue'
+
+import type { CampaignSummary } from './summary.ts'
+import { useCampaignList } from './useCampaignList.ts'
+
+let requests = 0
+let answer: CampaignSummary[] | undefined
+const scope = { stop: () => {} }
+
+function summary(waiting: number): CampaignSummary {
+  return { id: '1', brief: 'x', created_at: '', approved_at: '2026-01-01', messages: 3, waiting, sent: 3 - waiting }
+}
+
+function openList() {
+  const effects = effectScope()
+  scope.stop = () => effects.stop()
+  return effects.run(useCampaignList)!
+}
+
+/** Lets the answers of the fake server arrive. */
+async function settle() {
+  for (let i = 0; i < 10; i++) await Promise.resolve()
+}
+
+beforeEach(() => {
+  requests = 0
+  mock.timers.enable({ apis: ['setTimeout'] })
+  Object.assign(globalThis, { document: { hidden: false } })
+  mock.method(globalThis, 'fetch', async () => {
+    requests++
+    if (answer === undefined) throw new TypeError('offline')
+    return { ok: true, json: async () => ({ campaigns: answer }) }
+  })
+})
+
+afterEach(() => {
+  scope.stop()
+  mock.timers.reset()
+  mock.restoreAll()
+})
+
+test('the list follows a campaign until it is sent', async () => {
+  answer = [summary(2)]
+  const list = openList()
+  await settle()
+  answer = [summary(0)]
+  mock.timers.tick(5000)
+  await settle()
+  assert.equal(list.campaigns.value?.[0]?.waiting, 0)
+
+  mock.timers.tick(60_000)
+  await settle()
+  assert.equal(requests, 2)
+})
+
+test('a failure keeps the old list and goes on', async () => {
+  answer = [summary(2)]
+  const list = openList()
+  await settle()
+  answer = undefined
+  mock.timers.tick(5000)
+  await settle()
+  assert.equal(list.campaigns.value?.length, 1)
+  assert.notEqual(list.error.value, '')
+
+  answer = [summary(1)]
+  mock.timers.tick(5000)
+  await settle()
+  assert.equal(list.error.value, '')
+})
+
+test('a hidden tab and a closed list ask for nothing', async () => {
+  answer = [summary(2)]
+  openList()
+  await settle()
+  Object.assign(globalThis, { document: { hidden: true } })
+  mock.timers.tick(20_000)
+  await settle()
+  assert.equal(requests, 1)
+
+  Object.assign(globalThis, { document: { hidden: false } })
+  scope.stop()
+  mock.timers.tick(20_000)
+  await settle()
+  assert.equal(requests, 1)
+})

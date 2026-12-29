@@ -4,14 +4,14 @@ import { test } from 'node:test'
 import { pathOf, readRoute, type Route } from './routes.ts'
 
 test('every route survives its address', () => {
-  const routes: Route[] = [{ screen: 'compose' }, { screen: 'campaign', id: '0198-ab' }]
+  const routes: Route[] = [{ screen: 'compose' }, { screen: 'campaigns' }, { screen: 'campaign', id: '0198-ab' }]
   for (const route of routes) {
     assert.deepEqual(readRoute(pathOf(route)), route)
   }
 })
 
 test('a slash at the end does not matter', () => {
-  assert.deepEqual(readRoute('/campaigns/1/'), { screen: 'campaign', id: '1' })
+  assert.deepEqual(readRoute('/campaigns/'), { screen: 'campaigns' })
 })
 
 test('unknown addresses are not found', () => {

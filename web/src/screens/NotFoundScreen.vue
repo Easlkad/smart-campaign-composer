@@ -5,6 +5,6 @@ import AppLink from '../components/AppLink.vue'
 <template>
   <main>
     <h1>Sayfa bulunamadı</h1>
-    <p><AppLink :to="{ screen: 'compose' }">Yeni kampanya oluşturun</AppLink></p>
+    <p><AppLink :to="{ screen: 'campaigns' }">Kampanyalara dönün</AppLink></p>
   </main>
 </template>

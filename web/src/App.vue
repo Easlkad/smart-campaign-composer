@@ -24,6 +24,7 @@ function currentPage(name: string) {
   <div class="page">
     <nav class="navigation" aria-label="Ana menü">
       <AppLink :to="{ screen: 'compose' }" :aria-current="currentPage('compose')">Yeni kampanya</AppLink>
+      <AppLink :to="{ screen: 'campaigns' }" :aria-current="currentPage('campaigns')">Kampanyalar</AppLink>
     </nav>
     <component :is="screen.component" :key="currentVisit" v-bind="parameters" />
   </div>
