@@ -128,7 +128,7 @@ test('a campaign that could not be created is created by a retry', async () => {
 
   server.offline = false
   campaign.saveSoon(draft('b'))
-  await campaign.retry()
+  await campaign.retry({ mayApprove: true })
   assert.equal(server.campaign?.content.sms, 'b')
   assert.equal(campaign.upToDate.value, true)
 })
@@ -141,7 +141,10 @@ test('a failed approval can be repeated', async () => {
   assert.equal(campaign.approved.value, false)
 
   server.offline = false
-  await campaign.retry()
+  await campaign.retry({ mayApprove: false })
+  assert.equal(campaign.approved.value, false)
+  assert.equal(campaign.error.value, '')
+  await campaign.retry({ mayApprove: true })
   assert.equal(campaign.approved.value, true)
   assert.equal(server.campaign?.gaps_accepted, true, 'the retry keeps the decision')
 })
@@ -161,6 +164,6 @@ test('a retried creation uses the origin of the edited rule', async () => {
 
   server.offline = false
   campaign.changeOrigin({ ...origin, unsupported: [{ quote: 'x', reason: 'alternative', replaced_by: null, effect: 'unchecked' }] })
-  await campaign.retry()
+  await campaign.retry({ mayApprove: true })
   assert.equal(server.campaign?.unsupported.length, 1)
 })

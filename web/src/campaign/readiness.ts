@@ -1,7 +1,7 @@
 import type { ContentDraft } from '../content/content.ts'
 
 /** Whether a campaign can be approved, or what is still in the way. */
-export type Readiness = 'ready' | 'editing' | 'busy' | 'invalid' | 'failed'
+export type Readiness = 'ready' | 'brief_changed' | 'editing' | 'busy' | 'invalid' | 'failed'
 
 export function findReadiness(state: {
   /** Undefined while the texts are being checked. */
@@ -10,8 +10,11 @@ export function findReadiness(state: {
   failed: boolean
   /** The rule is open for editing. */
   editing: boolean
+  /** The brief on the screen is no longer the one that the campaign was made from. */
+  briefChanged: boolean
 }): Readiness {
   if (state.failed) return 'failed'
+  if (state.briefChanged) return 'brief_changed'
   if (state.editing) return 'editing'
   if (state.review === undefined) return 'busy'
   if (state.review.problems.length > 0) return 'invalid'

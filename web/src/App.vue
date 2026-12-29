@@ -27,12 +27,16 @@ const { saved, approved } = campaign
 const brief = ref('')
 const usesMock = ref(false)
 const obstacle = computed(() => (proposal.value && !approved.value ? findObstacle(proposal.value) : undefined))
+const briefChanged = computed(
+  () => proposal.value !== undefined && !approved.value && brief.value.trim() !== segment.brief.value.trim(),
+)
 const readiness = computed(() =>
   findReadiness({
     review: content.review.value,
     upToDate: campaign.upToDate.value,
     failed: campaign.error.value !== '' || content.error.value !== '',
     editing: segment.editing.value,
+    briefChanged: briefChanged.value,
   }),
 )
 
@@ -114,7 +118,7 @@ function retry() {
   if (phase.value === 'empty' && id !== null) {
     openCampaign(id)
   } else {
-    campaign.retry()
+    campaign.retry({ mayApprove: !briefChanged.value })
   }
 }
 
@@ -144,6 +148,11 @@ function mayDiscardEdits(): boolean {
     <BriefForm v-model="brief" :busy="segment.loading.value" :locked="approved" @submit="composeSegment" />
     <p v-if="segment.error.value" class="notice notice-danger" role="alert">{{ segment.error.value }}</p>
 
+    <div v-if="briefChanged" class="notice notice-warning brief-changed" role="status">
+      <p>Brief’i değiştirdiniz. Aşağıdaki hedef kitle ve mesajlar hâlâ önceki brief’e ait.</p>
+      <button class="secondary" type="button" @click="brief = segment.brief.value">Önceki brief’e dön</button>
+    </div>
+
     <template v-if="proposal">
       <SegmentSummary
         :proposal="proposal"
@@ -156,7 +165,7 @@ function mayDiscardEdits(): boolean {
         @cancel="segment.stopEditing"
       />
       <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
-      <button v-else-if="!approved" class="write" type="button" :disabled="phase === 'writing' || segment.editing.value" @click="writeContent">
+      <button v-else-if="!approved" class="write" type="button" :disabled="phase === 'writing' || segment.editing.value || briefChanged" @click="writeContent">
         {{ phase === 'empty' ? 'Kitle doğru, mesajları yaz' : 'Mesajları baştan yaz' }}
       </button>
     </template>

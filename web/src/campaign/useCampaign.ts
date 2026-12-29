@@ -112,11 +112,13 @@ export function useCampaign() {
   }
 
   /** Repeats what has failed. */
-  async function retry() {
+  async function retry({ mayApprove }: { mayApprove: boolean }) {
     if (unsaved.value) {
       await save()
-    } else {
+    } else if (mayApprove) {
       await approve()
+    } else {
+      error.value = ''
     }
   }
 
