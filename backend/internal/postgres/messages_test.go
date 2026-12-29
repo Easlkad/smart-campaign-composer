@@ -1,0 +1,204 @@
+package postgres
+
+import (
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/delivery"
+	"smart-campaign-composer/internal/segment"
+)
+
+// approveFor queues a campaign for the customers of the segment fixture.
+func approveFor(t *testing.T, pool *pgxpool.Pool, conditions ...segment.Condition) {
+	t.Helper()
+	draft := campaign.Draft{Rule: segment.Rule{Conditions: conditions}, Content: everyone.Content}
+	campaigns := NewCampaigns(pool)
+	if _, err := campaigns.Approve(t.Context(), createCampaign(t, campaigns, draft).ID, 1); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+}
+
+func claim(t *testing.T, messages *Messages, channel delivery.Channel) []delivery.Message {
+	t.Helper()
+	claimed, err := messages.Claim(t.Context(), channel, 100)
+	if err != nil {
+		t.Fatalf("claim: %v", err)
+	}
+	return claimed
+}
+
+func finish(t *testing.T, messages *Messages, message delivery.Message, result delivery.Result) {
+	t.Helper()
+	if err := messages.Finish(t.Context(), message, result); err != nil {
+		t.Fatalf("finish: %v", err)
+	}
+}
+
+func execute(t *testing.T, pool *pgxpool.Pool, query string) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), query); err != nil {
+		t.Fatalf("%s: %v", query, err)
+	}
+}
+
+// messageStates lists "name status reason attempts" of one channel.
+func messageStates(t *testing.T, pool *pgxpool.Pool, channel delivery.Channel) []string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), `
+		SELECT concat_ws(' ', c.first_name, m.status, m.reason, m.attempts)
+		FROM messages m JOIN customers c ON c.id = m.customer_id
+		WHERE m.channel = $1 ORDER BY c.first_name`, channel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	states, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return states
+}
+
+func expectStates(t *testing.T, pool *pgxpool.Pool, channel delivery.Channel, want ...string) {
+	t.Helper()
+	if got := messageStates(t, pool, channel); !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestClaimedMessageHasEverythingToSendIt(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	approveFor(t, pool)
+
+	got := claim(t, NewMessages(pool), delivery.SMS)
+	if len(got) != 1 {
+		t.Fatalf("got %d messages, want 1", len(got))
+	}
+	if got[0].To != "1" || got[0].Recipient.FirstName != "Ada" || got[0].Content != everyone.Content || got[0].Claims != 1 {
+		t.Errorf("got %+v", got[0])
+	}
+	if again := claim(t, NewMessages(pool), delivery.SMS); len(again) != 0 {
+		t.Errorf("the message was taken twice: %+v", again)
+	}
+}
+
+func TestTwoWorkersNeverTakeTheSameMessage(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	execute(t, pool, `
+		INSERT INTO customers (first_name, last_name, email, phone, city)
+		SELECT 'Kişi', 'K', 'k' || n || '@example.com', 'k' || n, 'Ankara' FROM generate_series(1, 200) n;
+		INSERT INTO channel_consents (customer_id, channel, granted)
+		SELECT id, 'sms', true FROM customers WHERE first_name = 'Kişi'`)
+	approveFor(t, pool, segment.City{Cities: []string{"Ankara"}})
+	messages := NewMessages(pool)
+
+	var mutex sync.Mutex
+	taken := map[string]int{}
+	var workers sync.WaitGroup
+	for range 8 {
+		workers.Go(func() {
+			for {
+				claimed, err := messages.Claim(t.Context(), delivery.SMS, 7)
+				if err != nil {
+					t.Error(err)
+				}
+				if len(claimed) == 0 {
+					return
+				}
+				mutex.Lock()
+				for _, message := range claimed {
+					taken[message.ID]++
+				}
+				mutex.Unlock()
+			}
+		})
+	}
+	workers.Wait()
+	if len(taken) != 200 {
+		t.Errorf("got %d different messages, want 200", len(taken))
+	}
+	for id, count := range taken {
+		if count != 1 {
+			t.Errorf("message %s was taken %d times", id, count)
+		}
+	}
+}
+
+func TestCustomersAreCheckedAgainBeforeSending(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	approveFor(t, pool, segment.Orders{Count: segment.AtMost(1), WithinDays: 30})
+	execute(t, pool, `
+		UPDATE channel_consents SET granted = false
+		WHERE channel = 'email' AND customer_id = (SELECT id FROM customers WHERE first_name = 'Ada');
+		WITH bought AS (
+			INSERT INTO orders (customer_id) SELECT id FROM customers WHERE first_name = 'Bora' RETURNING id
+		)
+		INSERT INTO order_items (order_id, product_id, quantity, unit_price_kurus)
+		SELECT bought.id, products.id, 1, 100 FROM bought, products WHERE products.name = 'Bot'`)
+
+	got := claim(t, NewMessages(pool), delivery.Email)
+	if len(got) != 1 || got[0].Recipient.FirstName != "Derya" {
+		t.Errorf("got %+v, want only Derya", got)
+	}
+	expectStates(t, pool, delivery.Email, "Ada skipped no_consent 0", "Bora skipped left_segment 0", "Derya sending 0")
+}
+
+func TestFinishedMessages(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	approveFor(t, pool)
+	messages := NewMessages(pool)
+
+	first := claim(t, messages, delivery.SMS)[0]
+	finish(t, messages, first, delivery.Result{
+		Status: delivery.Pending, Reason: delivery.ReasonUnavailable, UsedAttempt: true, RetryIn: time.Hour,
+	})
+	expectStates(t, pool, delivery.SMS, "Ada pending unavailable 1")
+	if early := claim(t, messages, delivery.SMS); len(early) != 0 {
+		t.Errorf("the message was taken before its pause was over")
+	}
+
+	execute(t, pool, `UPDATE messages SET next_attempt_at = now()`)
+	second := claim(t, messages, delivery.SMS)[0]
+	if second.Claims != 2 || second.Attempts != 1 {
+		t.Errorf("got claim %d and %d attempts, want 2 and 1", second.Claims, second.Attempts)
+	}
+	finish(t, messages, first, delivery.Result{Status: delivery.Failed, Reason: "late"})
+	expectStates(t, pool, delivery.SMS, "Ada sending unavailable 1")
+	finish(t, messages, second, delivery.Result{Status: delivery.Sent})
+	expectStates(t, pool, delivery.SMS, "Ada sent 1")
+}
+
+func TestRecoverMessagesOfALostWorker(t *testing.T) {
+	for name, tt := range map[string]struct {
+		sendAgain   bool
+		want        string
+		wantClaimed int
+	}{
+		"sending again is safe":     {true, "Ada pending worker_lost 1", 1},
+		"sending again is not safe": {false, "Ada unknown worker_lost 1", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pool := newSegmentTestPool(t)
+			approveFor(t, pool)
+			messages := NewMessages(pool)
+			claim(t, messages, delivery.SMS)
+
+			if recovered, err := messages.Recover(t.Context(), tt.sendAgain); err != nil || recovered != 0 {
+				t.Errorf("recovered %d messages of a living worker, error %v", recovered, err)
+			}
+			execute(t, pool, `UPDATE messages SET lease_until = now() - interval '1 second' WHERE status = 'sending'`)
+			if recovered, err := messages.Recover(t.Context(), tt.sendAgain); err != nil || recovered != 1 {
+				t.Errorf("recovered %d messages, error %v, want 1", recovered, err)
+			}
+			expectStates(t, pool, delivery.SMS, tt.want)
+			if got := claim(t, messages, delivery.SMS); len(got) != tt.wantClaimed {
+				t.Errorf("got %d messages to send, want %d", len(got), tt.wantClaimed)
+			}
+		})
+	}
+}
