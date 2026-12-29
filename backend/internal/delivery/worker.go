@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -9,6 +10,8 @@ import (
 
 // Queue holds the messages of approved campaigns.
 type Queue interface {
+	// HasDue says whether there is anything to claim.
+	HasDue(ctx context.Context, channel Channel) (bool, error)
 	// Claim takes messages that are due. It skips and closes those whose
 	// customer has withdrawn the consent or left the segment.
 	Claim(ctx context.Context, channel Channel, limit int) (Batch, error)
@@ -42,6 +45,8 @@ type Breaker interface {
 	Allow(ctx context.Context, channel Channel) (Permit, error)
 	// Report returns the pause when this result has stopped the channel.
 	Report(ctx context.Context, channel Channel, healthy bool, retryAfter time.Duration) (time.Duration, error)
+	// ReturnProbe gives a probe back that did not reach the provider.
+	ReturnProbe(ctx context.Context, channel Channel) error
 }
 
 const (
@@ -119,15 +124,18 @@ func (w *Worker) sendBatch(ctx context.Context, channel Channel, places chan str
 	}
 
 	if !take(ctx, places, size) {
-		return 0, nil
+		return 0, nil // The worker stops. Another one may probe after a while.
 	}
 	batch, err := w.claimInTurn(ctx, channel, size)
 	release(places, size-len(batch.Messages))
+	if permit.Probe && len(batch.Messages) == 0 {
+		err = errors.Join(err, w.breaker.ReturnProbe(context.WithoutCancel(ctx), channel))
+	}
 	if err != nil {
 		return 0, err
 	}
 	if batch.empty() {
-		return idlePause, nil
+		return 0, w.waitForWork(ctx, channel)
 	}
 
 	// Taken messages are sent even when the worker is asked to stop.
@@ -140,6 +148,25 @@ func (w *Worker) sendBatch(ctx context.Context, channel Channel, places chan str
 		})
 	}
 	return 0, nil
+}
+
+// waitForWork only looks at the queue. An idle worker that kept asking for its
+// turn would book places that the busy ones need.
+func (w *Worker) waitForWork(ctx context.Context, channel Channel) error {
+	for ctx.Err() == nil {
+		sleep(ctx, idlePause)
+		due, err := w.hasDue(ctx, channel)
+		if due || err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w *Worker) hasDue(ctx context.Context, channel Channel) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, queueTimeout)
+	defer cancel()
+	return w.queue.HasDue(ctx, channel)
 }
 
 func (w *Worker) claimInTurn(ctx context.Context, channel Channel, size int) (Batch, error) {
@@ -169,6 +196,8 @@ func (w *Worker) deliver(ctx context.Context, message Message) {
 		outcome := w.provider.Send(ctx, letter)
 		w.report(ctx, message.Channel, outcome)
 		result = decide(message, outcome, w.options.Idempotent)
+	} else if err := w.breaker.ReturnProbe(ctx, message.Channel); err != nil {
+		w.logger.ErrorContext(ctx, "cannot return the probe", "channel", message.Channel, "error", err)
 	}
 	finishCtx, cancel := context.WithTimeout(ctx, queueTimeout)
 	defer cancel()

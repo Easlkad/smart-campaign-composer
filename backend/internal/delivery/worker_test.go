@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -50,6 +51,12 @@ func (q *fakeQueue) Claim(ctx context.Context, channel Channel, limit int) (Batc
 	return Batch{Messages: taken}, nil
 }
 
+func (q *fakeQueue) HasDue(ctx context.Context, channel Channel) (bool, error) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+	return channel == SMS && len(q.waiting)+q.skipping > 0, ctx.Err()
+}
+
 func (q *fakeQueue) Finish(ctx context.Context, message Message, result Result) error {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
@@ -83,6 +90,19 @@ func (p *fakeProvider) sent() int {
 type fakeGate struct {
 	permit     Permit
 	limiterErr error
+	// Both count the calls for sms when they are set.
+	reserved, returned *atomic.Int32
+}
+
+func count(calls *atomic.Int32, channel Channel) {
+	if calls != nil && channel == SMS {
+		calls.Add(1)
+	}
+}
+
+func (g fakeGate) ReturnProbe(_ context.Context, channel Channel) error {
+	count(g.returned, channel)
+	return nil
 }
 
 func (g fakeGate) Allow(context.Context, Channel) (Permit, error) { return g.permit, nil }
@@ -91,7 +111,8 @@ func (g fakeGate) Report(context.Context, Channel, bool, time.Duration) (time.Du
 	return 0, nil
 }
 
-func (g fakeGate) Reserve(context.Context, Channel, int) (time.Duration, error) {
+func (g fakeGate) Reserve(_ context.Context, channel Channel, _ int) (time.Duration, error) {
+	count(g.reserved, channel)
 	return 100 * time.Millisecond, g.limiterErr
 }
 
@@ -176,12 +197,36 @@ func TestAProbeIsASingleMessage(t *testing.T) {
 	})
 }
 
+func TestAProbeWithoutAMessageIsReturned(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gate := fakeGate{permit: Permit{Probe: true}, returned: &atomic.Int32{}}
+		runWorker(t, nil, gate, 5*time.Second)
+		if got := gate.returned.Load(); got != 1 {
+			t.Errorf("returned %d probes, want 1", got)
+		}
+	})
+}
+
+func TestIdleWorkersBookNoPlaces(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gate := fakeGate{reserved: &atomic.Int32{}}
+		runWorker(t, nil, gate, time.Minute)
+		if got := gate.reserved.Load(); got != 1 {
+			t.Errorf("booked places %d times in a minute without messages, want once", got)
+		}
+	})
+}
+
 func TestATextThatGrewTooLongIsNotSent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		tooLong := strings.Repeat("a", content.MaxSMSLength) + "{{first_name}}"
-		queue, provider := runWorker(t, messagesWithSMS(tooLong), fakeGate{}, time.Second)
+		gate := fakeGate{returned: &atomic.Int32{}}
+		queue, provider := runWorker(t, messagesWithSMS(tooLong), gate, time.Second)
 		if want := (Result{Status: Failed, Reason: ReasonUnfitContent}); queue.results["a"] != want || provider.sent() != 0 {
 			t.Errorf("got %+v after %d requests", queue.results["a"], provider.sent())
+		}
+		if gate.returned.Load() != 1 {
+			t.Error("a probe for this message would block the channel")
 		}
 	})
 }

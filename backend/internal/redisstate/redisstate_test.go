@@ -110,6 +110,12 @@ func TestBreaker(t *testing.T) {
 	if permit := allow(); permit.Wait == 0 {
 		t.Fatal("a second probe was allowed")
 	}
+	if err := breaker.ReturnProbe(t.Context(), delivery.SMS); err != nil {
+		t.Fatal(err)
+	}
+	if permit := allow(); !permit.Probe {
+		t.Fatalf("got %+v after the probe was returned, want another one", permit)
+	}
 	expectPause(report(false, 0), 200*time.Millisecond)
 
 	time.Sleep(220 * time.Millisecond)
@@ -121,5 +127,11 @@ func TestBreaker(t *testing.T) {
 	expectPause(report(true, 0), 0)
 	if permit := allow(); permit != (delivery.Permit{}) {
 		t.Errorf("got %+v after a successful probe", permit)
+	}
+	if err := breaker.ReturnProbe(t.Context(), delivery.SMS); err != nil {
+		t.Fatal(err)
+	}
+	if permit := allow(); permit != (delivery.Permit{}) {
+		t.Errorf("got %+v after a late return", permit)
 	}
 }

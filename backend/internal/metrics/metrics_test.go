@@ -35,7 +35,10 @@ func expectMetrics(t *testing.T, registry *prometheus.Registry, lines ...string)
 	}
 }
 
-type fakeQueue struct{ finishErr error }
+type fakeQueue struct {
+	delivery.Queue
+	finishErr error
+}
 
 func (fakeQueue) Claim(context.Context, delivery.Channel, int) (delivery.Batch, error) {
 	return delivery.Batch{Skipped: []string{delivery.ReasonNoConsent, delivery.ReasonNoConsent}}, nil

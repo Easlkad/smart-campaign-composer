@@ -17,9 +17,13 @@ var allowSource string
 //go:embed breaker_report.lua
 var reportSource string
 
+//go:embed breaker_return_probe.lua
+var returnProbeSource string
+
 var (
-	allowScript  = redis.NewScript(allowSource)
-	reportScript = redis.NewScript(reportSource)
+	allowScript       = redis.NewScript(allowSource)
+	reportScript      = redis.NewScript(reportSource)
+	returnProbeScript = redis.NewScript(returnProbeSource)
 )
 
 // BreakerSettings say when a channel stops and for how long.
@@ -63,6 +67,15 @@ func (b *Breaker) Report(ctx context.Context, channel delivery.Channel, healthy 
 		return 0, fmt.Errorf("report to the breaker: %w", err)
 	}
 	return time.Duration(pause) * time.Millisecond, nil
+}
+
+// ReturnProbe lets the next worker probe at once. Only an existing breaker is
+// changed: a report may have closed it in the meantime.
+func (b *Breaker) ReturnProbe(ctx context.Context, channel delivery.Channel) error {
+	if err := returnProbeScript.Run(ctx, b.client, []string{breakerKey(channel)}).Err(); err != nil {
+		return fmt.Errorf("return the probe: %w", err)
+	}
+	return nil
 }
 
 func breakerKey(channel delivery.Channel) string { return "breaker:" + string(channel) }

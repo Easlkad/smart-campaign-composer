@@ -198,6 +198,25 @@ func TestARetryDoesNotWaitBehindTheWholeCampaign(t *testing.T) {
 	}
 }
 
+func TestHasDue(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	messages := NewMessages(pool)
+	expect := func(when string, want bool) {
+		t.Helper()
+		if due, err := messages.HasDue(t.Context(), delivery.SMS); err != nil || due != want {
+			t.Errorf("%s: got %t, error %v, want %t", when, due, err, want)
+		}
+	}
+
+	expect("without messages", false)
+	approveFor(t, pool)
+	expect("after the approval", true)
+	message := claim(t, messages, delivery.SMS)[0]
+	expect("while the message is being sent", false)
+	finish(t, messages, message, delivery.Result{Status: delivery.Pending, RetryIn: time.Hour})
+	expect("during the pause of a retry", false)
+}
+
 func TestRecoverMessagesOfALostWorker(t *testing.T) {
 	for name, tt := range map[string]struct {
 		sendAgain   bool

@@ -56,6 +56,25 @@ func (s customerState) reasonToSkip() string {
 	}
 }
 
+// HasDue asks for the first message in the order of the queue, which the index
+// answers at once. EXISTS would ignore the order, and Postgres might then read
+// the whole table to find out that nothing is due.
+func (m *Messages) HasDue(ctx context.Context, channel delivery.Channel) (bool, error) {
+	const query = `
+		SELECT count(*) > 0 FROM (
+			SELECT 1 FROM messages
+			WHERE channel = $1 AND status = 'pending' AND next_attempt_at <= now()
+			ORDER BY (claims = 0), next_attempt_at, id
+			LIMIT 1
+		) AS first`
+
+	var due bool
+	if err := m.pool.QueryRow(ctx, query, channel).Scan(&due); err != nil {
+		return false, fmt.Errorf("look for due messages: %w", err)
+	}
+	return due, nil
+}
+
 func (m *Messages) Claim(ctx context.Context, channel delivery.Channel, limit int) (delivery.Batch, error) {
 	var batch delivery.Batch
 	err := pgx.BeginFunc(ctx, m.pool, func(tx pgx.Tx) error {
