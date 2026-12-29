@@ -53,11 +53,11 @@ func newTestModel(t *testing.T, stopReason string) (*Model, *sentRequest) {
 				{"type": "text", "text": answer},
 			},
 			"stop_reason": stopReason,
-			"usage":       map[string]any{"input_tokens": 1, "output_tokens": 1},
+			"usage":       map[string]any{"input_tokens": 12, "output_tokens": 3},
 		})
 	}))
 	t.Cleanup(server.Close)
-	return New("test-key", "test-model", slog.New(slog.DiscardHandler), option.WithBaseURL(server.URL)), sent
+	return New("test-key", "test-model", ignoredUsage{}, slog.New(slog.DiscardHandler), option.WithBaseURL(server.URL)), sent
 }
 
 func TestProposeSegmentReturnsOnlyTheAnswerText(t *testing.T) {
@@ -140,5 +140,28 @@ func TestSchemaOffersOnlyKnownConditionTypes(t *testing.T) {
 		if err != nil {
 			t.Errorf("the decoder does not accept %q: %v", conditionType, err)
 		}
+	}
+}
+
+type ignoredUsage struct{}
+
+func (ignoredUsage) AddTokens(int64, int64) {}
+
+type countedUsage struct{ input, output int64 }
+
+func (u *countedUsage) AddTokens(input, output int64) {
+	u.input += input
+	u.output += output
+}
+
+func TestUsageIsRecorded(t *testing.T) {
+	model, _ := newTestModel(t, "refusal")
+	usage := &countedUsage{}
+	model.usage = usage
+
+	// A refused answer costs money too.
+	model.ProposeSegment(t.Context(), compose.SegmentRequest{Brief: "herkes", Vocabulary: testVocabulary})
+	if *usage != (countedUsage{input: 12, output: 3}) {
+		t.Errorf("got %+v", *usage)
 	}
 }

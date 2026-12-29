@@ -11,9 +11,11 @@ import (
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/config"
+	"smart-campaign-composer/internal/health"
 	"smart-campaign-composer/internal/httpapi"
 	"smart-campaign-composer/internal/llm/claude"
 	"smart-campaign-composer/internal/llm/mock"
+	"smart-campaign-composer/internal/metrics"
 	"smart-campaign-composer/internal/postgres"
 	"smart-campaign-composer/internal/process"
 	"smart-campaign-composer/internal/redisstate"
@@ -36,7 +38,11 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	model, modelName := newModel(cfg, logger)
+	registry := metrics.NewRegistry()
+	metrics.RegisterBacklog(registry, postgres.NewMessages(pool))
+
+	unmeasured, modelName := newModel(cfg, metrics.NewTokens(registry), logger)
+	model := metrics.NewLLM(registry, unmeasured)
 	logger.Info("llm selected", "llm", modelName)
 
 	shared := redisstate.NewClient(cfg.RedisAddr)
@@ -45,7 +51,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	segments := postgres.NewSegments(pool)
 	campaigns := postgres.NewCampaigns(pool)
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Database:  pool,
+		Health:    map[string]health.Check{"postgres": pool.Ping},
 		Segments:  compose.NewSegmentComposer(model, segments),
 		Audience:  compose.NewAudienceCounter(segments),
 		Content:   compose.NewContentComposer(model, segments),
@@ -53,21 +59,16 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		Progress:  redisstate.NewProgressCache(shared, campaigns, logger),
 		Stopping:  ctx.Done(),
 		LLMName:   modelName,
+		Metrics:   registry,
 		Logger:    logger,
 	})
 	return process.Serve(ctx, cfg.HTTPAddr, router, logger)
 }
 
-// campaignModel writes every part of a campaign.
-type campaignModel interface {
-	compose.SegmentModel
-	compose.ContentModel
-}
-
 // newModel falls back to the mock, so the application runs without an API key.
-func newModel(cfg config.API, logger *slog.Logger) (campaignModel, string) {
+func newModel(cfg config.API, usage claude.UsageRecorder, logger *slog.Logger) (metrics.Model, string) {
 	if cfg.AnthropicAPIKey == "" {
 		return mock.Model{PieceDelay: mockPieceDelay}, "mock"
 	}
-	return claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, logger), cfg.AnthropicModel
+	return claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, usage, logger), cfg.AnthropicModel
 }

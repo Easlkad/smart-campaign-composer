@@ -24,12 +24,18 @@ const maxTokens = 8000
 type Model struct {
 	client anthropic.Client
 	name   string
+	usage  UsageRecorder
 	logger *slog.Logger
 }
 
-func New(apiKey, modelName string, logger *slog.Logger, options ...option.RequestOption) *Model {
+// UsageRecorder learns what each answer costs.
+type UsageRecorder interface {
+	AddTokens(input, output int64)
+}
+
+func New(apiKey, modelName string, usage UsageRecorder, logger *slog.Logger, options ...option.RequestOption) *Model {
 	options = append([]option.RequestOption{option.WithAPIKey(apiKey)}, options...)
-	return &Model{client: anthropic.NewClient(options...), name: modelName, logger: logger}
+	return &Model{client: anthropic.NewClient(options...), name: modelName, usage: usage, logger: logger}
 }
 
 // askForJSON returns an answer that follows the schema but is not verified.
@@ -44,7 +50,7 @@ func (m *Model) askForJSON(ctx context.Context, systemPrompt string, input any, 
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", compose.ErrModelUnavailable, err)
 	}
-	m.logAnswer(ctx, message, time.Since(startedAt))
+	m.recordAnswer(ctx, message, time.Since(startedAt))
 	return readAnswer(message)
 }
 
@@ -75,7 +81,7 @@ func (m *Model) streamJSON(ctx context.Context, systemPrompt string, input any, 
 	if err := stream.Err(); err != nil {
 		return fmt.Errorf("%w: %w", compose.ErrModelUnavailable, err)
 	}
-	m.logAnswer(ctx, &message, time.Since(startedAt))
+	m.recordAnswer(ctx, &message, time.Since(startedAt))
 	return checkStopReason(&message)
 }
 
@@ -110,9 +116,10 @@ func (m *Model) newParams(systemPrompt string, input any, answerSchema schema) (
 	}, nil
 }
 
-// logAnswer leaves out the brief and the answer: they belong to the customer.
+// recordAnswer leaves out the brief and the answer: they belong to the customer.
 // The message ID identifies the call when talking to Anthropic support.
-func (m *Model) logAnswer(ctx context.Context, message *anthropic.Message, duration time.Duration) {
+func (m *Model) recordAnswer(ctx context.Context, message *anthropic.Message, duration time.Duration) {
+	m.usage.AddTokens(message.Usage.InputTokens, message.Usage.OutputTokens)
 	m.logger.InfoContext(ctx, "claude answered",
 		"message_id", message.ID,
 		"model", message.Model,

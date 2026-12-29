@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
@@ -44,7 +46,7 @@ func (f fakeWriter) Check(
 }
 
 func postContent(composer ContentComposer, path, body string) *httptest.ResponseRecorder {
-	router := NewRouter(Dependencies{Content: composer, Logger: slog.New(slog.DiscardHandler)})
+	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), Content: composer, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
 	return response

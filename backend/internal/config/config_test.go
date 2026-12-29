@@ -79,7 +79,7 @@ func TestLoadWorker(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if want := (Worker{"postgres://db", "redis:6379", "http://provider", false}); got != want {
+	if want := (Worker{":8080", "postgres://db", "redis:6379", "http://provider", false}); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 	for _, name := range []string{"DATABASE_URL", "REDIS_ADDR", "PROVIDER_URL"} {

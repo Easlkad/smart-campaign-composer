@@ -6,10 +6,18 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
+	"sync"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/redis/go-redis/v9"
 
 	"smart-campaign-composer/internal/config"
 	"smart-campaign-composer/internal/delivery"
+	"smart-campaign-composer/internal/health"
+	"smart-campaign-composer/internal/metrics"
 	"smart-campaign-composer/internal/postgres"
 	"smart-campaign-composer/internal/process"
 	"smart-campaign-composer/internal/provider"
@@ -39,16 +47,42 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	shared := redisstate.NewClient(cfg.RedisAddr)
 	defer shared.Close()
 
+	registry := metrics.NewRegistry()
 	worker := delivery.NewWorker(
-		postgres.NewMessages(pool),
-		provider.NewClient(cfg.ProviderURL),
+		metrics.NewQueue(registry, postgres.NewMessages(pool)),
+		metrics.NewProvider(registry, provider.NewClient(cfg.ProviderURL)),
 		redisstate.NewLimiter(shared, messagesPerSecond),
-		redisstate.NewBreaker(shared, redisstate.DefaultBreakerSettings),
+		metrics.NewBreaker(registry, redisstate.NewBreaker(shared, redisstate.DefaultBreakerSettings)),
 		delivery.Options{Idempotent: cfg.ProviderIdempotent, MessagesPerSecond: messagesPerSecond},
 		logger,
 	)
 	logger.Info("worker started", "provider_idempotent", cfg.ProviderIdempotent)
-	worker.Run(ctx)
+	err = runWithStatus(ctx, worker, cfg.HTTPAddr, newStatusHandler(pool, shared, registry, logger), logger)
 	logger.Info("worker stopped")
-	return nil
+	return err
+}
+
+// runWithStatus also ends the worker when its status server fails: nobody
+// could see how such a worker is doing.
+func runWithStatus(ctx context.Context, worker *delivery.Worker, addr string, status http.Handler, logger *slog.Logger) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+
+	var working sync.WaitGroup
+	working.Go(func() { worker.Run(ctx) })
+	err := process.Serve(ctx, addr, status, logger)
+	stop()
+	working.Wait()
+	return err
+}
+
+func newStatusHandler(pool *pgxpool.Pool, shared *redis.Client, registry *prometheus.Registry, logger *slog.Logger) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health/live", health.Live)
+	mux.HandleFunc("GET /health/ready", health.Ready(map[string]health.Check{
+		"postgres": pool.Ping,
+		"redis":    func(ctx context.Context) error { return shared.Ping(ctx).Err() },
+	}, logger))
+	mux.Handle("GET /metrics", metrics.Handler(registry, logger))
+	return mux
 }

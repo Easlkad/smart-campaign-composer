@@ -4,11 +4,17 @@ package httpapi
 import (
 	"log/slog"
 	"net/http"
+
+	"github.com/prometheus/client_golang/prometheus"
+
+	"smart-campaign-composer/internal/health"
+	"smart-campaign-composer/internal/metrics"
 )
 
 // Dependencies are the application services behind the endpoints.
 type Dependencies struct {
-	Database  Pinger
+	// Health checks what the api cannot work without.
+	Health    map[string]health.Check
 	Segments  SegmentComposer
 	Audience  AudienceCounter
 	Content   ContentComposer
@@ -18,6 +24,7 @@ type Dependencies struct {
 	Stopping <-chan struct{}
 	// LLMName tells users whether answers come from a real model or the mock.
 	LLMName string
+	Metrics *prometheus.Registry
 	Logger  *slog.Logger
 }
 
@@ -29,8 +36,9 @@ func NewRouter(deps Dependencies) http.Handler {
 	progress := progressHandler{reader: deps.Progress, stopping: deps.Stopping, logger: deps.Logger}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/live", handleLive)
-	mux.HandleFunc("GET /health/ready", handleReady(deps.Database, deps.Logger))
+	mux.HandleFunc("GET /health/live", health.Live)
+	mux.HandleFunc("GET /health/ready", health.Ready(deps.Health, deps.Logger))
+	mux.Handle("GET /metrics", metrics.Handler(deps.Metrics, deps.Logger))
 	mux.HandleFunc("GET /info", handleInfo(deps.LLMName))
 	mux.HandleFunc("POST /segments/compose", segments.compose)
 	mux.HandleFunc("POST /segments/audience", segments.countAudience)
@@ -41,7 +49,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	mux.HandleFunc("PUT /campaigns/{id}", campaigns.update)
 	mux.HandleFunc("POST /campaigns/{id}/approve", campaigns.approve)
 	mux.HandleFunc("GET /campaigns/{id}/progress", progress.stream)
-	return mux
+	return metrics.MeasureHTTP(deps.Metrics, mux)
 }
 
 func handleInfo(llmName string) http.HandlerFunc {

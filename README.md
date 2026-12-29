@@ -2,7 +2,7 @@
 
 Pazarlamacının doğal dille yazdığı brief'i Claude ile hedef kitleye ve SMS/email mesajlarına çeviren, onaydan sonra gönderip durumu canlı gösteren sistem. Go, Vue 3, Postgres ve Redis kullanır.
 
-> Geliştirme sürüyor. Şu an brief'ten segment kuralı, kişi sayısı ve SMS/email içeriği üretiliyor, metinler arayüzde düzenlenip onaylanıyor ve worker'lar mesajları mock provider'a gönderiyor ve durum canlı izleniyor; metrikler ve eval seti henüz yok.
+> Geliştirme sürüyor. Şu an brief'ten segment kuralı, kişi sayısı ve SMS/email içeriği üretiliyor, metinler arayüzde düzenlenip onaylanıyor ve worker'lar mesajları mock provider'a gönderiyor ve durum canlı izleniyor; eval seti henüz yok.
 
 ## Kurulum
 Yalnızca Docker gerekir:
@@ -42,6 +42,16 @@ make test
 Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sınırıyla gönderir. Mock provider bilerek hata üretir; ne gördüğünü `curl http://localhost:18082/stats` gösterir. `.env` içindeki `PROVIDER_IDEMPOTENT` ve `PROVIDER_FAILURES` davranışını değiştirir.
 
 Worker öldürülürken, provider donarken ve Redis kapanırken yapılan denemenin sonuçları [docs/delivery](docs/delivery/README.md) altında.
+
+## Health ve metrikler
+
+```sh
+curl http://localhost:18081/health/ready
+curl http://localhost:18081/metrics
+docker compose exec --index 1 worker wget -qO- http://127.0.0.1:8080/metrics
+```
+
+Worker'lar dışarı port açmaz. Metriklerin listesi [DECISIONS.md](DECISIONS.md) #20'de.
 
 ## Arayüzü geliştirmek
 `docker compose up` çalışırken, Node.js 24 ile:

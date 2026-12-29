@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/validation"
 )
@@ -33,7 +35,7 @@ func (f fakeCampaigns) Approve(_ context.Context, id string, version int) (campa
 }
 
 func requestCampaign(service CampaignService, method, path, body string) *httptest.ResponseRecorder {
-	router := NewRouter(Dependencies{Campaigns: service, Logger: slog.New(slog.DiscardHandler)})
+	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), Campaigns: service, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(method, path, strings.NewReader(body)))
 	return response

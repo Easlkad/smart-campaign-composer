@@ -11,6 +11,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"smart-campaign-composer/internal/campaign"
 )
 
@@ -29,7 +31,7 @@ func (p *fakeProgress) Progress(context.Context, string) (campaign.Progress, err
 }
 
 func streamProgress(ctx context.Context, reader ProgressReader, stopping <-chan struct{}) *httptest.ResponseRecorder {
-	router := NewRouter(Dependencies{Progress: reader, Stopping: stopping, Logger: slog.New(slog.DiscardHandler)})
+	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), Progress: reader, Stopping: stopping, Logger: slog.New(slog.DiscardHandler)})
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, httptest.NewRequestWithContext(ctx, http.MethodGet, "/campaigns/a/progress", nil))
 	return recorder

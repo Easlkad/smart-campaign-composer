@@ -5,6 +5,8 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"time"
+
+	"smart-campaign-composer/internal/health"
 )
 
 const (
@@ -33,9 +35,7 @@ func newHandler(options Options, luck func() float64) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /messages", h.send)
 	mux.HandleFunc("GET /stats", h.stats)
-	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-	})
+	mux.HandleFunc("GET /health/live", health.Live)
 	return mux
 }
 

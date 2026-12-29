@@ -214,3 +214,29 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 - Çok sayıda izleyici için nginx'in bağlantı sınırı yükseltilmeli ve API çoğaltılmalı.
 
 **Kanıt:** [docs/delivery/progress.txt](docs/delivery/progress.txt)
+
+## 20. Metrikler: Prometheus
+
+**Karar:** API ve worker'lar `/metrics` adresinde Prometheus biçiminde ölçüm yayınlar. Ölçüm kodu, ölçtüğü parçayı dışarıdan sarar (`internal/metrics`); gönderim ve LLM kodu metriklerden habersizdir.
+
+| Ne | Metrik (`campaign_` ile başlar) | Nerede |
+|---|---|---|
+| Kuyrukta bekleyen, en eski gecikme | `queue_messages`, `queue_delay_seconds` | API |
+| Mesaj sonuçları ve nedenleri | `message_results_total` | worker |
+| Provider süresi ve cevapları | `provider_request_duration_seconds` | worker |
+| Circuit breaker'ın kanalı durdurması | `channel_stops_total` | worker |
+| Çöken worker'dan kalan mesajlar | `messages_recovered_total` | worker |
+| LLM süresi, ilk metin, token | `llm_*` | API |
+| HTTP istekleri | `http_*` | API |
+
+**Kuyruk neden API'de:** Kuyruk ortaktır. Her worker bildirseydi toplamda aynı mesajlar birkaç kez sayılırdı.
+
+**Health:** `/health/live` yalnızca sürecin cevap verdiğini söyler. `/health/ready` onsuz çalışılamayan servislere bakar: API için Postgres, worker için Postgres ve Redis.
+
+**Alternatifler:**
+- OpenTelemetry: asıl farkı, tek bir işin servisler arasındaki yolunu gösteren trace'tir. Yalnızca metrik için kullanmak `client_golang` üstüne bir katman eklerdi. Trace ise ayrı bir saklama servisi, trace kimliğinin mesaj satırında taşınması ve örnekleme kararı ister.
+- Elle yazmak: bağımlılık getirmez, ama süre dağılımını ve metin biçimini doğru yazmak bize kalır.
+
+**Güvenlik:** nginx `/api/metrics` adresini dışarı kapatır.
+
+**Sonra dönülecek:** Bonus aşamasında Prometheus + Grafana panosu, uyarı kuralları ve gerekirse OpenTelemetry ile trace.

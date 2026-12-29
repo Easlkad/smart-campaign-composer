@@ -43,6 +43,7 @@ func LoadAPI(getenv func(string) string) (API, error) {
 
 // Worker holds the settings of the worker process.
 type Worker struct {
+	HTTPAddr           string
 	DatabaseURL        string
 	RedisAddr          string
 	ProviderURL        string
@@ -58,6 +59,7 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 		return Worker{}, err
 	}
 	return Worker{
+		HTTPAddr:           valueOr(getenv("HTTP_ADDR"), defaultHTTPAddr),
 		DatabaseURL:        databaseURL,
 		RedisAddr:          redisAddr,
 		ProviderURL:        providerURL,

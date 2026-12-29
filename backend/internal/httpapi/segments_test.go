@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/segment"
 	"smart-campaign-composer/internal/validation"
@@ -32,7 +34,7 @@ func (f fakeCounter) Count(context.Context, segment.Rule) (segment.Audience, err
 }
 
 func post(composer SegmentComposer, counter AudienceCounter, path, body string) *httptest.ResponseRecorder {
-	router := NewRouter(Dependencies{Segments: composer, Audience: counter, Logger: slog.New(slog.DiscardHandler)})
+	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), Segments: composer, Audience: counter, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
 	return response

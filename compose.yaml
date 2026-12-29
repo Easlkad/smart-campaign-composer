@@ -84,6 +84,11 @@ services:
       replicas: 2
     # A crashed worker comes back and finishes what it had started.
     restart: on-failure
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     # Longer than a request to the provider can take.
     stop_grace_period: 15s
     depends_on:

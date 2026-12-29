@@ -43,7 +43,7 @@ func newStreamingModel(t *testing.T, stopReason string) (*Model, *[]byte) {
 		send("message_stop", `{"type":"message_stop"}`)
 	}))
 	t.Cleanup(server.Close)
-	return New("test-key", "test-model", slog.New(slog.DiscardHandler), option.WithBaseURL(server.URL)), &sent
+	return New("test-key", "test-model", ignoredUsage{}, slog.New(slog.DiscardHandler), option.WithBaseURL(server.URL)), &sent
 }
 
 func TestWriteContentPassesOnOnlyTheAnswerText(t *testing.T) {
