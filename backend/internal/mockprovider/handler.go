@@ -53,7 +53,7 @@ func (h *handler) send(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.provider.withinLimit(msg.Channel) {
-		respond(w, key, overLimit)
+		respond(w, key, overLimit, h.luck())
 		return
 	}
 
@@ -62,17 +62,17 @@ func (h *handler) send(w http.ResponseWriter, r *http.Request) {
 		return // The sender gave up before the message was processed.
 	case <-time.After(h.provider.latency()):
 	}
-	respond(w, key, h.provider.process(key, h.luck()))
+	respond(w, key, h.provider.process(key, h.luck()), h.luck())
 }
 
-func respond(w http.ResponseWriter, key string, outcome answer) {
+func respond(w http.ResponseWriter, key string, outcome answer, luck float64) {
 	switch outcome {
 	case accepted:
 		writeJSON(w, http.StatusAccepted, map[string]string{"id": "mock-" + key})
 	case rejected:
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "recipient_rejected"})
 	case overLimit, throttled:
-		w.Header().Set("Retry-After", "1")
+		w.Header().Set("Retry-After", retryAfter(luck))
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too_many_requests"})
 	case answerLost:
 		// Closes the connection without an answer.
@@ -80,6 +80,15 @@ func respond(w http.ResponseWriter, key string, outcome answer) {
 	default:
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "temporarily_unavailable"})
 	}
+}
+
+// retryAfter uses both forms that HTTP allows. A date has no fractions of a
+// second, so the second one is added to never ask for no pause at all.
+func retryAfter(luck float64) string {
+	if luck < 0.5 {
+		return time.Now().Add(2 * time.Second).UTC().Format(http.TimeFormat)
+	}
+	return "1"
 }
 
 func (h *handler) stats(w http.ResponseWriter, _ *http.Request) {

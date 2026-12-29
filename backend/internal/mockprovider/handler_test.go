@@ -80,6 +80,16 @@ func TestOutcomes(t *testing.T) {
 	}
 }
 
+func TestRetryAfterHasBothForms(t *testing.T) {
+	if got := retryAfter(0.5); got != "1" {
+		t.Errorf("got %q, want seconds", got)
+	}
+	date, err := http.ParseTime(retryAfter(0.4))
+	if pause := time.Until(date); err != nil || pause <= 0 || pause > 2*time.Second {
+		t.Errorf("got a pause of %s, error %v", pause, err)
+	}
+}
+
 func TestRepeatedKeyAfterALostAnswer(t *testing.T) {
 	for name, tt := range map[string]struct {
 		idempotent bool
