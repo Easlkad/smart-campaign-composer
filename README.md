@@ -2,7 +2,10 @@
 
 Pazarlamacının doğal dille yazdığı brief'i Claude ile hedef kitleye ve SMS/email mesajlarına çeviren, onaydan sonra gönderip durumu canlı gösteren sistem. Go, Vue 3, Postgres ve Redis kullanır.
 
-> Geliştirme sürüyor. Şu an brief'ten segment kuralı, kişi sayısı ve SMS/email içeriği üretiliyor, hedef kitle ve metinler arayüzde düzenlenip onaylanıyor, worker'lar mesajları mock provider'a gönderiyor ve durum canlı izleniyor.
+- **Kurup denemek:** [Kurulum](#kurulum)
+- **Nasıl çalıştığı:** [Mimari](#mimari)
+- **Neyin eksik olduğu:** [Neler yapılmadı](#neler-yapılmadı)
+- **Neden böyle yapıldığı:** [DECISIONS.md](DECISIONS.md)
 
 ## Kurulum
 Yalnızca Docker gerekir:
@@ -30,6 +33,33 @@ curl -N http://localhost:18081/content/compose \
 - Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir.
 - Portlar `.env` ile değiştirilebilir.
 - Seed tarihleri ilk kurulum anına göredir. Veritabanı uzun süre beklediyse "son 30 gün" kitleleri küçülür; `docker compose down -v` sıfırlar.
+
+## Mimari
+
+```mermaid
+flowchart LR
+  B[Tarayıcı<br>Vue 3] --> N[nginx] --> A[API<br>Go]
+  A -->|brief ve kural| C[Claude veya mock]
+  A --> P[(Postgres<br>kampanyalar ve kuyruk)]
+  A --> R[(Redis)]
+  W[Worker x2<br>Go] --> P
+  W -->|ortak hız limiti| R
+  W --> M[Mock provider<br>SMS ve email]
+```
+
+1. **Hedef kitle:** Claude, brief'i sabit bir şemaya uyan JSON kurala çevirir. Backend kuralı doğrular ve parametreli SQL'e kendisi dönüştürür; modelin yazdığı hiçbir şey SQL olarak çalışmaz. Çevrilemeyen kısımlar nedeniyle birlikte gösterilir ve açıkça kabul edilmeden kampanya onaylanamaz.
+2. **İçerik:** SMS ve email yazıldıkça ekrana akar (SSE). Uzunluk ve değişkenler hem ekranda hem backend'de denetlenir. Önizlemeyi backend, gönderimde kullandığı kodla üretir.
+3. **Onay:** Alıcılar o anda dondurulur ve her mesaj Postgres'te bir satır olur. Aynı kampanyayı iki kez onaylamak ikinci bir liste oluşturmaz.
+4. **Gönderim:** Worker'lar satırları `FOR UPDATE SKIP LOCKED` ile paylaşır. İzin ve kural, gönderimden hemen önce tekrar kontrol edilir. Hız limiti Redis'te ortaktır. Geçici hatalar artan beklemeyle yeniden denenir, provider çökerse devre kesici gönderimi durdurur.
+5. **İzleme:** Durum SSE ile saniyede bir yenilenir. Sayım Redis'te paylaşılır, izleyen sayısı veritabanı yükünü artırmaz.
+
+| Klasör | İçerik |
+|---|---|
+| `backend/cmd` | Çalışan programlar: api, worker, migrate, seed, mock-provider, eval |
+| `backend/internal` | İş kuralları (`segment`, `content`, `campaign`, `delivery`) ve bağlantılar (`postgres`, `redisstate`, `llm`, `httpapi`) |
+| `web/src` | Arayüz: `screens`, `components`, `navigation`, `api` |
+| `docs` | Gerçek Claude, gönderim ve performans denemelerinin kanıtları |
+| `ai-sessions` | Claude Code oturum kaydı, kişisel bilgiler maskelenmiş |
 
 ## Testler
 
@@ -72,3 +102,20 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 
 ## Kararlar
 Önemli kararlar ve nedenleri [DECISIONS.md](DECISIONS.md) dosyasında.
+
+## Neler yapılmadı
+
+**Bilerek kapsam dışı bırakılanlar**
+- **Giriş ve yetki yok.** Adrese ulaşan herkes bütün kampanyaları görür ve onaylayabilir; kimin onayladığı kaydedilmez. Bu yüzden portlar yalnızca `127.0.0.1`'e açılır.
+- **Gerçek SMS/email provider'ı yok.** Gönderim yalnızca mock provider'a yapılır.
+- **Kural yalnızca "ve" ile birleşir.** "Ankara'da yaşayan veya sepeti dolu olan" gibi bir brief karşılanamayan kısım olarak gösterilir ([#7](DECISIONS.md)).
+- **Grafana, alarm ve tracing yok.** Metrikler Prometheus biçiminde sunulur, toplayan bir servis kurulu değildir.
+
+**Bilinen sınırlar**
+- Bir kişi iki ayrı kampanyanın kitlesindeyse iki kampanyadan da mesaj alır. Tekrar koruması kampanya içindedir.
+- Kampanyalar aynı kuyruğu paylaşır; büyük bir kampanya, sonra onaylananı bekletir.
+- Provider tekrar anahtarını desteklemiyorsa cevabı kaybolan mesaj yeniden gönderilmez, "belirsiz" sayılır ([#16](DECISIONS.md)).
+- Provider anahtarı uzun süre reddederse, o sırada denenmiş bir mesaj sonraki ilk geçici hatada başarısız sayılabilir.
+- Kampanya listesi en yeni 50 kaydı gösterir; arama ve sayfalama yok.
+
+**Henüz yapılmayan bonuslar:** CI, onaylanmış kampanyayı durdurmak, zamanlanmış gönderim, alıcının diline göre içerik ve A/B testi.
