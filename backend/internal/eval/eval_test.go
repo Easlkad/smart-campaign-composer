@@ -121,6 +121,7 @@ func TestContentFaults(t *testing.T) {
 		{"a missing fact", func(d *compose.ContentDraft) { d.Content.SMS = "Yeni sezon için indirim" }, `sms misses "SEPET20"`},
 		{"a forbidden phrase", func(d *compose.ContentDraft) { d.Content.EmailBody += " 30 GÜN" }, `mentions "30 gün"`},
 		{"an invented number", func(d *compose.ContentDraft) { d.Content.SMS += " 500 TL" }, "invented number 500"},
+		{"a suffix that fits one city", func(d *compose.ContentDraft) { d.Content.SMS += " {{city}}'da" }, "suffix on a variable }}'da"},
 		{"an invented link", func(d *compose.ContentDraft) { d.Content.SMS += " www.magaza" }, "invented link"},
 		{"another language", func(d *compose.ContentDraft) { d.Content.SMS = "The new season is here for you, SEPET20" }, `sms is in "en", want "tr"`},
 		{"a problem of the backend", func(d *compose.ContentDraft) {

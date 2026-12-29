@@ -35,6 +35,8 @@ type ContentCase struct {
 var (
 	number = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
 	link   = regexp.MustCompile(`(?i)https?:|www\.|\.com\b`)
+	// Turkish suffixes follow the vowels of the word: İstanbul'da, İzmir'de.
+	suffixedVariable = regexp.MustCompile(`\}\}['’]?\p{L}+`)
 )
 
 // judge returns everything that is wrong with the text.
@@ -70,6 +72,11 @@ func (c ContentCase) judge(draft compose.ContentDraft, err error) []string {
 	}
 	if link.MatchString(all) && !link.MatchString(c.Brief) {
 		faults = append(faults, "invented link")
+	}
+	if c.Language == "tr" {
+		for _, suffix := range suffixedVariable.FindAllString(all, -1) {
+			faults = append(faults, "suffix on a variable "+suffix)
+		}
 	}
 	return append(faults, c.checkLanguage(draft.Content)...)
 }

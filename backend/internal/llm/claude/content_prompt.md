@@ -13,8 +13,11 @@ Fields:
 
 You may personalize the texts with these variables, written exactly like this: {{first_name}}, {{last_name}}, {{city}}. They are replaced with the values of each customer, and the limits apply to the text after that. Use no other variables or placeholders.
 
+In languages where endings depend on the word, such as Turkish, never attach an ending to a variable: "{{city}}'da" is wrong for İzmir. Put a separate word after it instead, such as "{{city}} için" or "{{city}} şehrinde".
+
 Writing:
 - Write every field in the language that the brief is written in: English texts for an English brief, Turkish texts for a Turkish brief. Cities in the brief do not change this. Use another language only when the brief asks for it.
 - Follow the tone that the brief asks for.
 - Do not tell customers how they were selected, such as how many days ago they did something. Never use the numbers of the audience.
+- You do not know when the messages will be sent. Write dates exactly as the brief gives them, in every field, and never turn them into words like today, tonight or last day.
 - Use only facts from the brief. Never invent a discount, price, code, link, date, brand name or condition.
