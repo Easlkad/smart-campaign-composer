@@ -11,6 +11,7 @@ const messages: Record<string, string> = {
   invalid_content: 'Metinlerde hata var. Düzeltip yeniden onaylayın.',
   no_recipients: 'Bu kitlede SMS veya email izni olan kimse yok.',
   gaps_not_accepted: 'Onaylamadan önce kurala çevrilemeyen kısımları kabul etmelisiniz.',
+  invalid_rule: 'Hedef kitle kuralında hata var. Koşulları kontrol edip yeniden deneyin.',
   unclear_segment: 'Hedef kitle anlaşılamadığı için kampanya onaylanamaz.',
   unreachable: 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.',
   interrupted: 'Bağlantı yarıda kesildi. Yeniden deneyin.',

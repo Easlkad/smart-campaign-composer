@@ -78,6 +78,11 @@ export function useCampaign() {
     return save()
   }
 
+  /** Changes what a campaign is created with, in case that is still to happen. */
+  function changeOrigin(newOrigin: Origin) {
+    origin = newOrigin
+  }
+
   function saveSoon(draft: Draft) {
     unsaved.value = draft
     clearTimeout(saveTimer)
@@ -126,7 +131,7 @@ export function useCampaign() {
 
   onScopeDispose(clear)
 
-  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, saveSoon, save, approve, retry, clear }
+  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, approve, retry, clear }
 }
 
 function isOutdated(reason: unknown): boolean {

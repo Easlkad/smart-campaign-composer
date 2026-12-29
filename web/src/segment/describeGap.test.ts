@@ -30,3 +30,10 @@ test('a part that was replaced names the condition', () => {
 test('text that is no part of the audience', () => {
   assert.match(describe({ reason: 'instruction', effect: 'none' }), /değiştirmez/)
 })
+
+test('nothing is claimed about an edited rule', () => {
+  assert.equal(
+    describe({ effect: 'unchecked' }),
+    'Kuralı elle değiştirdiniz; bu kısmı karşılayıp karşılamadığını kontrol edin.',
+  )
+})

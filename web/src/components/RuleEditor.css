@@ -1,0 +1,15 @@
+.editor {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.hint {
+  color: var(--color-text-muted);
+}
+
+.add,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

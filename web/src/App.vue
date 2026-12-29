@@ -14,6 +14,7 @@ import SegmentSummary from './components/SegmentSummary.vue'
 import type { FieldName } from './content/content.ts'
 import { useContentDraft } from './content/useContentDraft.ts'
 import { findObstacle } from './segment/obstacle.ts'
+import type { Rule } from './segment/rule.ts'
 import { useSegmentProposal } from './segment/useSegmentProposal.ts'
 
 const segment = useSegmentProposal()
@@ -25,12 +26,13 @@ const { saved, approved } = campaign
 
 const brief = ref('')
 const usesMock = ref(false)
-const obstacle = computed(() => proposal.value && findObstacle(proposal.value))
+const obstacle = computed(() => (proposal.value && !approved.value ? findObstacle(proposal.value) : undefined))
 const readiness = computed(() =>
   findReadiness({
     review: content.review.value,
     upToDate: campaign.upToDate.value,
     failed: campaign.error.value !== '' || content.error.value !== '',
+    editing: segment.editing.value,
   }),
 )
 
@@ -89,6 +91,17 @@ async function writeContent() {
   }
 }
 
+async function applyRule(rule: Rule) {
+  if (!(await segment.applyRule(rule)) || !proposal.value) {
+    return
+  }
+  if (phase.value === 'editing') {
+    campaign.changeOrigin({ brief: segment.brief.value, unsupported: proposal.value.unsupported })
+    campaign.saveSoon({ rule, content: { ...content.texts.value } })
+    content.changeRule(rule)
+  }
+}
+
 function editContent(field: FieldName, text: string) {
   if (proposal.value) {
     content.edit(field, text)
@@ -132,13 +145,25 @@ function mayDiscardEdits(): boolean {
     <p v-if="segment.error.value" class="notice notice-danger" role="alert">{{ segment.error.value }}</p>
 
     <template v-if="proposal">
-      <SegmentSummary :proposal="proposal" />
+      <SegmentSummary
+        :proposal="proposal"
+        :editable="!approved && phase !== 'writing'"
+        :editing="segment.editing.value"
+        :applying="segment.applying.value"
+        :editError="segment.editError.value"
+        @edit="segment.startEditing"
+        @apply="applyRule"
+        @cancel="segment.stopEditing"
+      />
       <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
-      <button v-else-if="!approved" class="write" type="button" :disabled="phase === 'writing'" @click="writeContent">
+      <button v-else-if="!approved" class="write" type="button" :disabled="phase === 'writing' || segment.editing.value" @click="writeContent">
         {{ phase === 'empty' ? 'Kitle doğru, mesajları yaz' : 'Mesajları baştan yaz' }}
       </button>
     </template>
 
+    <p v-if="content.forOldRule.value && !approved" class="notice notice-warning" role="status">
+      Bu metinler önceki hedef kitleye göre yazıldı. Kontrol edin veya mesajları baştan yazdırın.
+    </p>
     <ContentEditor
       v-if="phase !== 'empty'"
       :texts="content.texts.value"
@@ -158,7 +183,7 @@ function mayDiscardEdits(): boolean {
       @reload="saved && openCampaign(saved.id)"
     />
     <ApprovalPanel
-      v-if="proposal && phase === 'editing'"
+      v-if="proposal && phase === 'editing' && !obstacle"
       :audience="proposal.audience"
       :rule="proposal.rule"
       :gaps="proposal.unsupported"

@@ -153,3 +153,14 @@ test('the answer for an abandoned campaign is ignored', async () => {
   await creating
   assert.equal(campaign.saved.value, undefined)
 })
+
+test('a retried creation uses the origin of the edited rule', async () => {
+  const campaign = newCampaign()
+  server.offline = true
+  await campaign.create(origin, draft('a'))
+
+  server.offline = false
+  campaign.changeOrigin({ ...origin, unsupported: [{ quote: 'x', reason: 'alternative', replaced_by: null, effect: 'unchecked' }] })
+  await campaign.retry()
+  assert.equal(server.campaign?.unsupported.length, 1)
+})

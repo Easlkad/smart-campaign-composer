@@ -8,6 +8,13 @@ const reasons: Record<Gap['reason'], string> = {
   instruction: 'Hedef kitleyi tarif etmiyor.',
 }
 
+const audienceChanges: Record<Exclude<Gap['effect'], 'unchecked'>, string> = {
+  wider: 'Kitle genişledi: bu kısma uymayan kişiler de mesaj alır.',
+  narrower: 'Kitle daraldı: tarif ettiğiniz bazı kişiler mesaj almaz.',
+  unclear: 'Kitle tarif ettiğinizden farklı olabilir.',
+  none: 'Kitleyi değiştirmez.',
+}
+
 export interface GapDescription {
   quote: string
   reason: string
@@ -19,8 +26,15 @@ export function describeGap(gap: Gap, rule: Rule): GapDescription {
   return {
     quote: gap.quote,
     reason: reasons[gap.reason],
-    effect: `${describeReplacement(gap, rule)} ${describeEffect(gap)}`,
+    effect: describeEffect(gap, rule),
   }
+}
+
+function describeEffect(gap: Gap, rule: Rule): string {
+  if (gap.effect === 'unchecked') {
+    return 'Kuralı elle değiştirdiniz; bu kısmı karşılayıp karşılamadığını kontrol edin.'
+  }
+  return `${describeReplacement(gap, rule)} ${audienceChanges[gap.effect]}`
 }
 
 function describeReplacement(gap: Gap, rule: Rule): string {
@@ -30,17 +44,4 @@ function describeReplacement(gap: Gap, rule: Rule): string {
   }
   const { label, value } = describeCondition(condition)
   return `Yerine daha genel olan “${label}: ${value}” koşulu kullanıldı.`
-}
-
-function describeEffect(gap: Gap): string {
-  switch (gap.effect) {
-    case 'wider':
-      return 'Kitle genişledi: bu kısma uymayan kişiler de mesaj alır.'
-    case 'narrower':
-      return 'Kitle daraldı: tarif ettiğiniz bazı kişiler mesaj almaz.'
-    case 'unclear':
-      return 'Kitle tarif ettiğinizden farklı olabilir.'
-    case 'none':
-      return 'Kitleyi değiştirmez.'
-  }
 }

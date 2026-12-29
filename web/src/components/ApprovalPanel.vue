@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type { Readiness } from '../campaign/readiness.ts'
 import type { Campaign } from '../campaign/campaign.ts'
@@ -19,13 +19,16 @@ const props = defineProps<{
 defineEmits<{ approve: [gapsAccepted: boolean]; restart: [] }>()
 
 const gapsAccepted = ref(false)
+// What was accepted for the old rule says nothing about an edited one.
+watch(() => props.gaps, () => (gapsAccepted.value = false))
 const mustAccept = computed(() => props.gaps.length > 0 && !gapsAccepted.value)
 
 const explanations: Record<Readiness, string> = {
   invalid: 'Onaylamak için metinlerdeki hataları düzeltin.',
   failed: 'Onaylamak için önce yukarıdaki sorunu çözün.',
+  editing: 'Onaylamak için hedef kitledeki değişikliği uygulayın veya vazgeçin.',
   busy: 'Kaydediliyor…',
-  ready: 'Kaydedildi. Onaydan sonra metinler değiştirilemez.',
+  ready: 'Kaydedildi. Onaydan sonra hedef kitle ve metinler değiştirilemez.',
 }
 const status = computed(() => explanations[props.readiness])
 </script>

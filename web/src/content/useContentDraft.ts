@@ -2,6 +2,7 @@ import { onScopeDispose, ref, shallowRef } from 'vue'
 
 import { checkContent, composeContent, type Campaign } from '../api/content.ts'
 import { errorMessage } from '../api/errorMessage.ts'
+import type { Rule } from '../segment/rule.ts'
 import type { Content, ContentDraft, ContentProgress, FieldName, FieldSize } from './content.ts'
 
 const checkDelayMs = 300
@@ -18,6 +19,8 @@ export function useContentDraft() {
   const error = ref('')
   /** Whether the marketer has changed the texts of the model. */
   const edited = ref(false)
+  /** Whether the segment has changed since the texts were written. */
+  const forOldRule = ref(false)
 
   let campaign: Campaign | undefined
   // Only the newest request may change the state.
@@ -43,6 +46,7 @@ export function useContentDraft() {
     review.value = undefined
     error.value = ''
     edited.value = false
+    forOldRule.value = false
   }
 
   /** Returns whether the texts are complete. */
@@ -96,6 +100,17 @@ export function useContentDraft() {
     checkTimer = setTimeout(() => check(signal), checkDelayMs)
   }
 
+  /** Keeps the texts for an edited rule and checks them with its customers. */
+  function changeRule(rule: Rule) {
+    if (campaign === undefined || phase.value !== 'editing') {
+      return
+    }
+    campaign = { ...campaign, rule }
+    forOldRule.value = true
+    review.value = undefined
+    return check(startRequest())
+  }
+
   async function check(signal: AbortSignal) {
     if (campaign === undefined) {
       return
@@ -120,7 +135,7 @@ export function useContentDraft() {
 
   onScopeDispose(stopRequest)
 
-  return { phase, texts, sizes, review, error, edited, write, restore, edit, clear }
+  return { phase, texts, sizes, review, error, edited, forOldRule, write, restore, edit, changeRule, clear }
 }
 
 function emptyContent(): Content {

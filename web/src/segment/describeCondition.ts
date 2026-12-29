@@ -4,6 +4,14 @@ import type { Condition, Range } from './rule.ts'
 /** The model writes this many days when the brief says "ever" or "never". */
 const wholeHistoryDays = 3650
 
+export const conditionLabels: Record<Condition['type'], string> = {
+  city: 'Şehir',
+  carts: 'Sepete ekleme',
+  orders: 'Sipariş',
+  total_spent: 'Toplam harcama',
+  membership: 'Üyelik süresi',
+}
+
 export interface Description {
   label: string
   value: string
@@ -11,20 +19,20 @@ export interface Description {
 
 /** Puts a condition into words that a marketer can compare with the brief. */
 export function describeCondition(condition: Condition): Description {
+  return { label: conditionLabels[condition.type], value: describeValue(condition) }
+}
+
+function describeValue(condition: Condition): string {
   switch (condition.type) {
     case 'city':
-      return { label: 'Şehir', value: condition.cities.join(' veya ') }
+      return condition.cities.join(' veya ')
     case 'carts':
-      return { label: 'Sepete ekleme', value: describeActivity(condition) }
     case 'orders':
-      return { label: 'Sipariş', value: describeActivity(condition) }
+      return describeActivity(condition)
     case 'total_spent':
-      return {
-        label: 'Toplam harcama',
-        value: `${describePeriod(condition.within_days)} ${describeRange(condition.amount_try, 'TL')}`,
-      }
+      return `${describePeriod(condition.within_days)} ${describeRange(condition.amount_try, 'TL')}`
     case 'membership':
-      return { label: 'Üyelik süresi', value: describeRange(condition.days, 'gün') }
+      return describeRange(condition.days, 'gün')
   }
 }
 

@@ -1,16 +1,21 @@
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 
 import { errorMessage } from '../api/errorMessage.ts'
-import { composeSegment, countAudience, type SegmentProposal } from '../api/segments.ts'
+import { composeSegment, countAudience, editSegment, type SegmentProposal } from '../api/segments.ts'
 import type { Draft, Origin } from '../campaign/campaign.ts'
+import type { Rule } from './rule.ts'
 
 /** Holds the segment of the last brief and how its request is going. */
 export function useSegmentProposal() {
   /** The brief that the proposal belongs to. */
   const brief = ref('')
-  const proposal = ref<SegmentProposal>()
+  const proposal = shallowRef<SegmentProposal>()
   const loading = ref(false)
   const error = ref('')
+  /** Whether the marketer is changing the rule by hand. */
+  const editing = ref(false)
+  const applying = ref(false)
+  const editError = ref('')
 
   function compose(newBrief: string) {
     return show(newBrief, () => composeSegment(newBrief))
@@ -25,6 +30,42 @@ export function useSegmentProposal() {
     brief.value = ''
     proposal.value = undefined
     error.value = ''
+    stopEditing()
+  }
+
+  function startEditing() {
+    editing.value = true
+  }
+
+  function stopEditing() {
+    editing.value = false
+    applying.value = false
+    editError.value = ''
+  }
+
+  /** Returns whether the edited rule has replaced the old one. */
+  async function applyRule(rule: Rule): Promise<boolean> {
+    const before = proposal.value
+    if (before === undefined) {
+      return false
+    }
+    applying.value = true
+    editError.value = ''
+    try {
+      const edited = await editSegment(rule, before.unsupported)
+      if (proposal.value !== before) {
+        return false // Another brief was sent in the meantime.
+      }
+      proposal.value = edited
+      stopEditing()
+      return true
+    } catch (reason) {
+      if (proposal.value === before) {
+        editError.value = errorMessage(reason)
+        applying.value = false
+      }
+      return false
+    }
   }
 
   async function show(newBrief: string, load: () => Promise<SegmentProposal>) {
@@ -41,5 +82,8 @@ export function useSegmentProposal() {
     }
   }
 
-  return { brief, proposal, loading, error, compose, restore, clear }
+  return {
+    brief, proposal, loading, error, compose, restore, clear,
+    editing, applying, editError, startEditing, stopEditing, applyRule,
+  }
 }
