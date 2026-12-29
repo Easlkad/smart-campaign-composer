@@ -99,6 +99,8 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 ## 11. Mesaj dili: şimdilik brief'in dili
 
+> Yerini #30 aldı.
+
 **Karar:** Mesajlar brief'in dilinde, brief başka bir dil isterse o dilde yazılır. Kampanyanın tek dili olur.
 
 **Neden:** Ek veri gerekmez, tek içerik onaylanır.
@@ -434,3 +436,31 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Seçilen saat başlangıçtır. Önünde daha önce sıraya girmiş mesajlar varsa ilk mesaj gecikir.
 
 **Kanıt:** 1 milyon ileri tarihli mesaj varken `HasDue` 0,08 ms, `Claim` 0,10 ms sürdü ([ölçüm](docs/performance/README.md#ileri-tarihli-mesajlar)). Bunu Postgres 18'in indekste sütun atlayabilmesi sağlıyor; eski sürümde aynı sorgu ayrıca ölçülmeli. Bir test okunan sayfa sayısını sınırlar.
+
+## 30. Alıcının diline göre içerik
+
+**Karar:** Metinler `campaign_contents` tablosunda, dil başına bir satırdır. Türkçe ve İngilizce yazılır, yalnızca kitlede o dili konuşan ve izni olan biri varsa. Ana dil brief'in dilidir; brief Almancaysa Almanca metin de yazılır. Kendi dilinde metin olmayan müşteri ana dildekini alır.
+
+**Mesaj metnin dilini taşır:** `messages.language`, yedek uygulandıktan sonraki dildir. Onayda yazılır ve değişmez; müşteri dilini sonradan değiştirse de yeniden denemede aynı metin gider.
+
+**Eksik metin sessizce geçilmez:** Bir dilin üretimi hata verirse diğeri kaydedilir. Onay için ya eksik metin yeniden yazdırılır ya da o kişilere ana dilin gitmesi işaretlenir. Kuralı sunucu uygular (`422 missing_texts`) ve kabul edilen diller kampanyada saklanır. Ana dildeki metin eksikse yerine geçecek bir şey olmadığı için kabul seçeneği yoktur. Almanca gibi hiç metin yazılmayan diller yalnızca gösterilir.
+
+**Tek sürüm:** Bir metni düzenlemek kampanyanın sürümünü artırır; metinler ve sürüm tek transaction'da değişir. Uzunluk ve değişken kontrolü bütün metinlere uygulanır. Uzunluk bütün kitlenin en uzun değerleriyle hesaplanır, çünkü ana metin başka dildekilere de gidebilir. Önizlemede ise o metni okuyacak müşteriler gösterilir.
+
+**Her metin ayrı çağrı:** Metinler aynı anda, birbirinden bağımsız yazılır. Biri hata verirse yalnızca o yeniden denenir. Bedeli dil başına bir Claude çağrısı ve metinlerin birebir çeviri olmamasıdır.
+
+**Dili Claude bulur:** Segment cevabındaki yeni alan brief'in dilini verir. Kod olarak doğrulanır, geçersizse ikinci deneme hakkı kullanılır.
+
+**Eski veriler:**
+- Eski müşterilerin dili boş kalır, yani bilinmiyor. Eskisi gibi ana dildeki metni alırlar. Dil uydurmak yanlış metin göndermek olurdu.
+- `seed` yalnızca kendi sahte müşterilerinin boş dilini, yeni kurulumdakiyle aynı kurala göre doldurur.
+- Eski kampanyaların tek metni taşındı ve dili `tr` sayıldı. İngilizce yazılmış eski bir metin de böyle etiketlenir; bekleyen mesajların metni değişmez.
+
+**Alternatif:** Metinleri `campaigns` içinde JSON olarak tutmak daha az değişiklik isterdi, ama aynı dilde iki metni veritabanı engelleyemezdi.
+
+**Sınırlar:**
+- Brief başka bir dilde mesaj istese de müşterinin dili geçerlidir. Bu, #11'deki davranışı değiştirir.
+- Ana dil ekranda elle değiştirilemez.
+- Kitleye, kontrol ile kuyruğa yazma arasındaki kısa sürede yeni bir dil girerse o kişi ana dildeki metni alır. Ana dilde metin yoksa onay geri alınır.
+
+**Kanıt:** 1 milyon mesajlık onay 21,6 saniyeden 23,4 saniyeye çıktı ([ölçüm](docs/performance/README.md#onayın-süresi)). Gerçek Claude'la dil algılama 120 cevapta hatasız, içerik 60/60 ([31-33](docs/claude-api/README.md)).

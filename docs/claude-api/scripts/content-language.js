@@ -6,7 +6,7 @@ const briefs = [
  ["DE", "Erinnere Kunden in Ankara an ihren Warenkorb, 15% Rabatt."],
  ["ES", "Anuncia a todos los clientes las rebajas de verano con un 20% de descuento."],
  ["TR", "Sepetinde ürün bırakanlara %10 indirim hatırlat, kod CART10."],
- ["EN", "Tüm müşterilere yeni sezonu duyur. Mesajlar İngilizce olsun."],
+ ["TR", "Tüm müşterilere yeni sezonu duyur. Mesajlar İngilizce olsun."],
 ];
 const words = {
   TR: /(?<!\p{L})(ve|bir|için|seni|sizi|sepet\p{L}*|yeni|indirim\p{L}*)(?!\p{L})/giu,
@@ -18,9 +18,9 @@ const languageOf = (text) => Object.entries(words)
   .map(([name, pattern]) => [name, (text.match(pattern) ?? []).length])
   .sort((a, b) => b[1] - a[1])[0][0];
 
-async function write(brief) {
+async function write(brief, language) {
   const response = await fetch('http://127.0.0.1:18081/content/compose', {
-    method: 'POST', body: JSON.stringify({ brief, rule: { conditions: [] } }),
+    method: 'POST', body: JSON.stringify({ brief, rule: { conditions: [] }, language: language.toLowerCase(), main_language: language.toLowerCase() }),
   });
   const draft = (await response.text()).match(/^event: draft\ndata: (.*)$/m);
   return draft && JSON.parse(draft[1]).content;
@@ -29,7 +29,7 @@ async function write(brief) {
 (async () => {
   let right = 0, calls = 0;
   for (const [language, brief] of briefs) {
-    const written = await Promise.all(Array.from({ length: repeats }, () => write(brief)));
+    const written = await Promise.all(Array.from({ length: repeats }, () => write(brief, language)));
     const found = written.map((c) => (c ? languageOf(Object.values(c).join(' ')) : 'ERROR'));
     calls += repeats;
     right += found.filter((f) => f === language).length;

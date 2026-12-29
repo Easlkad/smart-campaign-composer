@@ -28,7 +28,7 @@ curl -N http://localhost:18081/content/compose \
   -d '{"brief":"Herkese %30 indirim duyur, samimi olsun","rule":{"conditions":[]}}'
 ```
 
-- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe kalıbı tanır, gerçek dil anlama yeteneği yoktur. Brief kutusunun altındaki 4 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
+- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe ve İngilizce kalıbı tanır, gerçek dil anlama yeteneği yoktur. Brief kutusunun altındaki 4 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
 - Gerçek Claude için `cp .env.example .env` yapıp `ANTHROPIC_API_KEY` değerini doldurun. Hangi modelin çalıştığını `GET /info` gösterir.
 - Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir.
 - Portlar `.env` ile değiştirilebilir.
@@ -74,6 +74,8 @@ GitHub Actions, `main`'e her push'ta ve her pull request'te aynı testleri koşa
 ## Gönderim
 Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sınırıyla gönderir. Mock provider bilerek hata üretir; ne gördüğünü `curl http://localhost:18082/stats` gösterir. `.env` içindeki `PROVIDER_IDEMPOTENT` ve `PROVIDER_FAILURES` davranışını değiştirir.
 
+**Dil:** Mesajlar Türkçe ve İngilizce yazılır, ama yalnızca kitlede o dili konuşan biri varsa. Ana dil brief'in dilidir; dili bilinmeyen veya metni olmayan bir dil konuşan müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %15'i İngilizce, %1'i Almanca konuşur ([#30](DECISIONS.md)).
+
 Onayda ileri bir başlama saati seçilebilir (Türkiye saati, en fazla 30 gün sonrası). Seçilen saat gönderimin **başlama** saatidir, bitişi değil: kuyrukta başka kampanya varsa ilk mesaj gecikebilir ([#29](DECISIONS.md)).
 
 Gönderilen bir kampanya, durum panelinden kalıcı olarak durdurulabilir. Bekleyen mesajlar iptal edilir, o anda yolda olanlar tamamlanır ([#28](DECISIONS.md)).
@@ -101,7 +103,7 @@ cd web && npm install && npm run dev
 Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar, Anthropic mesaj ID'lerini içeren log ve bulduğumuz hata [docs/claude-api](docs/claude-api/README.md) altında.
 
 ## Eval seti
-`make eval`, 59 segment ve 16 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
+`make eval`, 60 segment ve 20 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
 
 ## Ölçekleme
 İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).
@@ -122,9 +124,10 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Kampanyalar aynı kuyruğu paylaşır; büyük bir kampanya, sonra onaylananı bekletir.
 - Provider tekrar anahtarını desteklemiyorsa cevabı kaybolan mesaj yeniden gönderilmez, "belirsiz" sayılır ([#16](DECISIONS.md)).
 - Provider anahtarı uzun süre reddederse, o sırada denenmiş bir mesaj sonraki ilk geçici hatada başarısız sayılabilir.
+- Brief "mesajlar İngilizce olsun" dese de herkes kendi dilindeki metni alır. Ana dil elle değiştirilemez.
 - Zamanlanmış kampanyanın saati onaydan sonra değiştirilemez; kampanya iptal edilip yenisi açılır.
 - Zamanlanmış kampanyanın alıcıları onayda belirlenir. Başlama saatine kadar kitleye yeni girenler mesaj almaz.
 - Durdurulan kampanya yeniden başlatılamaz. Aynı kitleye yeni kampanya açılırsa, mesajı almış olanlara tekrar gider.
 - Kampanya listesi en yeni 50 kaydı gösterir; arama ve sayfalama yok.
 
-**Henüz yapılmayan bonuslar:** alıcının diline göre içerik ve A/B testi.
+**Henüz yapılmayan bonuslar:** A/B testi.

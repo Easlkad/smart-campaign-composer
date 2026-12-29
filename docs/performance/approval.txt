@@ -1,0 +1,19 @@
+# before: commit 47644a0, one text per campaign
+up exit 0
+INSERT 0 1000000
+run 1: approved in 21.853727s, status 200
+run 2: approved in 21.249337s, status 200
+run 3: approved in 21.584148s, status 200
+01a2c228-cc6d-76c4-964b-e908c90a957c 1000000
+01a2c229-21ef-7480-8c28-c3cc37fe90dc 1000000
+01a2c229-7510-7bb5-9b49-fa388734ec07 1000000
+
+# after: texts in two languages
+up exit 0
+INSERT 0 1000000
+run 1: approved in 23.494657s, status 200
+run 2: approved in 22.980390s, status 200
+run 3: approved in 23.617456s, status 200
+01a2c232-c275-739a-bbcb-4751e24b3a28 1000000
+01a2c233-1e7c-74ee-851b-09d1e88fae7c 1000000
+01a2c233-786e-7d02-a371-315ef0378411 1000000

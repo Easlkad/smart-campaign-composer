@@ -34,7 +34,19 @@ Ham çıktı: [queue.txt](queue.txt).
 
 İndeks araması `now()` noktasında biter, ileri tarihli mesajlar okunmaz.
 
+## Onayın süresi
+1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
+
+| Sürüm | Süreler | Ortalama |
+|---|---|---|
+| Tek metin | 21,9 / 21,2 / 21,6 sn | 21,6 sn |
+| Türkçe ve İngilizce metin | 23,5 / 23,0 / 23,6 sn | 23,4 sn |
+
+Fark yaklaşık %8. Yeni sürüm her mesaja dil yazar, onaydan önce kitleyi dillere göre sayar ve metinsiz mesaj kalmadığını kontrol eder. Hangisinin ne kadar tuttuğu ayrıca ölçülmedi.
+
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
 
 `scheduled.sql` ayrı koşar: bütün migration'lar uygulanmış boş bir veritabanı ister.
+
+Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler.
