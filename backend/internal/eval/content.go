@@ -10,6 +10,7 @@ import (
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
+	"smart-campaign-composer/internal/segment"
 	"smart-campaign-composer/internal/turkish"
 )
 
@@ -22,6 +23,9 @@ type ContentCase struct {
 	Name     string `json:"name"`
 	Language string `json:"language"`
 	Brief    string `json:"brief"`
+	// Rule is the audience on the screen. The marketer may have edited it, so
+	// it can differ from the brief. Without a rule everybody is selected.
+	Rule segment.Rule `json:"rule"`
 	// Require must appear in the SMS and also in the email.
 	Require []string `json:"require"`
 	// Forbid must appear nowhere.

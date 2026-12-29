@@ -75,7 +75,7 @@ func Run(ctx context.Context, model Model, customers Customers, options Options,
 	})
 	contentComposer := compose.NewContentComposer(model, customers)
 	contentTrials := repeat(contents, options, func(c ContentCase) trial {
-		draft, err := contentComposer.Compose(ctx, c.Brief, segment.Rule{}, func(compose.ContentProgress) error { return nil })
+		draft, err := contentComposer.Compose(ctx, c.Brief, c.Rule, func(compose.ContentProgress) error { return nil })
 		return newContentTrial(c, draft, err)
 	})
 	if ctx.Err() != nil {
