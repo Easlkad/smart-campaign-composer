@@ -8,6 +8,7 @@ import { useCampaign } from './campaign/useCampaign.ts'
 import ApprovalPanel from './components/ApprovalPanel.vue'
 import BriefForm from './components/BriefForm.vue'
 import ContentEditor from './components/ContentEditor.vue'
+import ProgressPanel from './components/ProgressPanel.vue'
 import SaveError from './components/SaveError.vue'
 import SegmentSummary from './components/SegmentSummary.vue'
 import type { FieldName } from './content/content.ts'
@@ -164,6 +165,7 @@ function mayDiscardEdits(): boolean {
       @approve="campaign.approve"
       @restart="restart"
     />
+    <ProgressPanel v-if="approved && saved" :key="saved.id" :campaignID="saved.id" />
   </main>
 </template>
 

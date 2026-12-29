@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, mock, test } from 'node:test'
+import { effectScope, type EffectScope } from 'vue'
+
+import type { ChannelProgress, Progress } from './progress.ts'
+import { useProgress } from './useProgress.ts'
+
+/** Stands in for the browser's EventSource. */
+class FakeSource extends EventTarget {
+  static CLOSED = 2
+  static all: FakeSource[] = []
+  readonly url: string
+  readyState = 1
+  onerror: (() => void) | undefined
+
+  constructor(url: string) {
+    super()
+    this.url = url
+    FakeSource.all.push(this)
+  }
+
+  close() {
+    this.readyState = FakeSource.CLOSED
+  }
+
+  receive(progress: Progress) {
+    this.dispatchEvent(new MessageEvent('progress', { data: JSON.stringify(progress) }))
+  }
+
+  fail(readyState: number) {
+    this.readyState = readyState
+    this.onerror?.()
+  }
+}
+
+function progress(sent: number, finished = false): Progress {
+  const channel: ChannelProgress = { waiting: 0, sent, failed: 0, skipped: 0, unknown: 0, reasons: {} }
+  return { sms: channel, email: channel, finished }
+}
+
+const page = Object.assign(new EventTarget(), { hidden: false })
+let scope: EffectScope
+
+function show(visible: boolean) {
+  page.hidden = !visible
+  page.dispatchEvent(new Event('visibilitychange'))
+}
+
+function openConnections(): number {
+  return FakeSource.all.filter((source) => source.readyState !== FakeSource.CLOSED).length
+}
+
+beforeEach(() => {
+  FakeSource.all = []
+  page.hidden = false
+  Object.assign(globalThis, { EventSource: FakeSource, document: page })
+  mock.timers.enable({ apis: ['setTimeout'] })
+  scope = effectScope()
+})
+
+afterEach(() => {
+  scope.stop()
+  mock.timers.reset()
+})
+
+test('shows the latest numbers and stops at the end', () => {
+  const panel = scope.run(() => useProgress('7'))!
+  const [source] = FakeSource.all
+  assert.equal(source!.url, '/api/campaigns/7/progress')
+
+  source!.receive(progress(5))
+  assert.equal(panel.progress.value?.sms.sent, 5)
+  source!.receive(progress(9, true))
+  assert.equal(panel.progress.value?.sms.sent, 9)
+  assert.equal(openConnections(), 0)
+
+  show(false)
+  show(true)
+  assert.equal(FakeSource.all.length, 1)
+})
+
+test('connects again after an error', () => {
+  const panel = scope.run(() => useProgress('7'))!
+  FakeSource.all[0]!.fail(0)
+  mock.timers.tick(10_000)
+  assert.equal(panel.connectionLost.value, true)
+  assert.equal(FakeSource.all.length, 1, 'the browser reconnects by itself')
+
+  FakeSource.all[0]!.fail(FakeSource.CLOSED)
+  mock.timers.tick(3000)
+  assert.equal(FakeSource.all.length, 2)
+  FakeSource.all[1]!.receive(progress(1))
+  assert.equal(panel.connectionLost.value, false)
+})
+
+test('hidden tabs and closed panels hold no connection', () => {
+  scope.run(() => useProgress('7'))
+  show(false)
+  assert.equal(openConnections(), 0)
+  show(true)
+  assert.equal(openConnections(), 1)
+
+  FakeSource.all[1]!.fail(FakeSource.CLOSED)
+  scope.stop()
+  mock.timers.tick(10_000)
+  show(true)
+  assert.equal(openConnections(), 0)
+})
