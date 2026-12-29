@@ -65,7 +65,7 @@ cd web && npm install && npm run dev
 Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar, Anthropic mesaj ID'lerini içeren log ve bulduğumuz hata [docs/claude-api](docs/claude-api/README.md) altında.
 
 ## Eval seti
-`make eval`, 59 segment ve 14 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
+`make eval`, 59 segment ve 16 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
 
 ## Ölçekleme
 İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).

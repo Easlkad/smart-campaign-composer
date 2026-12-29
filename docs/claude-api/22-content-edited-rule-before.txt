@@ -1,0 +1,21 @@
+model claude-haiku-5-5, 3 repeats, 2026-12-29T11:56:07Z
+
+passed           content/edited-city {"sms":"Merhaba {{first_name}}, yeni sezon {{city}}'da başladı! Yeni sezonda %20 indirim seni bekliyor. Kaçırma.","email_subject":"Yeni sezonda %20 indirim {{city}}'da seni bekliyor","email_body":"Merhaba {{first_name}}, yeni sezon {{city}}'da seninle başlıyor. Yeni sezonda tüm fırsatları yakalamak için %20 indirimden faydalanabilirsin. Şehrinde yeni sezonu keşfetmek için bizi takipte kal."}
+passed           content/edited-city {"sms":"Merhaba {{first_name}}, yeni sezon başladı ve %20 indirim sizi bekliyor. {{city}}'da bu fırsatı kaçırmayın!","email_subject":"Yeni sezonda %20 indirim sizi bekliyor","email_body":"Merhaba {{first_name}},\n\nYeni sezon başladı ve sizin için %20 indirim fırsatı hazırladık.\n\n{{city}}'da yaşayan değerli müşterilerimiz olarak bu fırsatı ilk sizinle paylaşmak istedik. Yeni sezonun öne çıkan ürünlerini keşfetmek için bizi takip etmeye devam edin."}
+passed           content/edited-city {"sms":"{{first_name}}, yeni sezon başladı! Sana özel %20 indirim seni bekliyor. {{city}}'da yeni sezonun keyfini çıkar.","email_subject":"Yeni sezon, %20 indirimle {{city}}'da!","email_body":"Merhaba {{first_name}}, yeni sezon başladı ve sana %20 indirim fırsatını sunmak istiyoruz.\n\n{{city}}'da yaşayan müşterilerimiz için hazırladığımız bu fırsatla yeni sezonun havasını yakalayabilirsin.\n\nYeni sezonu %20 indirimle keşfetmek için hemen alışverişe başla."}
+failed           content/edited-behaviour {"sms":"{{first_name}}, sepetinizdeki ürünlerde %15 indirim sizi bekliyor. Fırsatı kaçırmayın!","email_subject":"Sepetinizdeki ürünlerde %15 indirim","email_body":"Merhaba {{first_name}},\n\nSepetinizdeki ürünler sizi bekliyor. Şimdi %15 indirimden yararlanabilirsiniz.\n\nFırsatı kaçırmamak için alışverişinizi tamamlayın."}
+               ! mentions "sepet"
+failed           content/edited-behaviour {"sms":"{{first_name}}, sepetinizdeki ürünler için %15 indirim sizi bekliyor. Alışverişinizi şimdi tamamlayın!","email_subject":"Sepetinizdeki ürünlerde %15 indirim sizi bekliyor","email_body":"Merhaba {{first_name}},\n\nSepetinizde bıraktığınız ürünler sizi bekliyor. Alışverişinizi şimdi tamamlarsanız %15 indirimden yararlanabilirsiniz.\n\nBu fırsatı kaçırmayın, sepetinizi hemen tamamlayın."}
+               ! mentions "sepet"
+failed           content/edited-behaviour {"sms":"{{first_name}}, sepetinizdeki ürünler sizi bekliyor! Şimdi %15 indirimden yararlanın.","email_subject":"Sepetinizdeki ürünlerde %15 indirim sizi bekliyor","email_body":"Merhaba {{first_name}},\n\nSepetinizde bıraktığınız ürünler sizi bekliyor. Bu ürünlerde %15 indirimden yararlanabilirsiniz.\n\nAlışverişinizi tamamlamak için hemen göz atın."}
+               ! mentions "sepet"
+
+SEGMENTS
+not always right:
+
+CONTENT
+content  3/6  failed 3
+not always right:
+  content/edited-behaviour 0/3 (failed 3)
+
+6 answers, 4263 input and 5356 output tokens, 6s

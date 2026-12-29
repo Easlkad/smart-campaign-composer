@@ -306,6 +306,8 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 | Yazılmış metinler | Kalır, "önceki hedef kitleye göre yazıldı" uyarısı çıkar | Otomatik yeniden yazmak elle yapılan düzenlemeleri siler ve her değişiklikte Claude çağrısı harcar; API bütçemiz sınırlı |
 | Ne zaman geçerli olur | "Uygula" ile | Yarım kalmış bir kural (örneğin silinmiş bir sayı) hiç kaydedilmez. Düzenleme açıkken onay kapalıdır |
 
+**Baştan yazınca** Claude brief'in yanında geçerli kuralı da görür; ikisi çelişirse kural esastır. Böylece sepeti olmayan kişiye "sepetindeki ürünler" yazılmaz ([kanıt](docs/claude-api/README.md)). Kural yalnızca doğrulanmış koşullar içerir, müşteri verisi içermez. Bunu yalnızca düzenlenmiş kuralda yapmak gereksiz bir ayrım olurdu.
+
 **Backend neyi garanti eder:** Kayıtlı bir kampanyada kural değişirse eski açıklamaları backend siler; tarayıcının bunu hatırlaması gerekmez.
 
 **Sınır:** "Önceki hedef kitleye göre yazıldı" uyarısı kaydedilmez, sayfa yenilenince kaybolur.

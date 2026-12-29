@@ -28,6 +28,9 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `19-eval-explained-gaps.txt` | 59 segment brief'i x 3, nedenleri de bildiren prompt | 169/177 |
 | `20-eval-explained-gaps-after-or-fix.txt` | Aynısı, "veya" kuralı netleştirilmiş prompt | 173/177 |
 | `21-eval-api-log.jsonl` | 19 ve 20 sırasındaki log | 357 çağrı |
+| `22-content-edited-rule-before.txt` | Elle değiştirilmiş kural, 2 brief x 3, kuralı görmeyen model | 3/6 |
+| `23-content-edited-rule-after.txt` | Bütün içerik seti, 16 brief x 3, kuralı gören model | 48/48 |
+| `24-content-edited-rule-log.jsonl` | 22 ve 23 sırasındaki log | 54 çağrı |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 
@@ -49,6 +52,8 @@ Beklenen cevaplar modele sorulmadan önce elle yazıldı: [`segment_cases.json`]
 - "Ayakkabı ya da elektronik" (2): kural ve kitle etkisi doğru, neden yanlış ("veya" yerine "seçilemiyor").
 - "En çok harcayan 100 müşteri" (1): "en az 1 TL harcayan" koşuluyla değiştirdi ve bildirdi.
 - "İstanbul dışında" (1): kural doğru, ama gereksiz uyarı verdi ve kitlenin genişlediği söylendi.
+
+**Düzenlenen kural (22, 23):** Brief "sepetinde ürün bırakanlar" derken kural "alışveriş yapanlar" olarak değiştirildiğinde, yalnızca brief'i gören model 3 denemenin 3'ünde de sepeti olmayan kişilere "sepetinizdeki ürünler" yazdı. Kuralı da görünce hiç yazmadı. Şehir değişikliğinde fark çıkmadı: model iki durumda da `{{city}}` kullandı. Görülen ama ölçülmeyen bir kusur: `{{city}}'da` gibi ekler her şehre uymuyor (İzmir'da). Bu 54 çağrı yaklaşık 0,02 dolar tuttu.
 
 **Sınırlar:** Set küçük ve brief'leri bu projeyi yazan kişi/araç hazırladı; gerçek pazarlamacı brief'leri daha dağınık olabilir. 3 tekrar, nadir hataları göstermeye yetmez. "Aldı" ifadesinin sepete çevrilmesi (aşağıda) bu koşularda hiç görülmedi.
 
