@@ -12,5 +12,5 @@ test:
 	web=$$?; \
 	docker compose run --rm --build backend-test; \
 	backend=$$?; \
-	docker compose rm --stop --force --volumes postgres-test; \
+	docker compose rm --stop --force --volumes postgres-test redis-test; \
 	test $$web -eq 0 && test $$backend -eq 0

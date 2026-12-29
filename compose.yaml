@@ -58,6 +58,39 @@ services:
       timeout: 3s
       retries: 10
 
+  # Shared by the workers for the rate limit. Nothing in it has to survive a restart.
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    build:
+      context: backend
+      target: worker
+    environment:
+      <<: *database-env
+      REDIS_ADDR: redis:6379
+      PROVIDER_URL: http://mock-provider:8080
+      PROVIDER_IDEMPOTENT: ${PROVIDER_IDEMPOTENT:-true}
+    deploy:
+      replicas: 2
+    # A crashed worker comes back and finishes what it had started.
+    restart: on-failure
+    # Longer than a request to the provider can take.
+    stop_grace_period: 15s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mock-provider:
+        condition: service_healthy
+
   # Stands in for a real SMS and email provider.
   mock-provider:
     build:
@@ -105,6 +138,15 @@ services:
       timeout: 3s
       retries: 30
 
+  redis-test:
+    profiles: [test]
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
   backend-test:
     profiles: [test]
     build:
@@ -112,8 +154,11 @@ services:
       target: test
     environment:
       TEST_DATABASE_URL: postgres://test:test@postgres-test:5432/test?sslmode=disable
+      TEST_REDIS_ADDR: redis-test:6379
     depends_on:
       postgres-test:
+        condition: service_healthy
+      redis-test:
         condition: service_healthy
 
   web-test:

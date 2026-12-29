@@ -1,0 +1,27 @@
+[true] up exit 0
+"messages":{"sms":3515,"email":3472}
+UPDATE 300
+[true] 6s: withdrew 300 sms consents
+[true] 6s: killed a worker, abandoned: 48 in flight
+[true] 10s: worker is back
+[true] 13s: provider frozen
+[true] 22s: provider back
+[true] 62s: left: 0
+email failed rejected f 43
+email failed rejected t 1
+email sent - f 3116
+email sent - t 312
+sms failed rejected f 29
+sms failed rejected t 5
+sms sent - f 2881
+sms sent - t 300
+sms skipped no_consent f 300
+provider: {"delivered":6609,"delivered_twice":0,"repeated":87,"over_limit":67,"throttled":125,"failed":352,"rejected":78}
+busiest seconds: email 92 78;sms 95 76;
+      3 {"level":"INFO","msg":"worker started","provider_idempotent":true}
+      1 {"level":"WARN","msg":"recovered abandoned messages","count":13,"sent_again":true}
+      1 {"level":"WARN","msg":"channel stopped, the provider keeps failing","channel":"sms","pause_ms":4000}
+      1 {"level":"WARN","msg":"channel stopped, the provider keeps failing","channel":"sms","pause_ms":2000}
+      1 {"level":"WARN","msg":"channel stopped, the provider keeps failing","channel":"email","pause_ms":4000}
+      1 {"level":"WARN","msg":"channel stopped, the provider keeps failing","channel":"email","pause_ms":2000}
+stop took 1s

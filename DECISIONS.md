@@ -162,3 +162,37 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 **Neden:** Aynı mesajın iki kez gitmemesi, arada bir mesajın kaybolmasından daha önemli. Provider'ın açıkça "işlemedim" dediği hatalar (429, 503) belirsiz değildir ve iki durumda da tekrar denenir.
 
 **Bedeli:** Anahtar desteklemeyen provider'da bazı mesajlar hiç gitmeyebilir. Mock provider anahtarları bellekte tutar; yeniden başlarsa unutur.
+
+## 17. Ortak hız limiti: Redis
+
+**Karar:** Her kanal için "sıradaki boş an" Redis'te durur. Worker'lar göndermeden önce oradan yer ayırır; sıra gelince mesajı alır ve izni o anda kontrol eder. İşlem tek bir Lua script'i olduğu için iki worker aynı yeri alamaz.
+
+**Neden Redis:** Postgres'te tek satırla da olurdu ve yeni servis gerektirmezdi. Redis'i ileride cache için de kullanmak istiyoruz. Mesajlar Postgres'te kalır; Redis verisi silinse bile mesaj kaybolmaz.
+
+**Redis kapalıysa** gönderim durur. Limitsiz göndermektense beklemek doğru.
+
+**Pay:** 100 yerine saniyede 95 mesaj göndeririz. Tam 100'de ağdaki küçük gecikmeler istekleri sıkıştırıyordu: denemede provider 89 isteği limit üstü saydı, 95'te 0.
+
+**Kütüphane:** go-redis; resmi ve en yaygın istemci. rueidis yüksek hacimde daha hızlı ama yazımı alışılmadık. redigo sade ama tip desteği az.
+
+## 18. Tekrar deneme ve circuit breaker
+
+**Mesaj bazında:** Bekleme her denemede ikiye katlanır (1, 2, 4... en fazla 60 sn, ±%20 rastgele). `Retry-After` daha uzunsa o geçerlidir.
+
+| Cevap | Anlamı | Ne yapılır |
+|---|---|---|
+| 2xx | gönderildi | biter |
+| `429` | işlenmedi, hız sorunu | tekrar denenir, hak düşmez, en fazla 1 saat |
+| `503`, bağlantı kurulamadı | işlenmedi | tekrar denenir, 5 hak |
+| Diğer 4xx | kalıcı ret | başarısız |
+| Diğer 5xx, zaman aşımı, kopan bağlantı | belirsiz | #16'daki kural |
+
+**Kanal bazında:** Art arda 10 sorunlu cevapta kanal bütün worker'larda durur (2, 4... en fazla 60 sn). Süre dolunca tek mesajla yoklanır. Bu olmasa, provider çöktüğünde sağlam mesajlar 5 hakkını boşa harcardı.
+
+**Alternatif:** Her `429`'da bütün kanalı durdurmak. Limitten bağımsız, ara sıra gelen `429`'lar yüzünden hız yaklaşık üçte bire düşerdi.
+
+**Go'nun gizli tekrarı:** `net/http`, `Idempotency-Key` başlığı olan isteği bağlantı kopunca kendiliğinden tekrar gönderir. Anahtarı tanımayan provider'da bu çift gönderimdir; kapattık ve testle koruduk.
+
+**Çöken worker:** Alınan mesaj 30 saniyelik süreyle işaretlenir. Süre dolarsa başka bir worker #16'daki kurala göre devralır.
+
+**Kanıt:** [docs/delivery](docs/delivery/README.md)

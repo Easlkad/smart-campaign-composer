@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"maps"
 	"testing"
 )
 
@@ -63,5 +64,26 @@ func TestLoadMockProvider(t *testing.T) {
 	}
 	if _, err := LoadMockProvider(lookupIn(map[string]string{"PROVIDER_IDEMPOTENT": "maybe"})); err == nil {
 		t.Error("an unclear value was accepted")
+	}
+}
+
+func TestLoadWorker(t *testing.T) {
+	settings := map[string]string{
+		"DATABASE_URL": "postgres://db", "REDIS_ADDR": "redis:6379",
+		"PROVIDER_URL": "http://provider", "PROVIDER_IDEMPOTENT": "false",
+	}
+	got, err := LoadWorker(lookupIn(settings))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := (Worker{"postgres://db", "redis:6379", "http://provider", false}); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	for _, name := range []string{"DATABASE_URL", "REDIS_ADDR", "PROVIDER_URL"} {
+		incomplete := maps.Clone(settings)
+		delete(incomplete, name)
+		if _, err := LoadWorker(lookupIn(incomplete)); !errors.Is(err, errMissing) {
+			t.Errorf("without %s: got error %v", name, err)
+		}
 	}
 }

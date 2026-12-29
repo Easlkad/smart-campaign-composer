@@ -38,6 +38,30 @@ func LoadAPI(getenv func(string) string) (API, error) {
 	}, nil
 }
 
+// Worker holds the settings of the worker process.
+type Worker struct {
+	DatabaseURL        string
+	RedisAddr          string
+	ProviderURL        string
+	ProviderIdempotent bool
+}
+
+func LoadWorker(getenv func(string) string) (Worker, error) {
+	databaseURL, databaseErr := DatabaseURL(getenv)
+	redisAddr, redisErr := required(getenv, "REDIS_ADDR")
+	providerURL, providerErr := required(getenv, "PROVIDER_URL")
+	idempotent, idempotentErr := ProviderIsIdempotent(getenv)
+	if err := errors.Join(databaseErr, redisErr, providerErr, idempotentErr); err != nil {
+		return Worker{}, err
+	}
+	return Worker{
+		DatabaseURL:        databaseURL,
+		RedisAddr:          redisAddr,
+		ProviderURL:        providerURL,
+		ProviderIdempotent: idempotent,
+	}, nil
+}
+
 // MockProvider holds the settings of the mock-provider process.
 type MockProvider struct {
 	HTTPAddr string
@@ -69,13 +93,17 @@ func ProviderIsIdempotent(getenv func(string) string) (bool, error) {
 	return boolOr(getenv, "PROVIDER_IDEMPOTENT", true)
 }
 
-// DatabaseURL reads the one setting that every process needs.
+// DatabaseURL is needed by every process that uses the database.
 func DatabaseURL(getenv func(string) string) (string, error) {
-	databaseURL := getenv("DATABASE_URL")
-	if databaseURL == "" {
-		return "", fmt.Errorf("DATABASE_URL: %w", errMissing)
+	return required(getenv, "DATABASE_URL")
+}
+
+func required(getenv func(string) string, name string) (string, error) {
+	value := getenv(name)
+	if value == "" {
+		return "", fmt.Errorf("%s: %w", name, errMissing)
 	}
-	return databaseURL, nil
+	return value, nil
 }
 
 func valueOr(value, fallback string) string {

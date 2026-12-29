@@ -1,0 +1,20 @@
+# Gönderim denemesi
+
+Bir kampanya "herkese" onaylandı (3.515 SMS + 3.472 email) ve 2 worker gönderirken sistem bozuldu. Mock provider'ın rastgele hataları açıktı. Her deneme, geliştirme verisinden ayrı, geçici bir Docker ortamında bir kez koştu.
+
+| | [Tekrar anahtarı var](idempotent.txt) | [Tekrar anahtarı yok](not-idempotent.txt) |
+|---|---|---|
+| Bozulan | 1 worker `SIGKILL`, provider 8 sn donduruldu, 300 SMS izni geri çekildi | 1 worker `SIGKILL`, Redis 5 sn kapatıldı |
+| "Gönderildi" yazan / provider'ın teslim ettiği | 6.609 / 6.609 | 6.807 / 6.890 |
+| **İki kez giden** (`delivered_twice`) | **0** | **0** |
+| Belirsiz (`unknown`) | 0 | 96 |
+| Kalıcı ret | 78 | 84 |
+| İzni olmadığı için atlanan | 300 | 0 |
+| Limit üstü istek | 67 | 0 |
+
+- Anahtar yokken belirsiz 96 mesajın 83'ü aslında gitmiş (6.890 − 6.807), 13'ü gitmemiş. Sistem hangisinin hangisi olduğunu bilemez, bu yüzden hiçbirini tekrar göndermez.
+- Redis kapalıyken gönderim durdu (2.098'de kaldı), açılınca devam etti.
+- 67 limit üstü istek yalnızca provider'ın dondurulduğu denemede görüldü. Hepsi `429` aldı ve sonra tekrar denendi. İsteklerin tam zamanı kaydedilmedi.
+- Çıktıdaki "in flight", worker öldürüldüğünde iki worker'ın elindeki toplam mesajdır; "recovered" satırı öldürülenden geri alınanlardır.
+
+Tekrarlamak için: `docs/delivery/trial.sh true 28080`. Ortamı silmek için: `docker compose -p scce2etrue down -v`.

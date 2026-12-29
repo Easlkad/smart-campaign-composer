@@ -1,0 +1,26 @@
+[false] up exit 0
+"messages":{"sms":3515,"email":3472}
+[false] 6s: killed a worker, abandoned: 33 in flight
+[false] 10s: worker is back
+[false] 13s: redis stopped, sent: 2098
+[false] 19s: still: 2098
+[false] 19s: redis back
+[false] 57s: left: 0
+email failed rejected f 42
+email failed rejected t 4
+email sent - f 3191
+email sent - t 183
+email unknown no_answer f 42
+email unknown no_answer t 1
+email unknown worker_lost t 9
+sms failed rejected f 37
+sms failed rejected t 1
+sms sent - f 3271
+sms sent - t 162
+sms unknown no_answer f 40
+sms unknown worker_lost t 4
+provider: {"delivered":6890,"delivered_twice":0,"repeated":0,"over_limit":0,"throttled":148,"failed":374,"rejected":84}
+busiest seconds: email 91 73;sms 95 76;
+      3 {"level":"INFO","msg":"worker started","provider_idempotent":false}
+      1 {"level":"WARN","msg":"recovered abandoned messages","count":13,"sent_again":false}
+stop took 1s
