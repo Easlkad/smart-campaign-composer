@@ -19,3 +19,6 @@ Thumbs.db
 
 # Kişisel Claude Code ayarları
 .claude/settings.local.json
+
+# Oturum kaydında maskelenecek kişisel kelimeler
+/ai-sessions/private-words.txt
