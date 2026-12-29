@@ -1,4 +1,4 @@
-import type { Campaign, Draft, Origin } from '../campaign/campaign.ts'
+import type { Campaign, Decision, Draft, Origin } from '../campaign/campaign.ts'
 import type { CampaignSummary } from '../campaign/summary.ts'
 import { getJSON, postJSON, putJSON } from './http.ts'
 
@@ -19,9 +19,13 @@ export function updateCampaign(id: string, version: number, draft: Draft): Promi
   return putJSON(campaignPath(id), { version, ...draft })
 }
 
-/** Approving the same version twice is safe and queues the messages once. */
-export function approveCampaign(id: string, version: number, gapsAccepted: boolean): Promise<Campaign> {
-  return postJSON(`${campaignPath(id)}/approve`, { version, gaps_accepted: gapsAccepted })
+/** Approving the same version for the same time twice is safe and queues the messages once. */
+export function approveCampaign(id: string, version: number, decision: Decision): Promise<Campaign> {
+  return postJSON(`${campaignPath(id)}/approve`, {
+    version,
+    gaps_accepted: decision.gapsAccepted,
+    scheduled_at: decision.scheduledAt,
+  })
 }
 
 /** Stopping twice is safe. What was cancelled shows up in the progress. */

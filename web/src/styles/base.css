@@ -43,7 +43,8 @@ textarea {
   resize: vertical;
 }
 
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
   width: auto;
 }
 

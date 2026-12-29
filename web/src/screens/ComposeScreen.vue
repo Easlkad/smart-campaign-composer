@@ -216,6 +216,7 @@ function mayDiscardEdits(): boolean {
       :approved="approved ? saved : undefined"
       :readiness="readiness"
       @approve="campaign.approve"
+      @change="campaign.changeDecision"
       @restart="openRoute({ screen: 'compose' })"
     />
     <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" />

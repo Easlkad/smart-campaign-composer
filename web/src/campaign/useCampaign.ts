@@ -3,9 +3,10 @@ import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { approveCampaign, createCampaign, getCampaign, updateCampaign } from '../api/campaigns.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import { ApiError } from '../api/http.ts'
-import type { Campaign, Draft, Origin } from './campaign.ts'
+import type { Campaign, Decision, Draft, Origin } from './campaign.ts'
 
 const saveDelayMs = 500
+const undecided: Decision = { gapsAccepted: false, scheduledAt: null }
 
 /** Keeps the campaign on the server in step with the page. */
 export function useCampaign() {
@@ -24,7 +25,7 @@ export function useCampaign() {
   )
 
   let origin: Origin | undefined
-  let gapsAccepted = false
+  let decision = undecided
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   // Answers to requests of an earlier campaign are ignored.
   let session = 0
@@ -33,7 +34,7 @@ export function useCampaign() {
     clearTimeout(saveTimer)
     session++
     origin = undefined
-    gapsAccepted = false
+    decision = undecided
     saved.value = undefined
     unsaved.value = undefined
     busy.value = false
@@ -123,11 +124,18 @@ export function useCampaign() {
   }
 
   /** Without an argument it repeats what the marketer has decided before. */
-  async function approve(accepted = gapsAccepted) {
+  async function approve(newDecision = decision) {
     const campaign = saved.value
     if (campaign !== undefined && upToDate.value) {
-      gapsAccepted = accepted
-      await run(() => approveCampaign(campaign.id, campaign.version, accepted))
+      decision = newDecision
+      await run(() => approveCampaign(campaign.id, campaign.version, newDecision))
+    }
+  }
+
+  /** A new decision makes the refusal of the last one meaningless. */
+  function changeDecision() {
+    if (upToDate.value) {
+      error.value = ''
     }
   }
 
@@ -138,9 +146,9 @@ export function useCampaign() {
     void save()
   })
 
-  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, approve, retry, clear }
+  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, approve, changeDecision, retry, clear }
 }
 
 function isOutdated(reason: unknown): boolean {
-  return reason instanceof ApiError && ['version_conflict', 'already_approved'].includes(reason.code)
+  return reason instanceof ApiError && ['version_conflict', 'already_approved', 'other_schedule'].includes(reason.code)
 }

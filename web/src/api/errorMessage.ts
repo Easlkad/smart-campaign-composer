@@ -9,6 +9,8 @@ const messages: Record<string, string> = {
   campaign_not_found: 'Bu kampanya bulunamadı.',
   version_conflict: 'Bu kampanya başka bir yerde değiştirildi. Ekrandaki hali güncel değil.',
   already_approved: 'Bu kampanya başka bir yerde onaylandı. Ekrandaki hali güncel değil.',
+  other_schedule: 'Bu kampanya başka bir yerde, başka bir saat için onaylandı. Ekrandaki hali güncel değil.',
+  invalid_schedule: 'Başlama saati ileride ve en fazla 30 gün sonra olmalı. Başka bir saat seçin.',
   invalid_content: 'Metinlerde hata var. Düzeltip yeniden onaylayın.',
   no_recipients: 'Bu kitlede SMS veya email izni olan kimse yok.',
   gaps_not_accepted: 'Onaylamadan önce kurala çevrilemeyen kısımları kabul etmelisiniz.',

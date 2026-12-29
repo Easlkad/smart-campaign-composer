@@ -10,6 +10,8 @@ export interface ChannelProgress {
 }
 
 export interface Progress {
+  /** False until the scheduled start: nothing is counted before it. */
+  started: boolean
   sms: ChannelProgress
   email: ChannelProgress
   finished: boolean

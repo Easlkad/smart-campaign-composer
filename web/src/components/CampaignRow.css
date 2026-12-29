@@ -36,6 +36,7 @@
   color: var(--color-warning-text);
 }
 
+.scheduled,
 .finished {
   border-color: var(--color-primary);
   color: var(--color-primary);

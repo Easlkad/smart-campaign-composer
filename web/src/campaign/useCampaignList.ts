@@ -2,9 +2,11 @@ import { onScopeDispose, ref, shallowRef } from 'vue'
 
 import { listCampaigns } from '../api/campaigns.ts'
 import { errorMessage } from '../api/errorMessage.ts'
-import type { CampaignSummary } from './summary.ts'
+import { stateOf, type CampaignSummary } from './summary.ts'
 
 const refreshDelayMs = 5000
+/** Scheduled campaigns are looked at again this often, until their start is near. */
+const longestDelayMs = 60_000
 
 /** Keeps the list up to date as long as some campaign has waiting messages. */
 export function useCampaignList() {
@@ -21,8 +23,9 @@ export function useCampaignList() {
     } catch (reason) {
       error.value = errorMessage(reason)
     }
-    if (!left && campaigns.value?.some((campaign) => campaign.waiting > 0)) {
-      timer = setTimeout(refresh, refreshDelayMs)
+    const delay = findDelay(campaigns.value ?? [])
+    if (!left && delay !== undefined) {
+      timer = setTimeout(refresh, delay)
     }
   }
 
@@ -42,4 +45,12 @@ export function useCampaignList() {
   void load()
 
   return { campaigns, error, load }
+}
+
+function findDelay(campaigns: CampaignSummary[]): number | undefined {
+  const waiting = campaigns.filter((campaign) => campaign.waiting > 0)
+  if (waiting.length === 0) return undefined
+  if (waiting.some((campaign) => stateOf(campaign) !== 'scheduled')) return refreshDelayMs
+  const nextStart = Math.min(...waiting.map((campaign) => Date.parse(campaign.scheduled_at!)))
+  return Math.min(Math.max(nextStart - Date.now(), refreshDelayMs), longestDelayMs)
 }

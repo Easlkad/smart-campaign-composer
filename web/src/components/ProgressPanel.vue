@@ -14,10 +14,10 @@ const { progress, connectionLost } = useProgress(props.campaign.id)
 const { stopped: stoppedHere, stopping, error, stop } = useStop(props.campaign.id, props.campaign.stopped_at !== null)
 // Somebody else may stop the campaign too, which only the numbers tell.
 const stopped = computed(() => stoppedHere.value || progress.value?.stopped === true)
-const status = computed(() => describeStatus(progress.value, stopped.value))
+const status = computed(() => describeStatus(props.campaign, progress.value, stopped.value))
 
 function confirmStop() {
-  if (progress.value && window.confirm(askToStop(progress.value))) {
+  if (progress.value && window.confirm(askToStop(props.campaign, progress.value))) {
     stop()
   }
 }
@@ -30,13 +30,13 @@ function confirmStop() {
     <p v-if="connectionLost" class="notice notice-warning">
       Bağlantı koptu, yeniden bağlanılıyor. Gönderim bundan etkilenmez, sayılar eski olabilir.
     </p>
-    <template v-if="progress">
+    <template v-if="progress?.started">
       <ChannelProgress name="SMS" :channel="progress.sms" />
       <ChannelProgress name="Email" :channel="progress.email" />
     </template>
-    <p v-if="error" class="notice notice-danger" role="alert">Kampanya durdurulamadı. {{ error }}</p>
+    <p v-if="error" class="notice notice-danger" role="alert">İşlem yapılamadı. {{ error }}</p>
     <button v-if="progress && !progress.finished && !stopped" class="secondary stop" type="button" :disabled="stopping" @click="confirmStop">
-      Kampanyayı durdur
+      {{ progress.started ? 'Kampanyayı durdur' : 'Kampanyayı iptal et' }}
     </button>
   </section>
 </template>

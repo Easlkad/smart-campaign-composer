@@ -1,0 +1,33 @@
+.picker {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 0 var(--space-1);
+  font-weight: 600;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.time {
+  flex-wrap: wrap;
+}
+
+.time input {
+  width: auto;
+  max-width: 100%;
+}
+
+.notes {
+  padding-left: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}

@@ -10,7 +10,7 @@ let answer: CampaignSummary[] | undefined
 const scope = { stop: () => {} }
 
 function summary(waiting: number): CampaignSummary {
-  return { id: '1', brief: 'x', created_at: '', approved_at: '2026-01-01', stopped_at: null, messages: 3, waiting, sent: 3 - waiting }
+  return { id: '1', brief: 'x', created_at: '', approved_at: '2026-01-01', scheduled_at: null, stopped_at: null, started: true, messages: 3, waiting, sent: 3 - waiting }
 }
 
 function openList() {
@@ -26,7 +26,7 @@ async function settle() {
 
 beforeEach(() => {
   requests = 0
-  mock.timers.enable({ apis: ['setTimeout'] })
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] })
   Object.assign(globalThis, { document: { hidden: false } })
   mock.method(globalThis, 'fetch', async () => {
     requests++
@@ -53,6 +53,21 @@ test('the list follows a campaign until it is sent', async () => {
   mock.timers.tick(60_000)
   await settle()
   assert.equal(requests, 2)
+})
+
+test('a scheduled campaign is asked for rarely, until its start is near', async () => {
+  answer = [{ ...summary(3), started: false, scheduled_at: new Date(70_000).toISOString() }]
+  openList()
+  await settle()
+  mock.timers.tick(59_999)
+  await settle()
+  assert.equal(requests, 1)
+  mock.timers.tick(1)
+  await settle()
+  assert.equal(requests, 2)
+  mock.timers.tick(10_000)
+  await settle()
+  assert.equal(requests, 3)
 })
 
 test('a failure keeps the old list and goes on', async () => {
