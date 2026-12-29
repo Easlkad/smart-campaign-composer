@@ -8,6 +8,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"smart-campaign-composer/internal/compose"
+	"smart-campaign-composer/internal/examples"
 	"smart-campaign-composer/internal/health"
 	"smart-campaign-composer/internal/metrics"
 )
@@ -58,8 +59,13 @@ func NewRouter(deps Dependencies) http.Handler {
 	return metrics.MeasureHTTP(deps.Metrics, mux)
 }
 
+type info struct {
+	LLM      string           `json:"llm"`
+	Examples []examples.Brief `json:"examples"`
+}
+
 func handleInfo(llmName string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"llm": llmName})
+		writeJSON(w, http.StatusOK, info{LLM: llmName, Examples: examples.Briefs})
 	}
 }

@@ -19,7 +19,9 @@ var (
 	everyoneWords = regexp.MustCompile(`(?i)(herkes|tüm müşteri|bütün müşteri)`)
 	cartWords     = regexp.MustCompile(`(?i)sepet`)
 	noOrderWords  = regexp.MustCompile(`(?i)(satın almayan|alışveriş yapmayan|sipariş vermeyen)`)
-	period        = regexp.MustCompile(`(?i)son (\d{1,3}) gün`)
+	// genderWords ask for something that no customer record contains.
+	genderWords = regexp.MustCompile(`(?i)(kadın|erkek)`)
+	period      = regexp.MustCompile(`(?i)son (\d{1,3}) gün`)
 )
 
 func (Model) ProposeSegment(_ context.Context, request compose.SegmentRequest) ([]byte, error) {
@@ -47,6 +49,9 @@ func (Model) ProposeSegment(_ context.Context, request compose.SegmentRequest) (
 	if len(conditions) == 0 && !everyoneWords.MatchString(request.Brief) {
 		// No conditions means "everyone", which must never be a guess.
 		unsupported = append(unsupported, segment.Gap{Quote: request.Brief, Reason: segment.NotSelectable})
+	}
+	if gender := genderWords.FindString(request.Brief); gender != "" && len(unsupported) == 0 {
+		unsupported = append(unsupported, segment.Gap{Quote: gender, Reason: segment.NotSelectable})
 	}
 	return json.Marshal(compose.SegmentProposal{
 		Rule:        segment.Rule{Conditions: conditions},
