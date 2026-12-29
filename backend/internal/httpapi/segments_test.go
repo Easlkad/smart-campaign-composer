@@ -70,6 +70,7 @@ func TestComposeSegmentReportsErrors(t *testing.T) {
 		{compose.ErrInvalidBrief, http.StatusUnprocessableEntity, "invalid_brief"},
 		{fmt.Errorf("propose: %w", compose.ErrRefused), http.StatusUnprocessableEntity, "brief_refused"},
 		{fmt.Errorf("%w: %w", compose.ErrUnusableAnswer, invalidRule), http.StatusBadGateway, "unusable_answer"},
+		{compose.ErrModelLimit, http.StatusTooManyRequests, "llm_limit_reached"},
 		{compose.ErrModelUnavailable, http.StatusBadGateway, "llm_unavailable"},
 		{errors.New("password=secret"), http.StatusInternalServerError, "internal"},
 	}

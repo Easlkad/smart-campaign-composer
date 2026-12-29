@@ -18,6 +18,7 @@ var (
 	ErrRefused          = errors.New("the model declined to process the brief")
 	ErrUnusableAnswer   = errors.New("the model did not return a valid answer")
 	ErrModelUnavailable = errors.New("the model could not be reached")
+	ErrModelLimit       = errors.New("the hourly limit of calls to the model is reached")
 )
 
 // SegmentRequest is everything the model may know. It never contains

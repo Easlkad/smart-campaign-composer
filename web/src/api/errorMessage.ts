@@ -4,6 +4,7 @@ const messages: Record<string, string> = {
   invalid_brief: 'Brief 1 ile 2.000 karakter arasında olmalı.',
   brief_refused: 'Yapay zekâ bu brief’i işlemeyi reddetti. Brief’i değiştirip yeniden deneyin.',
   unusable_answer: 'Yapay zekâ geçerli bir sonuç üretemedi. Yeniden deneyin veya brief’i sadeleştirin.',
+  llm_limit_reached: 'Bu saat için yapay zekâ kullanım sınırı doldu. Bir sonraki saatte yeniden deneyin.',
   llm_unavailable: 'Yapay zekâ servisine ulaşılamıyor. Biraz sonra yeniden deneyin.',
   campaign_not_found: 'Bu kampanya bulunamadı.',
   version_conflict: 'Bu kampanya başka bir yerde değiştirildi. Ekrandaki hali güncel değil.',

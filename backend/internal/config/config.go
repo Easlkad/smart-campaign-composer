@@ -10,6 +10,7 @@ import (
 const (
 	defaultHTTPAddr       = ":8080"
 	defaultAnthropicModel = "claude-haiku-5-5"
+	defaultLLMCalls       = 200
 )
 
 var errMissing = errors.New("required environment variable is not set")
@@ -20,6 +21,8 @@ type API struct {
 	DatabaseURL string
 	RedisAddr   string
 	LLM
+	// LLMCallsPerHour limits what all users together can spend.
+	LLMCallsPerHour int
 }
 
 // LLM selects the language model.
@@ -41,14 +44,16 @@ func LoadLLM(getenv func(string) string) LLM {
 func LoadAPI(getenv func(string) string) (API, error) {
 	databaseURL, databaseErr := DatabaseURL(getenv)
 	redisAddr, redisErr := required(getenv, "REDIS_ADDR")
-	if err := errors.Join(databaseErr, redisErr); err != nil {
+	llmCalls, llmCallsErr := positiveOr(getenv, "LLM_CALLS_PER_HOUR", defaultLLMCalls)
+	if err := errors.Join(databaseErr, redisErr, llmCallsErr); err != nil {
 		return API{}, err
 	}
 	return API{
-		HTTPAddr:    valueOr(getenv("HTTP_ADDR"), defaultHTTPAddr),
-		DatabaseURL: databaseURL,
-		RedisAddr:   redisAddr,
-		LLM:         LoadLLM(getenv),
+		HTTPAddr:        valueOr(getenv("HTTP_ADDR"), defaultHTTPAddr),
+		DatabaseURL:     databaseURL,
+		RedisAddr:       redisAddr,
+		LLM:             LoadLLM(getenv),
+		LLMCallsPerHour: llmCalls,
 	}, nil
 }
 
@@ -137,6 +142,18 @@ func boolOr(getenv func(string) string, name string, fallback bool) (bool, error
 	parsed, err := strconv.ParseBool(value)
 	if err != nil {
 		return false, fmt.Errorf("%s must be true or false, got %q", name, value)
+	}
+	return parsed, nil
+}
+
+func positiveOr(getenv func(string) string, name string, fallback int) (int, error) {
+	value := getenv(name)
+	if value == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < 1 {
+		return 0, fmt.Errorf("%s must be a positive number, got %q", name, value)
 	}
 	return parsed, nil
 }

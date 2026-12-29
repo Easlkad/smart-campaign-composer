@@ -68,6 +68,8 @@ func describeError(err error) (int, apiError) {
 		return http.StatusUnprocessableEntity, apiError{Code: "brief_refused", Message: compose.ErrRefused.Error()}
 	case errors.Is(err, compose.ErrUnusableAnswer):
 		return http.StatusBadGateway, apiError{Code: "unusable_answer", Message: compose.ErrUnusableAnswer.Error()}
+	case errors.Is(err, compose.ErrModelLimit):
+		return http.StatusTooManyRequests, apiError{Code: "llm_limit_reached", Message: compose.ErrModelLimit.Error()}
 	case errors.Is(err, compose.ErrModelUnavailable):
 		return http.StatusBadGateway, apiError{Code: "llm_unavailable", Message: compose.ErrModelUnavailable.Error()}
 	default:

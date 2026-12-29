@@ -16,7 +16,7 @@ func TestLoadAPIUsesDefaults(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	want := API{HTTPAddr: ":8080", DatabaseURL: "postgres://db", RedisAddr: "redis:6379", LLM: LLM{AnthropicModel: "claude-haiku-5-5"}}
+	want := API{HTTPAddr: ":8080", DatabaseURL: "postgres://db", RedisAddr: "redis:6379", LLM: LLM{AnthropicModel: "claude-haiku-5-5"}, LLMCallsPerHour: 200}
 	if got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -24,11 +24,12 @@ func TestLoadAPIUsesDefaults(t *testing.T) {
 
 func TestLoadAPIReadsEverySetting(t *testing.T) {
 	got, err := LoadAPI(lookupIn(map[string]string{
-		"DATABASE_URL":      "postgres://db",
-		"REDIS_ADDR":        "redis:6379",
-		"HTTP_ADDR":         ":9000",
-		"ANTHROPIC_API_KEY": "test-key",
-		"ANTHROPIC_MODEL":   "test-model",
+		"DATABASE_URL":       "postgres://db",
+		"REDIS_ADDR":         "redis:6379",
+		"HTTP_ADDR":          ":9000",
+		"ANTHROPIC_API_KEY":  "test-key",
+		"ANTHROPIC_MODEL":    "test-model",
+		"LLM_CALLS_PER_HOUR": "7",
 	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -36,7 +37,7 @@ func TestLoadAPIReadsEverySetting(t *testing.T) {
 
 	want := API{
 		HTTPAddr: ":9000", DatabaseURL: "postgres://db", RedisAddr: "redis:6379",
-		LLM: LLM{AnthropicAPIKey: "test-key", AnthropicModel: "test-model"},
+		LLM: LLM{AnthropicAPIKey: "test-key", AnthropicModel: "test-model"}, LLMCallsPerHour: 7,
 	}
 	if got != want {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -48,6 +49,15 @@ func TestLoadAPIRequiresItsServices(t *testing.T) {
 		_, err := LoadAPI(lookupIn(map[string]string{only: "set"}))
 		if !errors.Is(err, errMissing) {
 			t.Errorf("only %s: got error %v, want %v", only, err, errMissing)
+		}
+	}
+}
+
+func TestLoadAPIRefusesAnUnclearLimit(t *testing.T) {
+	for _, limit := range []string{"0", "-1", "many"} {
+		_, err := LoadAPI(lookupIn(map[string]string{"DATABASE_URL": "x", "REDIS_ADDR": "x", "LLM_CALLS_PER_HOUR": limit}))
+		if err == nil {
+			t.Errorf("accepted a limit of %q", limit)
 		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"smart-campaign-composer/internal/config"
 	"smart-campaign-composer/internal/health"
 	"smart-campaign-composer/internal/httpapi"
+	"smart-campaign-composer/internal/llm/budget"
 	"smart-campaign-composer/internal/llm/claude"
 	"smart-campaign-composer/internal/llm/mock"
 	"smart-campaign-composer/internal/metrics"
@@ -41,12 +42,11 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	registry := metrics.NewRegistry()
 	metrics.RegisterBacklog(registry, postgres.NewMessages(pool))
 
-	unmeasured, modelName := newModel(cfg, metrics.NewTokens(registry), logger)
-	model := metrics.NewLLM(registry, unmeasured)
-	logger.Info("llm selected", "llm", modelName)
-
 	shared := redisstate.NewClient(cfg.RedisAddr)
 	defer shared.Close()
+	unmeasured, modelName := newModel(cfg, metrics.NewTokens(registry), redisstate.NewLLMCalls(shared), logger)
+	model := metrics.NewLLM(registry, unmeasured)
+	logger.Info("llm selected", "llm", modelName)
 
 	segments := postgres.NewSegments(pool)
 	campaigns := postgres.NewCampaigns(pool)
@@ -67,9 +67,10 @@ func run(ctx context.Context, logger *slog.Logger) error {
 }
 
 // newModel falls back to the mock, so the application runs without an API key.
-func newModel(cfg config.API, usage claude.UsageRecorder, logger *slog.Logger) (metrics.Model, string) {
+func newModel(cfg config.API, usage claude.UsageRecorder, calls budget.Counter, logger *slog.Logger) (metrics.Model, string) {
 	if cfg.AnthropicAPIKey == "" {
 		return mock.Model{PieceDelay: mockPieceDelay}, "mock"
 	}
-	return claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, usage, logger), cfg.AnthropicModel
+	paid := claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, usage, logger)
+	return budget.Limit(paid, calls, cfg.LLMCallsPerHour), cfg.AnthropicModel
 }

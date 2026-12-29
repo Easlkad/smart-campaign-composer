@@ -75,6 +75,8 @@ func llmResult(ctx context.Context, err error) string {
 		return "refused"
 	case errors.Is(err, compose.ErrUnusableAnswer):
 		return "unusable"
+	case errors.Is(err, compose.ErrModelLimit):
+		return "limited"
 	case errors.Is(err, compose.ErrModelUnavailable):
 		return "unavailable"
 	default:
