@@ -242,7 +242,7 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 
 | Ne | Metrik (`campaign_` ile başlar) | Nerede |
 |---|---|---|
-| Kuyrukta bekleyen, en eski gecikme | `queue_messages`, `queue_delay_seconds` | API |
+| Kuyrukta bekleyen, en eski gecikme | `queue_messages` (`state="due"` zamanı gelmiş, `"later"` ileri tarihli), `queue_delay_seconds` | API |
 | Mesaj sonuçları ve nedenleri | `message_results_total` | worker |
 | Provider süresi ve cevapları | `provider_request_duration_seconds` | worker |
 | Circuit breaker'ın kanalı durdurması | `channel_stops_total` | worker |
@@ -408,3 +408,29 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 **Bedeli:** Açık mesajlar için bir indeks daha (`messages_open_idx`). Olmasaydı her adım, kampanyanın bitmiş mesajlarını baştan okurdu.
 
 **Kanıt:** 1 milyon mesajlık denemede durdurma isteği 0,14 saniye, iptalin tamamı 13 saniye sürdü ([docs/delivery](docs/delivery/README.md#kampanyayı-durdurmak)).
+
+## 29. Zamanlanmış gönderim: kuyruğun kendisi zamanlayıcı
+
+**Karar:** Mesajlar onayda, `next_attempt_at = scheduled_at` ile kuyruğa yazılır. Worker'lar zaten yalnızca zamanı gelmiş mesajı alıyordu; ayrı bir zamanlayıcı servis yok. Böylece başlatma işinin çökmesi veya iki kez çalışması diye bir sorun da yok.
+
+**Sınırlar sunucuda:** Başlama saati ileride ve en fazla 30 gün sonra olmalı, yoksa `422`. 30 gün, onayda seçilen kitlenin ne kadar eskiyebileceğini de sınırlar.
+
+**Tekrarlanan onay:** Aynı sürüm ve aynı saat aynı kampanyayı döner. Aynı sürüm farklı saatle gelirse `409 other_schedule`; sessizce başarı dönseydik kullanıcı yeni saatin geçerli olduğunu sanırdı.
+
+**Türkiye saati:** Kullanıcı saati her zaman Türkiye saatiyle seçer ve görür, tarayıcı nerede olursa olsun. Sunucuya ve veritabanına kesin an olarak gider. Testler dört farklı saat diliminde koşar.
+
+**Başlama saatine kadar panel:** SSE 3 saniyede bir yalnızca kampanya satırına bakar, mesajları saymaz. Saat gelince aynı bağlantı saniyelik sayıma geçer. Liste, yalnızca zamanlanmış kampanya varken en fazla dakikada bir yenilenir.
+
+**İptal:** Durdurmayla aynı yoldur (#28). Başlama saatinden önce gelirse ekranda "iptal" denir. Pencere açıkken saat gelirse sunucudaki gerçek durum gösterilir.
+
+**Metrik:** Zamanı gelmiş mesajlar ile ileri tarihliler ayrıldı. İleri tarihliler, yeniden deneme arasındaki kısa beklemeleri de içerir.
+
+**Alternatif:** Alıcıları gönderim anında seçmek. Kitle daha taze olurdu, ama onaylanan sayı değişebilirdi ve kampanyayı başlatan, çökmeye dayanıklı ayrı bir iş gerekirdi. #14'teki "onaylanan kişilere gönder" kararıyla da çelişirdi.
+
+**Sınırlar:**
+- "Son 30 gün" gibi süreler onay anından geriye sayılır, başlama saatinden değil (#14). 10 gün sonraya kurulan kampanyada kural, onay günündeki 30 güne bakar. Onay ekranı bunu söyler.
+- Onaydan sonra kitleye girenler eklenmez. İznini çeken veya kitleden çıkan kişi, gönderimden hemen önceki kontrolle elenir.
+- Onaydan sonra saat değiştirilemez.
+- Seçilen saat başlangıçtır. Önünde daha önce sıraya girmiş mesajlar varsa ilk mesaj gecikir.
+
+**Kanıt:** 1 milyon ileri tarihli mesaj varken `HasDue` 0,08 ms, `Claim` 0,10 ms sürdü ([ölçüm](docs/performance/README.md#ileri-tarihli-mesajlar)). Bunu Postgres 18'in indekste sütun atlayabilmesi sağlıyor; eski sürümde aynı sorgu ayrıca ölçülmeli. Bir test okunan sayfa sayısını sınırlar.

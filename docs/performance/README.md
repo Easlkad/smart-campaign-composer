@@ -24,5 +24,17 @@ Ham çıktı: [queue.txt](queue.txt).
 - "Hazır mesaj var mı" sorusu, 1,4 milyon gönderilmiş mesaj ve boş kuyrukta: `EXISTS` ile 488 ms, tekrarında 114 ms. Sıralı sorguyla ilk seferde 271 ms, sonra 7 ms.
 - 700 bin mesajlık onayın `INSERT`'i yaklaşık 15 saniye. Yeni indeks bunu değiştirmedi.
 
+## İleri tarihli mesajlar
+1 milyon mesaj (500 bin kişi, iki kanal) yarına zamanlandı. Ham planlar: [scheduled.txt](scheduled.txt).
+
+| Durum | `HasDue` | `Claim` |
+|---|---|---|
+| Zamanı gelmiş mesaj yok | 0,08 ms | 0,10 ms |
+| 50 mesajın zamanı gelmiş | 0,06 ms | 0,23 ms (10 mesaj aldı) |
+
+İndeks araması `now()` noktasında biter, ileri tarihli mesajlar okunmaz.
+
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
+
+`scheduled.sql` ayrı koşar: bütün migration'lar uygulanmış boş bir veritabanı ister.

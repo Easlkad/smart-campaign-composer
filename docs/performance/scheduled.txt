@@ -1,0 +1,122 @@
+SET
+INSERT 0 500000
+INSERT 0 1
+INSERT 0 1000000
+VACUUM
+ messages_of_the_future
+------------------------
+                1000000
+(1 row)
+
+## HasDue, nothing is due
+                                                QUERY PLAN
+----------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.048..0.048 rows=1.00 loops=1)
+   Buffers: shared hit=4 read=5
+   ->  Limit (actual time=0.046..0.047 rows=0.00 loops=1)
+         Buffers: shared hit=4 read=5
+         InitPlan 1
+           ->  Seq Scan on campaigns (never executed)
+                 Filter: ((stopped_at IS NOT NULL) AND (stop_completed_at IS NULL))
+         ->  Index Scan using messages_queue_idx on messages (actual time=0.046..0.046 rows=0.00 loops=1)
+               Index Cond: ((channel = 'sms'::text) AND (next_attempt_at <= now()))
+               Filter: (campaign_id <> ALL ((InitPlan 1).col1))
+               Index Searches: 2
+               Buffers: shared hit=4 read=5
+ Planning:
+   Buffers: shared hit=70 read=1
+ Planning Time: 0.416 ms
+ Execution Time: 0.077 ms
+(16 rows)
+
+## Claim, nothing is due
+                                                    QUERY PLAN
+------------------------------------------------------------------------------------------------------------------
+ Update on messages m (actual time=0.014..0.015 rows=0.00 loops=1)
+   Buffers: shared hit=6
+   CTE due
+     ->  Limit (actual time=0.013..0.013 rows=0.00 loops=1)
+           Buffers: shared hit=6
+           InitPlan 1
+             ->  Seq Scan on campaigns (never executed)
+                   Filter: ((stopped_at IS NOT NULL) AND (stop_completed_at IS NULL))
+           ->  LockRows (actual time=0.013..0.013 rows=0.00 loops=1)
+                 Buffers: shared hit=6
+                 ->  Index Scan using messages_queue_idx on messages (actual time=0.012..0.012 rows=0.00 loops=1)
+                       Index Cond: ((channel = 'sms'::text) AND (next_attempt_at <= now()))
+                       Filter: ((status = 'pending'::text) AND (campaign_id <> ALL ((InitPlan 1).col1)))
+                       Index Searches: 2
+                       Buffers: shared hit=6
+   ->  Nested Loop (actual time=0.014..0.014 rows=0.00 loops=1)
+         Buffers: shared hit=6
+         ->  CTE Scan on due (actual time=0.013..0.014 rows=0.00 loops=1)
+               Storage: Memory  Maximum Storage: 17kB
+               Buffers: shared hit=6
+         ->  Index Scan using messages_pkey on messages m (never executed)
+               Index Cond: (id = due.id)
+               Index Searches: 0
+ Planning:
+   Buffers: shared hit=24 read=6
+ Planning Time: 0.297 ms
+ Execution Time: 0.101 ms
+(27 rows)
+
+UPDATE 50
+## HasDue, 50 messages are due
+                                                QUERY PLAN
+----------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.025..0.026 rows=1.00 loops=1)
+   Buffers: shared hit=5
+   ->  Limit (actual time=0.023..0.024 rows=1.00 loops=1)
+         Buffers: shared hit=5
+         InitPlan 1
+           ->  Seq Scan on campaigns (actual time=0.005..0.006 rows=0.00 loops=1)
+                 Filter: ((stopped_at IS NOT NULL) AND (stop_completed_at IS NULL))
+                 Rows Removed by Filter: 1
+                 Buffers: shared hit=1
+         ->  Index Scan using messages_queue_idx on messages (actual time=0.023..0.023 rows=1.00 loops=1)
+               Index Cond: ((channel = 'sms'::text) AND (next_attempt_at <= now()))
+               Filter: (campaign_id <> ALL ((InitPlan 1).col1))
+               Index Searches: 1
+               Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=2
+ Planning Time: 0.097 ms
+ Execution Time: 0.058 ms
+(18 rows)
+
+## Claim, 50 messages are due
+                                                    QUERY PLAN
+-------------------------------------------------------------------------------------------------------------------
+ Update on messages m (actual time=0.106..0.183 rows=10.00 loops=1)
+   Buffers: shared hit=191 dirtied=2 written=1
+   CTE due
+     ->  Limit (actual time=0.021..0.028 rows=10.00 loops=1)
+           Buffers: shared hit=20
+           InitPlan 1
+             ->  Seq Scan on campaigns (actual time=0.004..0.004 rows=0.00 loops=1)
+                   Filter: ((stopped_at IS NOT NULL) AND (stop_completed_at IS NULL))
+                   Rows Removed by Filter: 1
+                   Buffers: shared hit=1
+           ->  LockRows (actual time=0.020..0.027 rows=10.00 loops=1)
+                 Buffers: shared hit=20
+                 ->  Index Scan using messages_queue_idx on messages (actual time=0.017..0.020 rows=10.00 loops=1)
+                       Index Cond: ((channel = 'sms'::text) AND (next_attempt_at <= now()))
+                       Filter: ((status = 'pending'::text) AND (campaign_id <> ALL ((InitPlan 1).col1)))
+                       Index Searches: 1
+                       Buffers: shared hit=10
+   ->  Nested Loop (actual time=0.033..0.057 rows=10.00 loops=1)
+         Buffers: shared hit=79
+         ->  CTE Scan on due (actual time=0.023..0.034 rows=10.00 loops=1)
+               Storage: Memory  Maximum Storage: 17kB
+               Buffers: shared hit=20
+         ->  Index Scan using messages_pkey on messages m (actual time=0.002..0.002 rows=1.00 loops=10)
+               Index Cond: (id = due.id)
+               Index Searches: 10
+               Buffers: shared hit=50
+ Planning:
+   Buffers: shared hit=13
+ Planning Time: 0.155 ms
+ Execution Time: 0.234 ms
+(30 rows)
+

@@ -74,6 +74,8 @@ GitHub Actions, `main`'e her push'ta ve her pull request'te aynı testleri koşa
 ## Gönderim
 Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sınırıyla gönderir. Mock provider bilerek hata üretir; ne gördüğünü `curl http://localhost:18082/stats` gösterir. `.env` içindeki `PROVIDER_IDEMPOTENT` ve `PROVIDER_FAILURES` davranışını değiştirir.
 
+Onayda ileri bir başlama saati seçilebilir (Türkiye saati, en fazla 30 gün sonrası). Seçilen saat gönderimin **başlama** saatidir, bitişi değil: kuyrukta başka kampanya varsa ilk mesaj gecikebilir ([#29](DECISIONS.md)).
+
 Gönderilen bir kampanya, durum panelinden kalıcı olarak durdurulabilir. Bekleyen mesajlar iptal edilir, o anda yolda olanlar tamamlanır ([#28](DECISIONS.md)).
 
 Worker öldürülürken, kampanya durdurulurken, provider donarken veya anahtarı reddederken, Redis ve Postgres takılırken yapılan denemelerin sonuçları [docs/delivery](docs/delivery/README.md) altında.
@@ -120,7 +122,9 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Kampanyalar aynı kuyruğu paylaşır; büyük bir kampanya, sonra onaylananı bekletir.
 - Provider tekrar anahtarını desteklemiyorsa cevabı kaybolan mesaj yeniden gönderilmez, "belirsiz" sayılır ([#16](DECISIONS.md)).
 - Provider anahtarı uzun süre reddederse, o sırada denenmiş bir mesaj sonraki ilk geçici hatada başarısız sayılabilir.
+- Zamanlanmış kampanyanın saati onaydan sonra değiştirilemez; kampanya iptal edilip yenisi açılır.
+- Zamanlanmış kampanyanın alıcıları onayda belirlenir. Başlama saatine kadar kitleye yeni girenler mesaj almaz.
 - Durdurulan kampanya yeniden başlatılamaz. Aynı kitleye yeni kampanya açılırsa, mesajı almış olanlara tekrar gider.
 - Kampanya listesi en yeni 50 kaydı gösterir; arama ve sayfalama yok.
 
-**Henüz yapılmayan bonuslar:** zamanlanmış gönderim, alıcının diline göre içerik ve A/B testi.
+**Henüz yapılmayan bonuslar:** alıcının diline göre içerik ve A/B testi.
