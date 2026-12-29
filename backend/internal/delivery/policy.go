@@ -38,6 +38,8 @@ const (
 	Sent    Status = "sent"
 	Failed  Status = "failed"
 	Unknown Status = "unknown"
+	// Skipped is set by the queue, when a customer may not be contacted.
+	Skipped Status = "skipped"
 )
 
 // Reasons that are stored with a message.

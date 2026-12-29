@@ -16,6 +16,7 @@ import (
 	"smart-campaign-composer/internal/llm/mock"
 	"smart-campaign-composer/internal/postgres"
 	"smart-campaign-composer/internal/process"
+	"smart-campaign-composer/internal/redisstate"
 )
 
 // mockPieceDelay makes the mock's text appear gradually, like a real answer.
@@ -38,13 +39,19 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	model, modelName := newModel(cfg, logger)
 	logger.Info("llm selected", "llm", modelName)
 
+	shared := redisstate.NewClient(cfg.RedisAddr)
+	defer shared.Close()
+
 	segments := postgres.NewSegments(pool)
+	campaigns := postgres.NewCampaigns(pool)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Database:  pool,
 		Segments:  compose.NewSegmentComposer(model, segments),
 		Audience:  compose.NewAudienceCounter(segments),
 		Content:   compose.NewContentComposer(model, segments),
-		Campaigns: campaign.NewService(postgres.NewCampaigns(pool), segments),
+		Campaigns: campaign.NewService(campaigns, segments),
+		Progress:  redisstate.NewProgressCache(shared, campaigns, logger),
+		Stopping:  ctx.Done(),
 		LLMName:   modelName,
 		Logger:    logger,
 	})

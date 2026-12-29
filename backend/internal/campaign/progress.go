@@ -1,0 +1,25 @@
+package campaign
+
+import "errors"
+
+var ErrNotApproved = errors.New("the campaign is not approved yet")
+
+// Progress shows how far the messages of an approved campaign are.
+type Progress struct {
+	SMS   ChannelProgress `json:"sms"`
+	Email ChannelProgress `json:"email"`
+	// Finished is true when no message is waiting anymore.
+	Finished bool `json:"finished"`
+}
+
+type ChannelProgress struct {
+	// Waiting includes messages that will be tried again.
+	Waiting int `json:"waiting"`
+	Sent    int `json:"sent"`
+	Failed  int `json:"failed"`
+	Skipped int `json:"skipped"`
+	// Unknown messages may or may not have been delivered.
+	Unknown int `json:"unknown"`
+	// Reasons counts why messages have failed or were skipped.
+	Reasons map[string]int `json:"reasons"`
+}

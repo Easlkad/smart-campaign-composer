@@ -196,3 +196,21 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 **Çöken worker:** Alınan mesaj 30 saniyelik süreyle işaretlenir. Süre dolarsa başka bir worker #16'daki kurala göre devralır.
 
 **Kanıt:** [docs/delivery](docs/delivery/README.md)
+
+## 19. Canlı panel: SSE ve Redis'te paylaşılan sayım
+
+**Karar:** Panel `GET /campaigns/{id}/progress` ile SSE üzerinden saniyede bir özet alır; mesaj başına olay gitmez. Sayımı bütün API kopyalarının izleyicileri Redis'teki kısa ömürlü cache üzerinden paylaşır: kampanya başına saniyede yaklaşık bir sorgu.
+
+**Milyonluk kampanya:** Bağlantıyı mesajı alan müşteri değil, paneli izleyen kişi açar; mesaj sayısı bağlantıyı artırmaz. Asıl yük sayım sorgusudur. 1 milyon mesajda yaklaşık 100 ms sürdü.
+
+**Neden sayaç veya ek indeks yok:** Saniyede bir 100 ms'lik sorgu yeterli. İndeks süreyi yarıya indiriyordu ama her durum değişikliğini pahalılaştırırdı. Ayrı sayaçlar da gerçek durumdan sapabilir. Çok daha büyük kampanyada ilk bakılacak yer burası.
+
+**Alternatifler:** Polling daha basit ama aynı sayımı ister. WebSocket çift yönlüdür, panel ise yalnızca dinler; bağlantı maliyeti de aynıdır.
+
+**Redis kapalıysa** panel doğrudan Postgres'ten sayar. Hız limitinin tersine, burada cache olmadan devam etmek zararsızdır.
+
+**Sınırlar:**
+- HTTP/1.1'de tarayıcı bir siteye yaklaşık 6 bağlantı açar. Arka plandaki sekmeler bu yüzden bağlantıyı bırakır; canlı ortamda HTTP/2 gerekir.
+- Çok sayıda izleyici için nginx'in bağlantı sınırı yükseltilmeli ve API çoğaltılmalı.
+
+**Kanıt:** [docs/delivery/progress.txt](docs/delivery/progress.txt)

@@ -1,0 +1,17 @@
+# 1,000,000 messages of one campaign in postgres:18-alpine, table at rest.
+# SELECT channel, status, reason, count(*) ... GROUP BY 1, 2, 3
+three runs:                                              91 ms, 105 ms, 97 ms
+with an extra index on (campaign_id, channel, status, reason): 53 ms, 47 ms
+
+# 200 viewers through nginx plus one browser, for 10 seconds, while sending.
+# Counts taken from the log of Postgres.
+200 viewers for 10s got 2000 events; count queries: 11 execute
+
+# Milliseconds between two updates of one viewer while Redis was stopped.
+1010 1005 1005 1005 1002 1003
+
+# Browser: api stopped and started again while 6,987 messages were being sent.
+api stopped in 1078 ms; "Bağlantı koptu, yeniden bağlanılıyor."
+reconnected about 3 s later, final state after 59 s:
+SMS   3.515 / 3.515: 3.173 sent, 300 skipped (no_consent), 42 failed (rejected)
+Email 3.472 / 3.472: 3.416 sent, 56 failed (rejected)

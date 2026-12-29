@@ -18,6 +18,7 @@ var errMissing = errors.New("required environment variable is not set")
 type API struct {
 	HTTPAddr    string
 	DatabaseURL string
+	RedisAddr   string
 	// AnthropicAPIKey is empty when the mock LLM should be used.
 	AnthropicAPIKey string
 	AnthropicModel  string
@@ -26,13 +27,15 @@ type API struct {
 // LoadAPI takes the lookup function as a parameter so that tests
 // do not have to change the real process environment.
 func LoadAPI(getenv func(string) string) (API, error) {
-	databaseURL, err := DatabaseURL(getenv)
-	if err != nil {
+	databaseURL, databaseErr := DatabaseURL(getenv)
+	redisAddr, redisErr := required(getenv, "REDIS_ADDR")
+	if err := errors.Join(databaseErr, redisErr); err != nil {
 		return API{}, err
 	}
 	return API{
 		HTTPAddr:        valueOr(getenv("HTTP_ADDR"), defaultHTTPAddr),
 		DatabaseURL:     databaseURL,
+		RedisAddr:       redisAddr,
 		AnthropicAPIKey: getenv("ANTHROPIC_API_KEY"),
 		AnthropicModel:  valueOr(getenv("ANTHROPIC_MODEL"), defaultAnthropicModel),
 	}, nil

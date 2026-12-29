@@ -1,0 +1,94 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"smart-campaign-composer/internal/campaign"
+)
+
+// fakeProgress finishes, or fails, with the given call.
+type fakeProgress struct {
+	calls, finishAt int
+	err             error
+}
+
+func (p *fakeProgress) Progress(context.Context, string) (campaign.Progress, error) {
+	p.calls++
+	if p.calls >= p.finishAt && p.err != nil {
+		return campaign.Progress{}, p.err
+	}
+	return campaign.Progress{Finished: p.calls >= p.finishAt}, nil
+}
+
+func streamProgress(ctx context.Context, reader ProgressReader, stopping <-chan struct{}) *httptest.ResponseRecorder {
+	router := NewRouter(Dependencies{Progress: reader, Stopping: stopping, Logger: slog.New(slog.DiscardHandler)})
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequestWithContext(ctx, http.MethodGet, "/campaigns/a/progress", nil))
+	return recorder
+}
+
+func countEvents(recorder *httptest.ResponseRecorder) int {
+	return strings.Count(recorder.Body.String(), "event: progress\n")
+}
+
+func TestProgressIsStreamedUntilTheEnd(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		startedAt := time.Now()
+		recorder := streamProgress(t.Context(), &fakeProgress{finishAt: 3}, nil)
+
+		if got := countEvents(recorder); got != 3 {
+			t.Errorf("got %d events, want 3", got)
+		}
+		if passed := time.Since(startedAt); passed != 2*time.Second {
+			t.Errorf("took %s, want one event per second", passed)
+		}
+		if !strings.Contains(recorder.Body.String(), `"finished":true`) {
+			t.Error("the last event does not say that the campaign has finished")
+		}
+	})
+}
+
+func TestProgressStreamEndsEarly(t *testing.T) {
+	const endless = 1000
+	t.Run("when the viewer leaves", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
+			defer cancel()
+			if got := countEvents(streamProgress(ctx, &fakeProgress{finishAt: endless}, nil)); got != 2 {
+				t.Errorf("got %d events, want 2", got)
+			}
+		})
+	})
+	t.Run("when the process stops", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			stopping := make(chan struct{})
+			close(stopping)
+			if got := countEvents(streamProgress(t.Context(), &fakeProgress{finishAt: endless}, stopping)); got != 1 {
+				t.Errorf("got %d events, want 1", got)
+			}
+		})
+	})
+	t.Run("when counting fails", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			recorder := streamProgress(t.Context(), &fakeProgress{finishAt: 2, err: errors.New("no database")}, nil)
+			if recorder.Code != http.StatusOK || countEvents(recorder) != 1 || strings.Contains(recorder.Body.String(), "internal") {
+				t.Errorf("got status %d and body %q", recorder.Code, recorder.Body)
+			}
+		})
+	})
+}
+
+func TestProgressOfADraft(t *testing.T) {
+	recorder := streamProgress(t.Context(), &fakeProgress{err: campaign.ErrNotApproved}, nil)
+	if recorder.Code != http.StatusConflict || !strings.Contains(recorder.Body.String(), `"not_approved"`) {
+		t.Errorf("got status %d and body %s", recorder.Code, recorder.Body)
+	}
+}
