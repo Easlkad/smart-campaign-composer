@@ -53,6 +53,10 @@ const (
 	errorPause      = time.Second
 	longestWait     = time.Second
 	recoverInterval = 10 * time.Second
+	// queueTimeout keeps a stuck database from holding up the worker, and its
+	// shutdown, forever. With the request to the provider it stays below the
+	// lease of a message.
+	queueTimeout = 5 * time.Second
 )
 
 // Options describe the provider.
@@ -149,7 +153,9 @@ func (w *Worker) claimInTurn(ctx context.Context, channel Channel, size int) (Ba
 	}
 	// Once started, taking messages must not be interrupted: they could be
 	// taken in the database without this worker knowing it.
-	return w.queue.Claim(context.WithoutCancel(ctx), channel, size)
+	claimCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), queueTimeout)
+	defer cancel()
+	return w.queue.Claim(claimCtx, channel, size)
 }
 
 // interval is the distance between two messages at full speed.
@@ -164,7 +170,9 @@ func (w *Worker) deliver(ctx context.Context, message Message) {
 		w.report(ctx, message.Channel, outcome)
 		result = decide(message, outcome, w.options.Idempotent)
 	}
-	if err := w.queue.Finish(ctx, message, result); err != nil {
+	finishCtx, cancel := context.WithTimeout(ctx, queueTimeout)
+	defer cancel()
+	if err := w.queue.Finish(finishCtx, message, result); err != nil {
 		// The lease of the message will end, and Recover takes care of it.
 		w.logger.ErrorContext(ctx, "cannot save the result", "message_id", message.ID, "status", result.Status, "error", err)
 	}
@@ -182,7 +190,7 @@ func (w *Worker) report(ctx context.Context, channel Channel, outcome Outcome) {
 
 func (w *Worker) recoverRegularly(ctx context.Context) {
 	for ctx.Err() == nil {
-		recovered, err := w.queue.Recover(ctx, w.options.Idempotent)
+		recovered, err := w.recoverLost(ctx)
 		if err != nil && ctx.Err() == nil {
 			w.logger.ErrorContext(ctx, "cannot recover abandoned messages", "error", err)
 		}
@@ -191,6 +199,12 @@ func (w *Worker) recoverRegularly(ctx context.Context) {
 		}
 		sleep(ctx, recoverInterval)
 	}
+}
+
+func (w *Worker) recoverLost(ctx context.Context) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, queueTimeout)
+	defer cancel()
+	return w.queue.Recover(ctx, w.options.Idempotent)
 }
 
 // take reports false when ctx ended before every place was free.

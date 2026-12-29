@@ -20,9 +20,22 @@ type fakeQueue struct {
 	// skipping is the number of batches without a message to send.
 	skipping int
 	results  map[string]Result
+	// stuck never answers, like a database behind a broken network.
+	stuck bool
 }
 
-func (q *fakeQueue) Claim(_ context.Context, channel Channel, limit int) (Batch, error) {
+func (q *fakeQueue) waitIfStuck(ctx context.Context) error {
+	if !q.stuck {
+		return nil
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (q *fakeQueue) Claim(ctx context.Context, channel Channel, limit int) (Batch, error) {
+	if err := q.waitIfStuck(ctx); err != nil {
+		return Batch{}, err
+	}
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 	if channel != SMS {
@@ -44,7 +57,7 @@ func (q *fakeQueue) Finish(ctx context.Context, message Message, result Result) 
 	return ctx.Err()
 }
 
-func (q *fakeQueue) Recover(context.Context, bool) (int, error) { return 0, nil }
+func (q *fakeQueue) Recover(ctx context.Context, _ bool) (int, error) { return 0, q.waitIfStuck(ctx) }
 
 // fakeProvider needs a second for each message.
 type fakeProvider struct {
@@ -125,6 +138,16 @@ func TestWorkerFinishesWhatItHasTaken(t *testing.T) {
 		if len(queue.results) != 3 {
 			t.Errorf("got %d results, want 3", len(queue.results))
 		}
+	})
+}
+
+// synctest fails when a goroutine waits forever.
+func TestAStuckDatabaseDoesNotHoldUpTheShutdown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		worker := NewWorker(&fakeQueue{stuck: true}, &fakeProvider{}, fakeGate{}, fakeGate{}, Options{MessagesPerSecond: 100}, slog.New(slog.DiscardHandler))
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		worker.Run(ctx)
 	})
 }
 
