@@ -16,7 +16,7 @@ type CampaignService interface {
 	Get(ctx context.Context, id string) (campaign.Campaign, error)
 	List(ctx context.Context) ([]campaign.Summary, error)
 	Update(ctx context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error)
-	Approve(ctx context.Context, id string, version int, gapsAccepted bool) (campaign.Campaign, error)
+	Approve(ctx context.Context, id string, approval campaign.Approval) (campaign.Campaign, error)
 	Stop(ctx context.Context, id string) (campaign.Campaign, error)
 }
 
@@ -47,12 +47,6 @@ type createCampaignRequest struct {
 type updateCampaignRequest struct {
 	Version int `json:"version"`
 	draftRequest
-}
-
-type approveCampaignRequest struct {
-	Version int `json:"version"`
-	// GapsAccepted confirms that the marketer has seen the unsupported parts.
-	GapsAccepted bool `json:"gaps_accepted"`
 }
 
 func (h campaignHandler) create(w http.ResponseWriter, r *http.Request) {
@@ -106,12 +100,12 @@ func (h campaignHandler) update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h campaignHandler) approve(w http.ResponseWriter, r *http.Request) {
-	var request approveCampaignRequest
-	if err := readJSON(w, r, &request); err != nil {
+	var approval campaign.Approval
+	if err := readJSON(w, r, &approval); err != nil {
 		writeInvalidJSON(w, err)
 		return
 	}
-	approved, err := h.service.Approve(r.Context(), r.PathValue("id"), request.Version, request.GapsAccepted)
+	approved, err := h.service.Approve(r.Context(), r.PathValue("id"), approval)
 	h.respond(w, r, http.StatusOK, approved, err)
 }
 

@@ -6,8 +6,11 @@ var ErrNotApproved = errors.New("the campaign is not approved yet")
 
 // Progress shows how far the messages of an approved campaign are.
 type Progress struct {
-	SMS   ChannelProgress `json:"sms"`
-	Email ChannelProgress `json:"email"`
+	// Started is false as long as the scheduled start is ahead. Nothing is
+	// counted then. It stays false when the campaign was stopped before.
+	Started bool            `json:"started"`
+	SMS     ChannelProgress `json:"sms"`
+	Email   ChannelProgress `json:"email"`
 	// Finished is true when no message is waiting anymore.
 	Finished bool `json:"finished"`
 	// Stopped is true as soon as the marketer has stopped the campaign.

@@ -50,7 +50,9 @@ func (b Batch) empty() bool { return len(b.Messages)+len(b.Skipped) == 0 }
 
 // Backlog describes the waiting messages of a channel.
 type Backlog struct {
-	Waiting int
+	Due int
+	// Later counts messages of scheduled campaigns and pauses between retries.
+	Later int
 	// Delay is how long the oldest message is overdue.
 	Delay time.Duration
 }

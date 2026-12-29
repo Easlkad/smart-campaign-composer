@@ -19,7 +19,9 @@ import (
 // fakeProgress finishes, or fails, with the given call.
 type fakeProgress struct {
 	calls, finishAt int
-	err             error
+	// startAt is the call from which on a scheduled campaign has started.
+	startAt int
+	err     error
 }
 
 func (p *fakeProgress) Progress(context.Context, string) (campaign.Progress, error) {
@@ -27,7 +29,7 @@ func (p *fakeProgress) Progress(context.Context, string) (campaign.Progress, err
 	if p.calls >= p.finishAt && p.err != nil {
 		return campaign.Progress{}, p.err
 	}
-	return campaign.Progress{Finished: p.calls >= p.finishAt}, nil
+	return campaign.Progress{Started: p.calls >= p.startAt, Finished: p.calls >= p.finishAt}, nil
 }
 
 func streamProgress(ctx context.Context, reader ProgressReader, stopping <-chan struct{}) *httptest.ResponseRecorder {
@@ -54,6 +56,18 @@ func TestProgressIsStreamedUntilTheEnd(t *testing.T) {
 		}
 		if !strings.Contains(recorder.Body.String(), `"finished":true`) {
 			t.Error("the last event does not say that the campaign has finished")
+		}
+	})
+}
+
+func TestAScheduledCampaignIsWatchedSlowlyUntilItStarts(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		startedAt := time.Now()
+		recorder := streamProgress(t.Context(), &fakeProgress{startAt: 3, finishAt: 5}, nil)
+
+		// Two long pauses before the start and two short ones after it.
+		if passed := time.Since(startedAt); countEvents(recorder) != 5 || passed != 2*scheduledInterval+2*time.Second {
+			t.Errorf("got %d events in %s", countEvents(recorder), passed)
 		}
 	})
 }

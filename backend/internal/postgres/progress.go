@@ -18,9 +18,12 @@ func (c *Campaigns) Progress(ctx context.Context, id string) (campaign.Progress,
 	if err != nil {
 		return campaign.Progress{}, err
 	}
-	stopped, err := c.readStopped(ctx, campaignID)
+	started, stopped, err := c.readPhase(ctx, campaignID)
 	if err != nil {
 		return campaign.Progress{}, err
+	}
+	if !started && !stopped {
+		return campaign.Progress{}, nil // Counting would only find waiting messages.
 	}
 
 	const query = `
@@ -48,24 +51,26 @@ func (c *Campaigns) Progress(ctx context.Context, id string) (campaign.Progress,
 		return campaign.Progress{}, fmt.Errorf("count progress: %w", err)
 	}
 	sms, email := *channels[delivery.SMS], *channels[delivery.Email]
-	return campaign.Progress{SMS: sms, Email: email, Finished: sms.Waiting+email.Waiting == 0, Stopped: stopped}, nil
+	return campaign.Progress{
+		Started: started, SMS: sms, Email: email, Finished: sms.Waiting+email.Waiting == 0, Stopped: stopped,
+	}, nil
 }
 
-// readStopped fails for a draft, which has no messages to count.
-func (c *Campaigns) readStopped(ctx context.Context, campaignID pgtype.UUID) (bool, error) {
-	const query = `SELECT approved_at IS NOT NULL, stopped_at IS NOT NULL FROM campaigns WHERE id = $1`
+// readPhase fails for a draft, which has no messages to count.
+func (c *Campaigns) readPhase(ctx context.Context, campaignID pgtype.UUID) (started, stopped bool, err error) {
+	const query = `SELECT approved_at IS NOT NULL, ` + hasStarted + `, stopped_at IS NOT NULL FROM campaigns WHERE id = $1`
 
-	var approved, stopped bool
-	err := c.pool.QueryRow(ctx, query, campaignID).Scan(&approved, &stopped)
+	var approved bool
+	err = c.pool.QueryRow(ctx, query, campaignID).Scan(&approved, &started, &stopped)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return false, campaign.ErrNotFound
+		return false, false, campaign.ErrNotFound
 	case err != nil:
-		return false, fmt.Errorf("read approval: %w", err)
+		return false, false, fmt.Errorf("read phase: %w", err)
 	case !approved:
-		return false, campaign.ErrNotApproved
+		return false, false, campaign.ErrNotApproved
 	default:
-		return stopped, nil
+		return started, stopped, nil
 	}
 }
 

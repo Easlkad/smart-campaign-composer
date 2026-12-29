@@ -1,0 +1,50 @@
+package campaign
+
+import "time"
+
+// maxScheduleAhead also covers how old the audience can get: it is chosen at
+// the approval, not at the start.
+const maxScheduleAhead = 30 * 24 * time.Hour
+
+// Approval is what the marketer has agreed to.
+type Approval struct {
+	// Version is the one that the marketer has seen.
+	Version int `json:"version"`
+	// GapsAccepted confirms that the marketer has seen the unsupported parts.
+	GapsAccepted bool `json:"gaps_accepted"`
+	// ScheduledAt is the time of the first message. Without it, sending
+	// begins at once.
+	ScheduledAt *time.Time `json:"scheduled_at"`
+}
+
+func (a Approval) checkSchedule(now time.Time) error {
+	if a.ScheduledAt == nil {
+		return nil
+	}
+	if !a.ScheduledAt.After(now) || a.ScheduledAt.After(now.Add(maxScheduleAhead)) {
+		return ErrInvalidSchedule
+	}
+	return nil
+}
+
+// ConfirmApproval tells whether an approved campaign is what this approval
+// asked for, so that repeating a request is safe.
+func (c Campaign) ConfirmApproval(approval Approval) error {
+	switch {
+	case c.ApprovedAt == nil || c.Version != approval.Version:
+		return ErrVersionConflict
+	case !sameTime(c.ScheduledAt, approval.ScheduledAt):
+		return ErrOtherSchedule
+	default:
+		return nil
+	}
+}
+
+// sameTime ignores what is smaller than a microsecond, which the database
+// does not keep.
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Truncate(time.Microsecond).Equal(b.Truncate(time.Microsecond))
+}

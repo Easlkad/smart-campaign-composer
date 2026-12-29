@@ -74,10 +74,10 @@ func TestUpdateNeedsTheCurrentVersion(t *testing.T) {
 	if _, err := campaigns.Update(t.Context(), created.ID, 1, everyone, nil); !errors.Is(err, campaign.ErrVersionConflict) {
 		t.Errorf("old version: got error %v, want %v", err, campaign.ErrVersionConflict)
 	}
-	if _, err := campaigns.Approve(t.Context(), created.ID, 1, true); !errors.Is(err, campaign.ErrVersionConflict) {
+	if _, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 1, GapsAccepted: true}); !errors.Is(err, campaign.ErrVersionConflict) {
 		t.Errorf("approve old version: got error %v, want %v", err, campaign.ErrVersionConflict)
 	}
-	if _, err := campaigns.Approve(t.Context(), created.ID, 2, true); err != nil {
+	if _, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 2, GapsAccepted: true}); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	if _, err := campaigns.Update(t.Context(), created.ID, 2, everyone, nil); !errors.Is(err, campaign.ErrAlreadyApproved) {
@@ -95,7 +95,9 @@ func TestSimultaneousApprovalsQueueEachMessageOnce(t *testing.T) {
 	errs := make([]error, requests)
 	var group sync.WaitGroup
 	for i := range requests {
-		group.Go(func() { results[i], errs[i] = campaigns.Approve(t.Context(), created.ID, 1, true) })
+		group.Go(func() {
+			results[i], errs[i] = campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 1, GapsAccepted: true})
+		})
 	}
 	group.Wait()
 
@@ -124,7 +126,7 @@ func TestApprovalWithoutRecipientsLeavesTheDraft(t *testing.T) {
 	draft.Rule = segment.Rule{Conditions: []segment.Condition{segment.Membership{Days: segment.AtLeast(3000)}}}
 	created := createCampaign(t, campaigns, draft)
 
-	if _, err := campaigns.Approve(t.Context(), created.ID, 1, true); !errors.Is(err, campaign.ErrNoRecipients) {
+	if _, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 1, GapsAccepted: true}); !errors.Is(err, campaign.ErrNoRecipients) {
 		t.Errorf("got error %v, want %v", err, campaign.ErrNoRecipients)
 	}
 	got, err := campaigns.Get(t.Context(), created.ID)

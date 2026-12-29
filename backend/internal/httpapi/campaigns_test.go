@@ -35,8 +35,10 @@ func (f fakeCampaigns) Update(_ context.Context, id string, version int, draft c
 	return campaign.Campaign{ID: id, Draft: draft, Version: version + 1}, f.err
 }
 
-func (f fakeCampaigns) Approve(_ context.Context, id string, version int, gapsAccepted bool) (campaign.Campaign, error) {
-	return campaign.Campaign{ID: id, Version: version, GapsAccepted: gapsAccepted}, f.err
+func (f fakeCampaigns) Approve(_ context.Context, id string, approval campaign.Approval) (campaign.Campaign, error) {
+	return campaign.Campaign{
+		ID: id, Version: approval.Version, GapsAccepted: approval.GapsAccepted, ScheduledAt: approval.ScheduledAt,
+	}, f.err
 }
 
 func (f fakeCampaigns) Stop(_ context.Context, id string) (campaign.Campaign, error) {
@@ -64,6 +66,8 @@ func TestCampaignEndpoints(t *testing.T) {
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
 		{"POST", "/campaigns/7/approve", `{"version":2}`, http.StatusOK, `"gaps_accepted":false`},
 		{"POST", "/campaigns/7/approve", `{"version":2,"gaps_accepted":true}`, http.StatusOK, `"gaps_accepted":true`},
+		{"POST", "/campaigns/7/approve", `{"version":2,"scheduled_at":"2027-01-02T10:00:00+03:00"}`, http.StatusOK, `"scheduled_at":"2027-01-02T10:00:00+03:00"`},
+		{"POST", "/campaigns/7/approve", `{"version":2,"scheduled_at":"2027-01-02T10:00"}`, http.StatusBadRequest, "invalid_request"},
 		{"POST", "/campaigns/7/stop", ``, http.StatusOK, `"stopped_at":"1970-01-01T00:00:00Z"`},
 		{"POST", "/campaigns", `{"brief":"x",` + draft + `}`, http.StatusBadRequest, "unsupported is required"},
 		{"POST", "/campaigns", `{"brief":"x"}`, http.StatusBadRequest, "invalid_request"},
@@ -88,6 +92,8 @@ func TestCampaignErrors(t *testing.T) {
 		{campaign.ErrNotFound, http.StatusNotFound, "campaign_not_found"},
 		{campaign.ErrVersionConflict, http.StatusConflict, "version_conflict"},
 		{campaign.ErrAlreadyApproved, http.StatusConflict, "already_approved"},
+		{campaign.ErrOtherSchedule, http.StatusConflict, "other_schedule"},
+		{campaign.ErrInvalidSchedule, http.StatusUnprocessableEntity, "invalid_schedule"},
 		{campaign.ErrGapsNotAccepted, http.StatusUnprocessableEntity, "gaps_not_accepted"},
 		{campaign.ErrUnclearSegment, http.StatusUnprocessableEntity, "unclear_segment"},
 		{fmt.Errorf("approve: %w", campaign.ErrNoRecipients), http.StatusUnprocessableEntity, "no_recipients"},

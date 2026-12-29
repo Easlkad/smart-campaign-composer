@@ -36,7 +36,7 @@ func (s *fakeStore) Update(_ context.Context, _ string, _ int, draft Draft, unsu
 	return s.saved, nil
 }
 
-func (s *fakeStore) Approve(context.Context, string, int, bool) (Campaign, error) {
+func (s *fakeStore) Approve(context.Context, string, Approval) (Campaign, error) {
 	s.changes++
 	return s.saved, nil
 }
@@ -149,7 +149,7 @@ func TestApprove(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: tt.saved}
-			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", 3, tt.gapsAccepted)
+			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 3, GapsAccepted: tt.gapsAccepted})
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("got error %v, want %v", err, tt.wantErr)
 			}

@@ -21,7 +21,7 @@ func approveFor(t *testing.T, pool *pgxpool.Pool, conditions ...segment.Conditio
 	draft := campaign.Draft{Rule: segment.Rule{Conditions: conditions}, Content: everyone.Content}
 	campaigns := NewCampaigns(pool)
 	id := createCampaign(t, campaigns, draft).ID
-	if _, err := campaigns.Approve(t.Context(), id, 1, true); err != nil {
+	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1, GapsAccepted: true}); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	return id
@@ -252,16 +252,17 @@ func TestBacklog(t *testing.T) {
 	approveFor(t, pool)
 	execute(t, pool, `UPDATE messages SET next_attempt_at = now() - interval '90 seconds' WHERE channel = 'email'`)
 	claim(t, messages, delivery.SMS)
+	scheduleFor(t, pool, time.Now().Add(time.Hour))
 
 	got, err := messages.Backlog(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got[delivery.SMS] != (delivery.Backlog{}) {
-		t.Errorf("got %+v for an empty channel", got[delivery.SMS])
+	if got[delivery.SMS] != (delivery.Backlog{Later: 1}) {
+		t.Errorf("got %+v, want only the scheduled message", got[delivery.SMS])
 	}
 	email := got[delivery.Email]
-	if email.Waiting != 3 || (email.Delay-90*time.Second).Abs() > 10*time.Second {
-		t.Errorf("got %+v, want 3 messages and 90 seconds", email)
+	if email.Due != 3 || email.Later != 3 || (email.Delay-90*time.Second).Abs() > 10*time.Second {
+		t.Errorf("got %+v, want 3 due and 3 later messages and 90 seconds", email)
 	}
 }

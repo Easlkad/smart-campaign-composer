@@ -9,7 +9,12 @@ type Summary struct {
 	Brief      string     `json:"brief"`
 	CreatedAt  time.Time  `json:"created_at"`
 	ApprovedAt *time.Time `json:"approved_at"`
-	StoppedAt  *time.Time `json:"stopped_at"`
+	// ScheduledAt is nil when sending began right after the approval.
+	ScheduledAt *time.Time `json:"scheduled_at"`
+	StoppedAt   *time.Time `json:"stopped_at"`
+	// Started is false as long as the start is ahead, and stays false when
+	// the campaign was stopped before it.
+	Started bool `json:"started"`
 	// The numbers cover all channels and stay zero until the approval.
 	Messages int `json:"messages"`
 	Waiting  int `json:"waiting"`

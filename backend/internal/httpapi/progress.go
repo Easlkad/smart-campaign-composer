@@ -9,7 +9,12 @@ import (
 	"smart-campaign-composer/internal/campaign"
 )
 
-const progressInterval = time.Second
+const (
+	progressInterval = time.Second
+	// scheduledInterval is enough to notice the start or a cancellation of a
+	// campaign that has not begun.
+	scheduledInterval = 3 * time.Second
+)
 
 type ProgressReader interface {
 	Progress(ctx context.Context, id string) (campaign.Progress, error)
@@ -24,13 +29,12 @@ type progressHandler struct {
 }
 
 // stream sends the numbers every second until the campaign has finished.
+// Before the start of a scheduled campaign there are none, only the news that
+// it is still ahead.
 // Unchanged numbers are sent too: they keep the connection alive and reveal
 // viewers who are gone.
 func (h progressHandler) stream(w http.ResponseWriter, r *http.Request) {
 	events := eventStream{writer: w}
-	ticker := time.NewTicker(progressInterval)
-	defer ticker.Stop()
-
 	for {
 		progress, err := h.reader.Progress(r.Context(), r.PathValue("id"))
 		if err != nil {
@@ -40,8 +44,12 @@ func (h progressHandler) stream(w http.ResponseWriter, r *http.Request) {
 		if events.send("progress", progress) != nil || progress.Finished {
 			return
 		}
+		interval := progressInterval
+		if !progress.Started && !progress.Stopped {
+			interval = scheduledInterval
+		}
 		select {
-		case <-ticker.C:
+		case <-time.After(interval):
 		case <-r.Context().Done():
 			return
 		case <-h.stopping:

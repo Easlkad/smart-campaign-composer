@@ -19,7 +19,7 @@ func TestProgress(t *testing.T) {
 	if _, err := campaigns.Progress(t.Context(), "nope"); !errors.Is(err, campaign.ErrNotFound) {
 		t.Errorf("missing campaign: got error %v", err)
 	}
-	if _, err := campaigns.Approve(t.Context(), id, 1, true); err != nil {
+	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1, GapsAccepted: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -44,7 +44,8 @@ func TestProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := campaign.Progress{
-		SMS: campaign.ChannelProgress{Sent: 1, Reasons: map[string]int{}},
+		Started: true,
+		SMS:     campaign.ChannelProgress{Sent: 1, Reasons: map[string]int{}},
 		Email: campaign.ChannelProgress{
 			Waiting: 1, Skipped: 1, Unknown: 1, Reasons: map[string]int{"no_consent": 1, "no_answer": 1},
 		},

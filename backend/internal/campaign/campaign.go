@@ -16,6 +16,8 @@ var (
 	ErrInvalidContent  = errors.New("the content has problems")
 	ErrNoRecipients    = errors.New("nobody in the segment may be contacted")
 	ErrGapsNotAccepted = errors.New("parts of the brief are not covered, which must be accepted first")
+	ErrInvalidSchedule = errors.New("the start must be in the future and at most 30 days away")
+	ErrOtherSchedule   = errors.New("the campaign is already approved for another time")
 	ErrUnclearSegment  = errors.New("the brief was not understood, so the rule selects everyone by accident")
 )
 
@@ -41,6 +43,9 @@ type Campaign struct {
 	Version    int        `json:"version"`
 	CreatedAt  time.Time  `json:"created_at"`
 	ApprovedAt *time.Time `json:"approved_at"`
+	// ScheduledAt is the time of the first message, or nil when sending
+	// begins right after the approval.
+	ScheduledAt *time.Time `json:"scheduled_at"`
 	// StoppedAt is set when the marketer has stopped the approved campaign.
 	StoppedAt *time.Time `json:"stopped_at"`
 	// GapsAccepted is true when the approval has accepted the unsupported parts.

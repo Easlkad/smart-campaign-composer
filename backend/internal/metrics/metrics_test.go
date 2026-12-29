@@ -112,13 +112,14 @@ func TestProviderMetrics(t *testing.T) {
 type fakeBacklog struct{ err error }
 
 func (b fakeBacklog) Backlog(context.Context) (map[delivery.Channel]delivery.Backlog, error) {
-	return map[delivery.Channel]delivery.Backlog{delivery.SMS: {Waiting: 7, Delay: 90 * time.Second}}, b.err
+	return map[delivery.Channel]delivery.Backlog{delivery.SMS: {Due: 7, Later: 4, Delay: 90 * time.Second}}, b.err
 }
 
 func TestBacklogMetrics(t *testing.T) {
 	registry := prometheus.NewRegistry()
 	RegisterBacklog(registry, fakeBacklog{})
-	expectMetrics(t, registry, `campaign_queue_messages{channel="sms"} 7`, `campaign_queue_delay_seconds{channel="sms"} 90`)
+	expectMetrics(t, registry, `campaign_queue_messages{channel="sms",state="due"} 7`,
+		`campaign_queue_messages{channel="sms",state="later"} 4`, `campaign_queue_delay_seconds{channel="sms"} 90`)
 }
 
 func TestOtherMetricsSurviveABrokenBacklog(t *testing.T) {

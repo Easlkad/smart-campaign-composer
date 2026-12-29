@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"time"
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
@@ -21,8 +22,9 @@ type Store interface {
 	// campaign is no longer the draft that the caller has read.
 	Update(ctx context.Context, id string, version int, draft Draft, unsupported []segment.Gap) (Campaign, error)
 	// Approve freezes the campaign and queues its messages. Approving the
-	// same version again changes nothing and returns the campaign.
-	Approve(ctx context.Context, id string, version int, gapsAccepted bool) (Campaign, error)
+	// same version for the same time again changes nothing and returns the
+	// campaign.
+	Approve(ctx context.Context, id string, approval Approval) (Campaign, error)
 	// Stop ends an approved campaign for good, also before its first message.
 	// Stopping it again changes nothing. A draft fails with ErrNotApproved.
 	Stop(ctx context.Context, id string) (Campaign, error)
@@ -90,22 +92,25 @@ func (s *Service) Update(ctx context.Context, id string, version int, draft Draf
 
 // Approve accepts exactly the version that the marketer has seen. When the
 // rule misses a part of the brief, the marketer must have accepted that.
-func (s *Service) Approve(ctx context.Context, id string, version int, gapsAccepted bool) (Campaign, error) {
+func (s *Service) Approve(ctx context.Context, id string, approval Approval) (Campaign, error) {
 	saved, err := s.store.Get(ctx, id)
 	if err != nil {
 		return Campaign{}, err
 	}
-	if saved.Version != version {
+	if saved.Version != approval.Version {
 		return Campaign{}, ErrVersionConflict
 	}
 	if saved.ApprovedAt != nil {
-		return saved, nil
+		return saved, saved.ConfirmApproval(approval)
+	}
+	if err := approval.checkSchedule(time.Now()); err != nil {
+		return Campaign{}, err
 	}
 
 	if len(saved.Rule.Conditions) == 0 && len(saved.Unsupported) > 0 {
 		return Campaign{}, ErrUnclearSegment
 	}
-	if len(saved.Unsupported) > 0 && !gapsAccepted {
+	if len(saved.Unsupported) > 0 && !approval.GapsAccepted {
 		return Campaign{}, ErrGapsNotAccepted
 	}
 
@@ -116,7 +121,7 @@ func (s *Service) Approve(ctx context.Context, id string, version int, gapsAccep
 	if err := saved.Content.Validate(longest); err != nil {
 		return Campaign{}, fmt.Errorf("%w: %w", ErrInvalidContent, err)
 	}
-	return s.store.Approve(ctx, id, version, gapsAccepted)
+	return s.store.Approve(ctx, id, approval)
 }
 
 // Stop needs no version: an approved campaign does not change anymore.
