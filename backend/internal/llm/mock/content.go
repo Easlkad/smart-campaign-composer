@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 )
 
@@ -14,10 +15,11 @@ const pieceLength = 5
 
 var discount = regexp.MustCompile(`%\s?\d{1,2}`)
 
-// WriteContent fills a fixed Turkish text with the discount of the brief.
-func (m Model) WriteContent(ctx context.Context, brief string, onPiece func(string) error) error {
+// WriteContent fills a fixed Turkish text with the discount of the brief. It does
+// not say anything about the customers, so it fits every rule.
+func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest, onPiece func(string) error) error {
 	offer := "sana özel fırsatlar"
-	if found := discount.FindString(brief); found != "" {
+	if found := discount.FindString(request.Brief); found != "" {
 		offer = found + " indirim"
 	}
 	answer, err := json.Marshal(content.Content{

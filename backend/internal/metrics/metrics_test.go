@@ -131,7 +131,7 @@ func (m fakeModel) ProposeSegment(context.Context, compose.SegmentRequest) ([]by
 	return nil, m.err
 }
 
-func (m fakeModel) WriteContent(_ context.Context, _ string, onPiece func(string) error) error {
+func (m fakeModel) WriteContent(_ context.Context, _ compose.ContentRequest, onPiece func(string) error) error {
 	return errors.Join(onPiece("a"), onPiece("b"), m.err)
 }
 
@@ -140,7 +140,7 @@ func TestLLMMetrics(t *testing.T) {
 	model := NewLLM(registry, fakeModel{err: compose.ErrRefused})
 	var text string
 	model.ProposeSegment(t.Context(), compose.SegmentRequest{})
-	model.WriteContent(t.Context(), "brief", func(piece string) error { text += piece; return nil })
+	model.WriteContent(t.Context(), compose.ContentRequest{}, func(piece string) error { text += piece; return nil })
 
 	if text != "ab" {
 		t.Errorf("got text %q, want ab", text)

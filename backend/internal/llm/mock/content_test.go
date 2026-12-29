@@ -42,7 +42,7 @@ func TestMockStopsWhenTheRequestIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	err := Model{PieceDelay: time.Hour}.WriteContent(ctx, "brief", func(string) error { return nil })
+	err := Model{PieceDelay: time.Hour}.WriteContent(ctx, compose.ContentRequest{Brief: "brief"}, func(string) error { return nil })
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("got error %v, want %v", err, context.Canceled)
 	}

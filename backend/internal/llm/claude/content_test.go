@@ -15,6 +15,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
 	"smart-campaign-composer/internal/compose"
+	"smart-campaign-composer/internal/segment"
 )
 
 // newStreamingModel talks to a local server that streams two pieces of text
@@ -49,8 +50,12 @@ func newStreamingModel(t *testing.T, stopReason string) (*Model, *[]byte) {
 func TestWriteContentPassesOnOnlyTheAnswerText(t *testing.T) {
 	model, sent := newStreamingModel(t, "end_turn")
 
+	request := compose.ContentRequest{
+		Brief: "%30 indirim",
+		Rule:  segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}},
+	}
 	var pieces []string
-	err := model.WriteContent(t.Context(), "%30 indirim", func(piece string) error {
+	err := model.WriteContent(t.Context(), request, func(piece string) error {
 		pieces = append(pieces, piece)
 		return nil
 	})
@@ -61,12 +66,13 @@ func TestWriteContentPassesOnOnlyTheAnswerText(t *testing.T) {
 		t.Errorf("got pieces %q, want %q", pieces, want)
 	}
 
-	var request sentRequest
-	if err := json.Unmarshal(*sent, &request); err != nil {
+	var got sentRequest
+	if err := json.Unmarshal(*sent, &got); err != nil {
 		t.Fatalf("decode request: %v", err)
 	}
-	if got := request.Messages[0].Content[0].Text; got != `{"brief":"%30 indirim"}` {
-		t.Errorf("got input %s", got)
+	const want = `{"brief":"%30 indirim","audience":{"conditions":[{"cities":["Ankara"],"type":"city"}]}}`
+	if input := got.Messages[0].Content[0].Text; input != want {
+		t.Errorf("got input %s, want %s", input, want)
 	}
 	// The model writes the fields in this order, so the short SMS appears first.
 	body := string(*sent)
@@ -83,7 +89,7 @@ func TestWriteContentReportsHowTheStreamEnded(t *testing.T) {
 	} {
 		t.Run(stopReason, func(t *testing.T) {
 			model, _ := newStreamingModel(t, stopReason)
-			err := model.WriteContent(t.Context(), "brief", func(string) error { return nil })
+			err := model.WriteContent(t.Context(), compose.ContentRequest{Brief: "brief"}, func(string) error { return nil })
 			if !errors.Is(err, want) {
 				t.Errorf("got error %v, want %v", err, want)
 			}

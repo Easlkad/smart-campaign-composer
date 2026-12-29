@@ -47,10 +47,10 @@ func (l *LLM) ProposeSegment(ctx context.Context, request compose.SegmentRequest
 	return answer, err
 }
 
-func (l *LLM) WriteContent(ctx context.Context, brief string, onPiece func(string) error) error {
+func (l *LLM) WriteContent(ctx context.Context, request compose.ContentRequest, onPiece func(string) error) error {
 	startedAt := time.Now()
 	started := false
-	err := l.model.WriteContent(ctx, brief, func(piece string) error {
+	err := l.model.WriteContent(ctx, request, func(piece string) error {
 		if !started {
 			started = true
 			l.firstText.WithLabelValues().Observe(time.Since(startedAt).Seconds())

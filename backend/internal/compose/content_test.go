@@ -19,10 +19,12 @@ type writingModel struct {
 	pieceSize int
 	err       error
 	called    bool
+	request   ContentRequest
 }
 
-func (m *writingModel) WriteContent(_ context.Context, _ string, onPiece func(string) error) error {
+func (m *writingModel) WriteContent(_ context.Context, request ContentRequest, onPiece func(string) error) error {
 	m.called = true
+	m.request = request
 	for rest := []rune(m.answer); len(rest) > 0; {
 		size := min(m.pieceSize, len(rest))
 		if err := onPiece(string(rest[:size])); err != nil {
@@ -91,6 +93,18 @@ func TestContentIsStreamedWithoutLosingText(t *testing.T) {
 				t.Errorf("unexpected findings: %+v %+v", draft.Problems, draft.Warnings)
 			}
 		}
+	}
+}
+
+func TestTheModelKnowsTheEditedRule(t *testing.T) {
+	model := &writingModel{answer: toJSON(t, content.Content{SMS: "a"}), pieceSize: 10}
+	rule := segment.Rule{Conditions: []segment.Condition{segment.Orders{Count: segment.AtLeast(1), WithinDays: 90}}}
+
+	if _, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), " brief ", rule, ignoreProgress); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := (ContentRequest{Brief: "brief", Rule: rule}); !reflect.DeepEqual(model.request, want) {
+		t.Errorf("the model got %+v, want %+v", model.request, want)
 	}
 }
 

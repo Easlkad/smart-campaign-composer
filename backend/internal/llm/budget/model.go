@@ -40,11 +40,11 @@ func (l *Limited) ProposeSegment(ctx context.Context, request compose.SegmentReq
 	return l.model.ProposeSegment(ctx, request)
 }
 
-func (l *Limited) WriteContent(ctx context.Context, brief string, onPiece func(string) error) error {
+func (l *Limited) WriteContent(ctx context.Context, request compose.ContentRequest, onPiece func(string) error) error {
 	if err := l.spend(ctx); err != nil {
 		return err
 	}
-	return l.model.WriteContent(ctx, brief, onPiece)
+	return l.model.WriteContent(ctx, request, onPiece)
 }
 
 // spend refuses the call when it cannot be counted: spending without a limit

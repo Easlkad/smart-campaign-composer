@@ -12,11 +12,19 @@ import (
 	"smart-campaign-composer/internal/validation"
 )
 
+// ContentRequest is everything the model may know. It never contains customer
+// data. The rule is needed beside the brief, because the marketer may have
+// edited it.
+type ContentRequest struct {
+	Brief string
+	Rule  segment.Rule
+}
+
 // ContentModel writes a content.Content as JSON and passes on every piece of
 // it immediately. The pieces are unverified, and only a nil error means that
 // the answer is complete. It must stop when onPiece returns an error.
 type ContentModel interface {
-	WriteContent(ctx context.Context, brief string, onPiece func(string) error) error
+	WriteContent(ctx context.Context, request ContentRequest, onPiece func(string) error) error
 }
 
 // ContentStore knows the customers that will receive the content.
@@ -75,7 +83,7 @@ func (c *ContentComposer) Compose(
 	}
 
 	answer := &partialAnswer{longest: longest}
-	err = c.model.WriteContent(ctx, brief, func(piece string) error {
+	err = c.model.WriteContent(ctx, ContentRequest{Brief: brief, Rule: rule}, func(piece string) error {
 		for _, progress := range answer.add(piece) {
 			if err := onProgress(progress); err != nil {
 				return err

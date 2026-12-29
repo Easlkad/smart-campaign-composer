@@ -3,17 +3,22 @@ package claude
 import (
 	"context"
 	_ "embed"
+
+	"smart-campaign-composer/internal/compose"
+	"smart-campaign-composer/internal/segment"
 )
 
 //go:embed content_prompt.md
 var contentPrompt string
 
 type contentInput struct {
-	Brief string `json:"brief"`
+	Brief    string       `json:"brief"`
+	Audience segment.Rule `json:"audience"`
 }
 
-func (m *Model) WriteContent(ctx context.Context, brief string, onPiece func(string) error) error {
-	return m.streamJSON(ctx, contentPrompt, contentInput{Brief: brief}, contentSchema(), onPiece)
+func (m *Model) WriteContent(ctx context.Context, request compose.ContentRequest, onPiece func(string) error) error {
+	input := contentInput{Brief: request.Brief, Audience: request.Rule}
+	return m.streamJSON(ctx, contentPrompt, input, contentSchema(), onPiece)
 }
 
 // contentSchema describes the JSON shape of content.Content. The model writes

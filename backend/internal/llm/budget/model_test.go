@@ -15,7 +15,7 @@ func (m *fakeModel) ProposeSegment(context.Context, compose.SegmentRequest) ([]b
 	return nil, nil
 }
 
-func (m *fakeModel) WriteContent(context.Context, string, func(string) error) error {
+func (m *fakeModel) WriteContent(context.Context, compose.ContentRequest, func(string) error) error {
 	m.calls++
 	return nil
 }
@@ -35,11 +35,11 @@ func TestBothTasksShareTheLimit(t *testing.T) {
 	limited := Limit(model, &fakeCounter{}, 2)
 
 	_, segmentErr := limited.ProposeSegment(t.Context(), compose.SegmentRequest{})
-	contentErr := limited.WriteContent(t.Context(), "brief", nil)
+	contentErr := limited.WriteContent(t.Context(), compose.ContentRequest{}, nil)
 	if err := errors.Join(segmentErr, contentErr); err != nil {
 		t.Fatalf("refused a call below the limit: %v", err)
 	}
-	if err := limited.WriteContent(t.Context(), "brief", nil); !errors.Is(err, compose.ErrModelLimit) {
+	if err := limited.WriteContent(t.Context(), compose.ContentRequest{}, nil); !errors.Is(err, compose.ErrModelLimit) {
 		t.Errorf("got error %v, want %v", err, compose.ErrModelLimit)
 	}
 	if model.calls != 2 {

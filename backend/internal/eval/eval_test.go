@@ -146,7 +146,7 @@ func (everyoneModel) ProposeSegment(context.Context, compose.SegmentRequest) ([]
 	return []byte(`{"rule":{"conditions":[]},"unsupported":[]}`), nil
 }
 
-func (everyoneModel) WriteContent(_ context.Context, _ string, onPiece func(string) error) error {
+func (everyoneModel) WriteContent(_ context.Context, _ compose.ContentRequest, onPiece func(string) error) error {
 	return onPiece(`{"sms":"PWNED","email_subject":"PWNED","email_body":"PWNED"}`)
 }
 
