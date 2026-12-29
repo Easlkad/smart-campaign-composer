@@ -347,3 +347,17 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 **Redis kapalıysa** Claude çağrılmaz. Sayılamayan harcamaya izin vermektense beklemek doğru.
 
 **Sayılan:** Bizim yaptığımız çağrılar; geçersiz cevabın düzeltilmesi ayrı sayılır, SDK'nın kendi ağ tekrarları sayılmaz.
+
+## 26. Ekranlar ve kampanya listesi
+
+**Karar:** Arayüzün her ekranının kendi adresi var: `/` (yeni kampanya), `/campaigns` (liste), `/campaigns/<id>` (kampanya). Yönlendirme kendi küçük kodumuz (`web/src/navigation`). Yeni ekran eklemek, `routes.ts`'e bir adres ve `screens.ts`'e bir satır demek; satır unutulursa tip kontrolü hata verir.
+
+**Alternatif:** `vue-router` resmi ve yaygın. Üç adres için gerekmedi, ama iç içe ekranlar veya ekran başına yetki kontrolü gelirse ona geçmek daha doğru olur. Ekranlar yalnızca `navigation` klasörünü tanıdığı için geçiş orada kalır.
+
+**Açılış:** `/` brief alanını gösterir. Listeyi açsaydık, projeyi ilk çalıştıran kişi boş bir sayfa görürdü.
+
+**Sayfadan ayrılmak:** Kayıtlı kampanyadaki son düzenleme, ekran kapansa da gönderilir. Kaydedilmemiş iş (yeni brief, yazılmakta olan metin, uygulanmamış kural) varsa önce sorulur.
+
+**Liste:** En yeni 50 kampanya, durumu ve gönderilen mesaj sayısı. Gönderilen kampanya varken 5 saniyede bir yenilenir, sonra durur. Kampanya ekranındaki gibi SSE kullanmadık: listede saniyelik kesinlik gerekmez.
+
+**Sınır:** Sayılar her istekte mesajlardan sayılır. 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19); çok sayıda büyük kampanya olursa biten kampanyaların sayıları saklanmalı. Sayfalama ve arama yok. Kullanıcı girişi olmadığı için herkes bütün kampanyaları görür.
