@@ -56,26 +56,27 @@ func (s customerState) reasonToSkip() string {
 	}
 }
 
-func (m *Messages) Claim(ctx context.Context, channel delivery.Channel, limit int) ([]delivery.Message, error) {
-	var messages []delivery.Message
+func (m *Messages) Claim(ctx context.Context, channel delivery.Channel, limit int) (delivery.Batch, error) {
+	var batch delivery.Batch
 	err := pgx.BeginFunc(ctx, m.pool, func(tx pgx.Tx) error {
 		claimed, err := claimDue(ctx, tx, channel, limit)
 		if err != nil {
 			return err
 		}
 		for campaignID, rows := range groupByCampaign(claimed) {
-			ready, err := checkCustomers(ctx, tx, channel, campaignID, rows)
+			checked, err := checkCustomers(ctx, tx, channel, campaignID, rows)
 			if err != nil {
 				return err
 			}
-			messages = append(messages, ready...)
+			batch.Messages = append(batch.Messages, checked.Messages...)
+			batch.Skipped = append(batch.Skipped, checked.Skipped...)
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("claim messages: %w", err)
+		return delivery.Batch{}, fmt.Errorf("claim messages: %w", err)
 	}
-	return messages, nil
+	return batch, nil
 }
 
 // claimDue lets several workers take messages at the same time: SKIP LOCKED
@@ -112,28 +113,29 @@ func groupByCampaign(rows []claimedRow) map[pgtype.UUID][]claimedRow {
 }
 
 // checkCustomers is the last check before sending. It closes the messages of
-// customers who may not get them anymore and returns the others.
-func checkCustomers(ctx context.Context, tx pgx.Tx, channel delivery.Channel, campaignID pgtype.UUID, claimed []claimedRow) ([]delivery.Message, error) {
+// customers who may not get them anymore.
+func checkCustomers(ctx context.Context, tx pgx.Tx, channel delivery.Channel, campaignID pgtype.UUID, claimed []claimedRow) (delivery.Batch, error) {
 	const query = `SELECT ` + campaignColumns + ` FROM campaigns WHERE id = $1`
 	approved, err := scanCampaign(tx.QueryRow(ctx, query, campaignID))
 	if err != nil {
-		return nil, fmt.Errorf("read campaign: %w", err)
+		return delivery.Batch{}, fmt.Errorf("read campaign: %w", err)
 	}
 	customers, err := readCustomers(ctx, tx, channel, approved, claimed)
 	if err != nil {
-		return nil, fmt.Errorf("read customers: %w", err)
+		return delivery.Batch{}, fmt.Errorf("read customers: %w", err)
 	}
 
-	var ready []delivery.Message
+	var batch delivery.Batch
 	for _, row := range claimed {
 		customer := customers[row.CustomerID]
 		if reason := customer.reasonToSkip(); reason != "" {
 			if err := skip(ctx, tx, row.ID, reason); err != nil {
-				return nil, fmt.Errorf("skip message: %w", err)
+				return delivery.Batch{}, fmt.Errorf("skip message: %w", err)
 			}
+			batch.Skipped = append(batch.Skipped, reason)
 			continue
 		}
-		ready = append(ready, delivery.Message{
+		batch.Messages = append(batch.Messages, delivery.Message{
 			ID:          row.ID.String(),
 			Channel:     channel,
 			To:          customer.address,
@@ -144,7 +146,7 @@ func checkCustomers(ctx context.Context, tx pgx.Tx, channel delivery.Channel, ca
 			RetryingFor: time.Duration(row.RetryingSeconds * float64(time.Second)),
 		})
 	}
-	return ready, nil
+	return batch, nil
 }
 
 func readCustomers(
@@ -231,4 +233,34 @@ func (m *Messages) Recover(ctx context.Context, sendAgain bool) (int, error) {
 		return 0, fmt.Errorf("recover messages: %w", err)
 	}
 	return int(recovered.RowsAffected()), nil
+}
+
+// Backlog describes the waiting messages of every channel.
+func (m *Messages) Backlog(ctx context.Context) (map[delivery.Channel]delivery.Backlog, error) {
+	const query = `
+		SELECT channel, count(*), greatest(extract(epoch FROM now() - min(next_attempt_at)), 0)::float8
+		FROM messages WHERE status = 'pending'
+		GROUP BY channel`
+
+	backlogs := map[delivery.Channel]delivery.Backlog{}
+	for _, channel := range delivery.Channels {
+		backlogs[channel] = delivery.Backlog{}
+	}
+	rows, err := m.pool.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("read backlog: %w", err)
+	}
+	var channel delivery.Channel
+	var waiting int
+	var delaySeconds float64
+	_, err = pgx.ForEachRow(rows, []any{&channel, &waiting, &delaySeconds}, func() error {
+		backlogs[channel] = delivery.Backlog{
+			Waiting: waiting, Delay: time.Duration(delaySeconds * float64(time.Second)),
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read backlog: %w", err)
+	}
+	return backlogs, nil
 }

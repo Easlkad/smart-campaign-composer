@@ -18,7 +18,8 @@ const (
 	Email Channel = "email"
 )
 
-var channels = []Channel{SMS, Email}
+// Channels lists every channel.
+var Channels = []Channel{SMS, Email}
 
 // Message is a queued message that this worker has taken. The queue has just
 // checked the customer's consent and that the segment still includes them.
@@ -35,6 +36,23 @@ type Message struct {
 	Attempts int
 	// RetryingFor is the time since the first attempt.
 	RetryingFor time.Duration
+}
+
+// Batch is what a worker gets when it asks for messages.
+type Batch struct {
+	Messages []Message
+	// Skipped holds the reasons of the messages that must not be sent.
+	Skipped []string
+}
+
+// empty means that nothing was due.
+func (b Batch) empty() bool { return len(b.Messages)+len(b.Skipped) == 0 }
+
+// Backlog describes the waiting messages of a channel.
+type Backlog struct {
+	Waiting int
+	// Delay is how long the oldest message is overdue.
+	Delay time.Duration
 }
 
 // Letter is what the provider receives.

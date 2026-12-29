@@ -30,7 +30,7 @@ func claim(t *testing.T, messages *Messages, channel delivery.Channel) []deliver
 	if err != nil {
 		t.Fatalf("claim: %v", err)
 	}
-	return claimed
+	return claimed.Messages
 }
 
 func finish(t *testing.T, messages *Messages, message delivery.Message, result delivery.Result) {
@@ -107,11 +107,11 @@ func TestTwoWorkersNeverTakeTheSameMessage(t *testing.T) {
 				if err != nil {
 					t.Error(err)
 				}
-				if len(claimed) == 0 {
+				if len(claimed.Messages) == 0 {
 					return
 				}
 				mutex.Lock()
-				for _, message := range claimed {
+				for _, message := range claimed.Messages {
 					taken[message.ID]++
 				}
 				mutex.Unlock()
@@ -200,5 +200,25 @@ func TestRecoverMessagesOfALostWorker(t *testing.T) {
 				t.Errorf("got %d messages to send, want %d", len(got), tt.wantClaimed)
 			}
 		})
+	}
+}
+
+func TestBacklog(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	messages := NewMessages(pool)
+	approveFor(t, pool)
+	execute(t, pool, `UPDATE messages SET next_attempt_at = now() - interval '90 seconds' WHERE channel = 'email'`)
+	claim(t, messages, delivery.SMS)
+
+	got, err := messages.Backlog(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[delivery.SMS] != (delivery.Backlog{}) {
+		t.Errorf("got %+v for an empty channel", got[delivery.SMS])
+	}
+	email := got[delivery.Email]
+	if email.Waiting != 3 || (email.Delay-90*time.Second).Abs() > 10*time.Second {
+		t.Errorf("got %+v, want 3 messages and 90 seconds", email)
 	}
 }

@@ -17,18 +17,24 @@ import (
 type fakeQueue struct {
 	mutex   sync.Mutex
 	waiting []Message
-	results map[string]Result
+	// skipping is the number of batches without a message to send.
+	skipping int
+	results  map[string]Result
 }
 
-func (q *fakeQueue) Claim(_ context.Context, channel Channel, limit int) ([]Message, error) {
+func (q *fakeQueue) Claim(_ context.Context, channel Channel, limit int) (Batch, error) {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 	if channel != SMS {
-		return nil, nil
+		return Batch{}, nil
+	}
+	if q.skipping > 0 {
+		q.skipping--
+		return Batch{Skipped: []string{ReasonNoConsent}}, nil
 	}
 	taken := q.waiting[:min(limit, len(q.waiting))]
 	q.waiting = q.waiting[len(taken):]
-	return taken, nil
+	return Batch{Messages: taken}, nil
 }
 
 func (q *fakeQueue) Finish(ctx context.Context, message Message, result Result) error {
@@ -153,6 +159,22 @@ func TestATextThatGrewTooLongIsNotSent(t *testing.T) {
 		queue, provider := runWorker(t, messagesWithSMS(tooLong), fakeGate{}, time.Second)
 		if want := (Result{Status: Failed, Reason: ReasonUnfitContent}); queue.results["a"] != want || provider.sent() != 0 {
 			t.Errorf("got %+v after %d requests", queue.results["a"], provider.sent())
+		}
+	})
+}
+
+// Each of the 20 skipped batches costs its turn of 0.1 seconds. Taking them
+// for an empty queue would add half a second each time.
+func TestSkippedMessagesDoNotSlowDownTheOthers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue := &fakeQueue{waiting: messagesWithSMS("a"), skipping: 20, results: map[string]Result{}}
+		provider := &fakeProvider{outcome: Outcome{Kind: Delivered}}
+		worker := NewWorker(queue, provider, fakeGate{}, fakeGate{}, Options{MessagesPerSecond: 100}, slog.New(slog.DiscardHandler))
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		worker.Run(ctx)
+		if provider.sent() != 1 {
+			t.Error("the message behind the skipped ones was not sent in time")
 		}
 	})
 }

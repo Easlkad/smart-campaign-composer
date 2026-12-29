@@ -20,6 +20,21 @@ const (
 	Unavailable
 )
 
+func (k OutcomeKind) String() string {
+	switch k {
+	case Delivered:
+		return "delivered"
+	case Rejected:
+		return "rejected"
+	case Throttled:
+		return "throttled"
+	case Unavailable:
+		return "unavailable"
+	default:
+		return "no_answer"
+	}
+}
+
 type Outcome struct {
 	Kind OutcomeKind
 	// RetryAfter is the pause that the provider asked for, or zero.

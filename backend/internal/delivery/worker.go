@@ -9,9 +9,9 @@ import (
 
 // Queue holds the messages of approved campaigns.
 type Queue interface {
-	// Claim takes messages that are due. It leaves out and closes those whose
+	// Claim takes messages that are due. It skips and closes those whose
 	// customer has withdrawn the consent or left the segment.
-	Claim(ctx context.Context, channel Channel, limit int) ([]Message, error)
+	Claim(ctx context.Context, channel Channel, limit int) (Batch, error)
 	// Finish saves the result of a message that this worker has taken.
 	Finish(ctx context.Context, message Message, result Result) error
 	// Recover deals with messages whose worker has disappeared. They are sent
@@ -78,7 +78,7 @@ func NewWorker(queue Queue, provider Provider, limiter Limiter, breaker Breaker,
 // has already taken.
 func (w *Worker) Run(ctx context.Context) {
 	var loops sync.WaitGroup
-	for _, channel := range channels {
+	for _, channel := range Channels {
 		loops.Go(func() { w.serve(ctx, channel) })
 	}
 	loops.Go(func() { w.recoverRegularly(ctx) })
@@ -117,18 +117,18 @@ func (w *Worker) sendBatch(ctx context.Context, channel Channel, places chan str
 	if !take(ctx, places, size) {
 		return 0, nil
 	}
-	messages, err := w.claimInTurn(ctx, channel, size)
-	release(places, size-len(messages))
+	batch, err := w.claimInTurn(ctx, channel, size)
+	release(places, size-len(batch.Messages))
 	if err != nil {
 		return 0, err
 	}
-	if len(messages) == 0 {
+	if batch.empty() {
 		return idlePause, nil
 	}
 
 	// Taken messages are sent even when the worker is asked to stop.
 	sendCtx := context.WithoutCancel(ctx)
-	for i, message := range messages {
+	for i, message := range batch.Messages {
 		sending.Go(func() {
 			defer release(places, 1)
 			sleep(sendCtx, time.Duration(i)*w.interval())
@@ -138,14 +138,14 @@ func (w *Worker) sendBatch(ctx context.Context, channel Channel, places chan str
 	return 0, nil
 }
 
-func (w *Worker) claimInTurn(ctx context.Context, channel Channel, size int) ([]Message, error) {
+func (w *Worker) claimInTurn(ctx context.Context, channel Channel, size int) (Batch, error) {
 	wait, err := w.limiter.Reserve(ctx, channel, size)
 	if err != nil {
-		return nil, err
+		return Batch{}, err
 	}
 	sleep(ctx, wait)
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return Batch{}, ctx.Err()
 	}
 	// Once started, taking messages must not be interrupted: they could be
 	// taken in the database without this worker knowing it.
