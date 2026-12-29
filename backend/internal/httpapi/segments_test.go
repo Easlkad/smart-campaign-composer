@@ -49,6 +49,16 @@ func TestComposeSegmentReturnsRuleAndAudience(t *testing.T) {
 	}
 }
 
+func TestEditSegmentKeepsTheGapsUnchecked(t *testing.T) {
+	response := post(fakeComposer{}, fakeCounter{}, "/segments/edit",
+		`{"rule":{"conditions":[]},"unsupported":[{"quote":"kitap","reason":"unknown_value","replaced_by":3,"effect":"wider"}]}`)
+
+	want := `{"rule":{"conditions":[]},"unsupported":[{"quote":"kitap","reason":"unknown_value","replaced_by":null,"effect":"unchecked"}],"audience":{"total":3,"sms":2,"email":1}}`
+	if got := strings.TrimSpace(response.Body.String()); response.Code != http.StatusOK || got != want {
+		t.Errorf("got %d %s, want 200 %s", response.Code, got, want)
+	}
+}
+
 func TestComposeSegmentReportsErrors(t *testing.T) {
 	invalidRule := &validation.Error{Problems: []validation.Problem{{Path: "conditions[0]", Message: "bad"}}}
 
@@ -90,6 +100,7 @@ func TestSegmentEndpointsRejectMalformedBodies(t *testing.T) {
 		"unknown field":  {"/segments/compose", `{"brief":"x","admin":true}`},
 		"too large":      {"/segments/compose", `{"brief":"` + strings.Repeat("x", maxBodyBytes) + `"}`},
 		"missing rule":   {"/segments/audience", `{}`},
+		"missing gaps":   {"/segments/edit", `{"rule":{"conditions":[]}}`},
 		"unknown filter": {"/segments/audience", `{"rule":{"conditions":[{"type":"raw_sql"}]}}`},
 	}
 	for name, tt := range tests {

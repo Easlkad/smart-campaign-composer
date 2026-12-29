@@ -7,6 +7,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/health"
 	"smart-campaign-composer/internal/metrics"
 )
@@ -14,12 +15,14 @@ import (
 // Dependencies are the application services behind the endpoints.
 type Dependencies struct {
 	// Health checks what the api cannot work without.
-	Health    map[string]health.Check
-	Segments  SegmentComposer
-	Audience  AudienceCounter
-	Content   ContentComposer
-	Campaigns CampaignService
-	Progress  ProgressReader
+	Health   map[string]health.Check
+	Segments SegmentComposer
+	Audience AudienceCounter
+	// Vocabulary lists what the marketer can choose from when editing a rule.
+	Vocabulary compose.VocabularySource
+	Content    ContentComposer
+	Campaigns  CampaignService
+	Progress   ProgressReader
 	// Stopping is closed when the process is about to end.
 	Stopping <-chan struct{}
 	// LLMName tells users whether answers come from a real model or the mock.
@@ -30,7 +33,7 @@ type Dependencies struct {
 
 // NewRouter wires every endpoint of the api process.
 func NewRouter(deps Dependencies) http.Handler {
-	segments := segmentHandler{composer: deps.Segments, audience: deps.Audience, logger: deps.Logger}
+	segments := segmentHandler{composer: deps.Segments, audience: deps.Audience, vocabulary: deps.Vocabulary, logger: deps.Logger}
 	content := contentHandler{composer: deps.Content, logger: deps.Logger}
 	campaigns := campaignHandler{service: deps.Campaigns, logger: deps.Logger}
 	progress := progressHandler{reader: deps.Progress, stopping: deps.Stopping, logger: deps.Logger}
@@ -42,6 +45,8 @@ func NewRouter(deps Dependencies) http.Handler {
 	mux.HandleFunc("GET /info", handleInfo(deps.LLMName))
 	mux.HandleFunc("POST /segments/compose", segments.compose)
 	mux.HandleFunc("POST /segments/audience", segments.countAudience)
+	mux.HandleFunc("POST /segments/edit", segments.edit)
+	mux.HandleFunc("GET /segments/vocabulary", segments.listVocabulary)
 	mux.HandleFunc("POST /content/compose", content.compose)
 	mux.HandleFunc("POST /content/check", content.check)
 	mux.HandleFunc("POST /campaigns", campaigns.create)

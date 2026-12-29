@@ -51,16 +51,17 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	segments := postgres.NewSegments(pool)
 	campaigns := postgres.NewCampaigns(pool)
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Health:    map[string]health.Check{"postgres": pool.Ping},
-		Segments:  compose.NewSegmentComposer(model, segments),
-		Audience:  compose.NewAudienceCounter(segments),
-		Content:   compose.NewContentComposer(model, segments),
-		Campaigns: campaign.NewService(campaigns, segments),
-		Progress:  redisstate.NewProgressCache(shared, campaigns, logger),
-		Stopping:  ctx.Done(),
-		LLMName:   modelName,
-		Metrics:   registry,
-		Logger:    logger,
+		Health:     map[string]health.Check{"postgres": pool.Ping},
+		Segments:   compose.NewSegmentComposer(model, segments),
+		Audience:   compose.NewAudienceCounter(segments),
+		Vocabulary: segments,
+		Content:    compose.NewContentComposer(model, segments),
+		Campaigns:  campaign.NewService(campaigns, segments),
+		Progress:   redisstate.NewProgressCache(shared, campaigns, logger),
+		Stopping:   ctx.Done(),
+		LLMName:    modelName,
+		Metrics:    registry,
+		Logger:     logger,
 	})
 	return process.Serve(ctx, cfg.HTTPAddr, router, logger)
 }

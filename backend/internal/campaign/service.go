@@ -3,6 +3,7 @@ package campaign
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
@@ -16,7 +17,7 @@ type Store interface {
 	Get(ctx context.Context, id string) (Campaign, error)
 	// Update fails with ErrVersionConflict or ErrAlreadyApproved when the
 	// campaign is no longer the draft that the caller has read.
-	Update(ctx context.Context, id string, version int, draft Draft) (Campaign, error)
+	Update(ctx context.Context, id string, version int, draft Draft, unsupported []segment.Gap) (Campaign, error)
 	// Approve freezes the campaign and queues its messages. Approving the
 	// same version again changes nothing and returns the campaign.
 	Approve(ctx context.Context, id string, version int, gapsAccepted bool) (Campaign, error)
@@ -63,7 +64,16 @@ func (s *Service) Update(ctx context.Context, id string, version int, draft Draf
 	if err := s.checkRule(ctx, draft.Rule); err != nil {
 		return Campaign{}, err
 	}
-	return s.store.Update(ctx, id, version, draft)
+	saved, err := s.store.Get(ctx, id)
+	if err != nil {
+		return Campaign{}, err
+	}
+	unsupported := saved.Unsupported
+	if !reflect.DeepEqual(draft.Rule, saved.Rule) {
+		unsupported = segment.UncheckGaps(unsupported)
+	}
+	// The store refuses the update when the campaign has changed since Get.
+	return s.store.Update(ctx, id, version, draft, unsupported)
 }
 
 // Approve accepts exactly the version that the marketer has seen. When the

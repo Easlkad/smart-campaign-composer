@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/segment"
 )
 
 const campaignColumns = `id::text, brief, unsupported, rule, sms, email_subject, email_body, version, created_at, approved_at, gaps_accepted`
@@ -69,7 +70,7 @@ func (c *Campaigns) countMessages(ctx context.Context, campaignID pgtype.UUID) (
 	return count, nil
 }
 
-func (c *Campaigns) Update(ctx context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error) {
+func (c *Campaigns) Update(ctx context.Context, id string, version int, draft campaign.Draft, unsupported []segment.Gap) (campaign.Campaign, error) {
 	campaignID, err := parseID(id)
 	if err != nil {
 		return campaign.Campaign{}, err
@@ -78,12 +79,12 @@ func (c *Campaigns) Update(ctx context.Context, id string, version int, draft ca
 	// The conditions make reading, comparing and writing a single step.
 	const query = `
 		UPDATE campaigns
-		SET rule = $3, sms = $4, email_subject = $5, email_body = $6, version = version + 1
+		SET rule = $3, sms = $4, email_subject = $5, email_body = $6, unsupported = $7, version = version + 1
 		WHERE id = $1 AND version = $2 AND approved_at IS NULL
 		RETURNING ` + campaignColumns
 
 	updated, err := scanCampaign(c.pool.QueryRow(ctx, query, campaignID, version,
-		draft.Rule, draft.Content.SMS, draft.Content.EmailSubject, draft.Content.EmailBody))
+		draft.Rule, draft.Content.SMS, draft.Content.EmailSubject, draft.Content.EmailBody, unsupported))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return campaign.Campaign{}, c.explainMissedUpdate(ctx, id)
 	}

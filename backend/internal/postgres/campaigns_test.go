@@ -59,15 +59,18 @@ func TestUpdateNeedsTheCurrentVersion(t *testing.T) {
 	edited := everyone
 	edited.Content.SMS = "Yeni metin"
 
-	updated, err := campaigns.Update(t.Context(), created.ID, 1, edited)
+	updated, err := campaigns.Update(t.Context(), created.ID, 1, edited, segment.UncheckGaps(created.Unsupported))
 	if err != nil {
 		t.Fatalf("update campaign: %v", err)
 	}
 	if updated.Version != 2 || updated.Content.SMS != "Yeni metin" {
 		t.Errorf("got %+v, want the new text as version 2", updated)
 	}
+	if updated.Unsupported[1].Effect != segment.Unchecked {
+		t.Errorf("got gaps %+v, want them unchecked", updated.Unsupported)
+	}
 
-	if _, err := campaigns.Update(t.Context(), created.ID, 1, everyone); !errors.Is(err, campaign.ErrVersionConflict) {
+	if _, err := campaigns.Update(t.Context(), created.ID, 1, everyone, nil); !errors.Is(err, campaign.ErrVersionConflict) {
 		t.Errorf("old version: got error %v, want %v", err, campaign.ErrVersionConflict)
 	}
 	if _, err := campaigns.Approve(t.Context(), created.ID, 1, true); !errors.Is(err, campaign.ErrVersionConflict) {
@@ -76,7 +79,7 @@ func TestUpdateNeedsTheCurrentVersion(t *testing.T) {
 	if _, err := campaigns.Approve(t.Context(), created.ID, 2, true); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if _, err := campaigns.Update(t.Context(), created.ID, 2, everyone); !errors.Is(err, campaign.ErrAlreadyApproved) {
+	if _, err := campaigns.Update(t.Context(), created.ID, 2, everyone, nil); !errors.Is(err, campaign.ErrAlreadyApproved) {
 		t.Errorf("after the approval: got error %v, want %v", err, campaign.ErrAlreadyApproved)
 	}
 }

@@ -16,8 +16,8 @@ const (
 
 // Vocabulary lists the values that really exist in the customer data.
 type Vocabulary struct {
-	Cities     []string
-	Categories []string
+	Cities     []string `json:"cities"`
+	Categories []string `json:"categories"`
 }
 
 // Validate returns a *validation.Error when the rule must not be used.

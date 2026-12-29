@@ -61,3 +61,17 @@ func TestInvalidGaps(t *testing.T) {
 		}
 	}
 }
+
+func TestUncheckedGapsClaimNothing(t *testing.T) {
+	before := []Gap{{Quote: "kitap", Reason: UnknownValue, ReplacedBy: new(4), Effect: Wider}}
+	want := Gap{Quote: "kitap", Reason: UnknownValue, Effect: Unchecked}
+
+	// The edited rule no longer has the condition that the gap refers to.
+	got, err := ResolveGaps(UncheckGaps(before), Rule{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0] != want {
+		t.Errorf("got %+v, want %+v", got[0], want)
+	}
+}

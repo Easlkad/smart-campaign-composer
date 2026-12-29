@@ -25,10 +25,11 @@ type Draft struct {
 	Content content.Content `json:"content"`
 }
 
-// Origin is where a campaign came from. It never changes.
+// Origin is where a campaign came from.
 type Origin struct {
 	Brief string `json:"brief"`
-	// Unsupported lists the parts of the brief that the rule cannot express.
+	// Unsupported lists the parts of the brief that the first rule could not
+	// express. Editing the rule changes only what is said about them.
 	Unsupported []segment.Gap `json:"unsupported"`
 }
 

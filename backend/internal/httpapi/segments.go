@@ -23,18 +23,25 @@ type AudienceCounter interface {
 }
 
 type segmentHandler struct {
-	composer SegmentComposer
-	audience AudienceCounter
-	logger   *slog.Logger
+	composer   SegmentComposer
+	audience   AudienceCounter
+	vocabulary compose.VocabularySource
+	logger     *slog.Logger
 }
 
 type composeSegmentRequest struct {
 	Brief string `json:"brief"`
 }
 
-type composeSegmentResponse struct {
+type segmentResponse struct {
 	compose.SegmentProposal
 	Audience segment.Audience `json:"audience"`
+}
+
+type editSegmentRequest struct {
+	Rule *segment.Rule `json:"rule"`
+	// Unsupported are the gaps of the rule before the edit.
+	Unsupported []segment.Gap `json:"unsupported"`
 }
 
 type countAudienceRequest struct {
@@ -60,10 +67,39 @@ func (h segmentHandler) compose(w http.ResponseWriter, r *http.Request) {
 		writeError(ctx, w, h.logger, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, composeSegmentResponse{SegmentProposal: proposal, Audience: audience})
+	writeJSON(w, http.StatusOK, segmentResponse{SegmentProposal: proposal, Audience: audience})
 }
 
-// countAudience serves rules that the marketer has edited.
+// edit answers like compose, for a rule that the marketer has edited.
+func (h segmentHandler) edit(w http.ResponseWriter, r *http.Request) {
+	var request editSegmentRequest
+	if err := readJSON(w, r, &request); err != nil {
+		writeInvalidJSON(w, err)
+		return
+	}
+	if request.Rule == nil || request.Unsupported == nil {
+		writeInvalidJSON(w, errors.New("rule and unsupported are required"))
+		return
+	}
+	audience, err := h.audience.Count(r.Context(), *request.Rule)
+	if err != nil {
+		writeError(r.Context(), w, h.logger, err)
+		return
+	}
+	edited := compose.SegmentProposal{Rule: *request.Rule, Unsupported: segment.UncheckGaps(request.Unsupported)}
+	writeJSON(w, http.StatusOK, segmentResponse{SegmentProposal: edited, Audience: audience})
+}
+
+func (h segmentHandler) listVocabulary(w http.ResponseWriter, r *http.Request) {
+	vocabulary, err := h.vocabulary.Vocabulary(r.Context())
+	if err != nil {
+		writeError(r.Context(), w, h.logger, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, vocabulary)
+}
+
+// countAudience serves the rules of saved campaigns.
 func (h segmentHandler) countAudience(w http.ResponseWriter, r *http.Request) {
 	var request countAudienceRequest
 	if err := readJSON(w, r, &request); err != nil {

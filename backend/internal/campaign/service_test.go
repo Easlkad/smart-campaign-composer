@@ -26,8 +26,9 @@ func (s *fakeStore) Create(_ context.Context, origin Origin, draft Draft) (Campa
 
 func (s *fakeStore) Get(context.Context, string) (Campaign, error) { return s.saved, nil }
 
-func (s *fakeStore) Update(context.Context, string, int, Draft) (Campaign, error) {
+func (s *fakeStore) Update(_ context.Context, _ string, _ int, draft Draft, unsupported []segment.Gap) (Campaign, error) {
 	s.changes++
+	s.saved.Draft, s.saved.Unsupported = draft, unsupported
 	return s.saved, nil
 }
 
@@ -83,6 +84,33 @@ func TestInvalidDraftsAreNotSaved(t *testing.T) {
 	}
 	if store.changes != 0 {
 		t.Errorf("got %d changes, want none", store.changes)
+	}
+}
+
+func TestEditingTheRuleUnchecksItsGaps(t *testing.T) {
+	ankara := func() segment.Rule {
+		return segment.Rule{Conditions: []segment.Condition{
+			segment.City{Cities: []string{"Ankara"}}, segment.Membership{Days: segment.AtLeast(30)},
+		}}
+	}
+	shorter := segment.Rule{Conditions: ankara().Conditions[:1]}
+	gap := segment.Gap{Quote: "kitap", Reason: segment.UnknownValue, ReplacedBy: new(1), Effect: segment.Wider}
+
+	for name, tt := range map[string]struct {
+		rule segment.Rule
+		want segment.GapEffect
+	}{
+		"only the texts": {ankara(), segment.Wider},
+		"the rule":       {shorter, segment.Unchecked},
+	} {
+		store := &fakeStore{saved: Campaign{Origin: Origin{Unsupported: []segment.Gap{gap}}, Draft: Draft{Rule: ankara()}}}
+		got, err := NewService(store, fakeAudience{}).Update(t.Context(), "id", 1, Draft{Rule: tt.rule, Content: validContent})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if effect := got.Unsupported[0].Effect; effect != tt.want {
+			t.Errorf("%s: got effect %s, want %s", name, effect, tt.want)
+		}
 	}
 }
 

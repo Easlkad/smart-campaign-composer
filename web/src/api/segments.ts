@@ -1,5 +1,5 @@
-import type { Audience, Gap, Rule } from '../segment/rule.ts'
-import { postJSON } from './http.ts'
+import type { Audience, Gap, Rule, Vocabulary } from '../segment/rule.ts'
+import { getJSON, postJSON } from './http.ts'
 
 export interface SegmentProposal {
   rule: Rule
@@ -14,4 +14,13 @@ export function countAudience(rule: Rule): Promise<Audience> {
 
 export function composeSegment(brief: string): Promise<SegmentProposal> {
   return postJSON('/segments/compose', { brief })
+}
+
+/** Checks an edited rule. The gaps of the old rule stay, but unchecked. */
+export function editSegment(rule: Rule, unsupported: Gap[]): Promise<SegmentProposal> {
+  return postJSON('/segments/edit', { rule, unsupported })
+}
+
+export function getVocabulary(): Promise<Vocabulary> {
+  return getJSON('/segments/vocabulary')
 }

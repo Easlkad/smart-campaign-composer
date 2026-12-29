@@ -17,7 +17,8 @@ type Gap struct {
 	// without its detail: "bought anything" for "bought a book". It is nil
 	// when the part was left out.
 	ReplacedBy *int `json:"replaced_by"`
-	// Effect is derived by ResolveGaps and never taken from the LLM.
+	// Effect is derived by ResolveGaps. From outside it accepts only Unchecked,
+	// which claims nothing.
 	Effect GapEffect `json:"effect"`
 }
 
@@ -45,7 +46,20 @@ const (
 	Narrower GapEffect = "narrower"
 	Unclear  GapEffect = "unclear"
 	NoEffect GapEffect = "none"
+	// Unchecked means that the marketer has edited the rule since. Only they
+	// know whether it covers the part now.
+	Unchecked GapEffect = "unchecked"
 )
+
+// UncheckGaps keeps the gaps of a rule that the marketer has edited, without
+// the explanations that described the rule before.
+func UncheckGaps(gaps []Gap) []Gap {
+	unchecked := make([]Gap, len(gaps))
+	for i, gap := range gaps {
+		unchecked[i] = Gap{Quote: gap.Quote, Reason: gap.Reason, Effect: Unchecked}
+	}
+	return unchecked
+}
 
 // ResolveGaps checks the gaps of a rule and fills in their effects.
 func ResolveGaps(gaps []Gap, rule Rule) ([]Gap, error) {
@@ -70,6 +84,9 @@ func ResolveGaps(gaps []Gap, rule Rule) ([]Gap, error) {
 }
 
 func (g Gap) effectOn(rule Rule) GapEffect {
+	if g.Effect == Unchecked {
+		return Unchecked
+	}
 	if g.Reason == Instruction {
 		return NoEffect
 	}
