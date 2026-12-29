@@ -160,6 +160,8 @@ function mayDiscardEdits(): boolean {
     <ApprovalPanel
       v-if="proposal && phase === 'editing'"
       :audience="proposal.audience"
+      :rule="proposal.rule"
+      :gaps="proposal.unsupported"
       :approved="approved ? saved : undefined"
       :readiness="readiness"
       @approve="campaign.approve"

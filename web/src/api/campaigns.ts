@@ -14,8 +14,8 @@ export function updateCampaign(id: string, version: number, draft: Draft): Promi
 }
 
 /** Approving the same version twice is safe and queues the messages once. */
-export function approveCampaign(id: string, version: number): Promise<Campaign> {
-  return postJSON(`${campaignPath(id)}/approve`, { version })
+export function approveCampaign(id: string, version: number, gapsAccepted: boolean): Promise<Campaign> {
+  return postJSON(`${campaignPath(id)}/approve`, { version, gaps_accepted: gapsAccepted })
 }
 
 function campaignPath(id: string): string {

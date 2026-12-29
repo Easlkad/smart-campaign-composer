@@ -10,6 +10,7 @@ const messages: Record<string, string> = {
   already_approved: 'Bu kampanya başka bir yerde onaylandı. Ekrandaki hali güncel değil.',
   invalid_content: 'Metinlerde hata var. Düzeltip yeniden onaylayın.',
   no_recipients: 'Bu kitlede SMS veya email izni olan kimse yok.',
+  gaps_not_accepted: 'Onaylamadan önce kurala çevrilemeyen kısımları kabul etmelisiniz.',
   unclear_segment: 'Hedef kitle anlaşılamadığı için kampanya onaylanamaz.',
   unreachable: 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.',
   interrupted: 'Bağlantı yarıda kesildi. Yeniden deneyin.',

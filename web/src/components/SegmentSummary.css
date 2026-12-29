@@ -3,10 +3,6 @@
   gap: var(--space-3);
 }
 
-.unsupported {
-  padding-left: var(--space-4);
-}
-
 .condition {
   display: grid;
   grid-template-columns: 160px 1fr;

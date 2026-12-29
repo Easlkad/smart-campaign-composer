@@ -1,18 +1,25 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { Readiness } from '../campaign/readiness.ts'
 import type { Campaign } from '../campaign/campaign.ts'
 import { formatNumber } from '../format.ts'
-import type { Audience } from '../segment/rule.ts'
+import type { Audience, Gap, Rule } from '../segment/rule.ts'
+import GapList from './GapList.vue'
 
 const props = defineProps<{
   audience: Audience
+  rule: Rule
+  /** The parts of the brief that the marketer has to accept as missing. */
+  gaps: Gap[]
   /** The approved campaign, undefined before the approval. */
   approved?: Campaign
   readiness: Readiness
 }>()
-defineEmits<{ approve: []; restart: [] }>()
+defineEmits<{ approve: [gapsAccepted: boolean]; restart: [] }>()
+
+const gapsAccepted = ref(false)
+const mustAccept = computed(() => props.gaps.length > 0 && !gapsAccepted.value)
 
 const explanations: Record<Readiness, string> = {
   invalid: 'Onaylamak için metinlerdeki hataları düzeltin.',
@@ -39,8 +46,16 @@ const status = computed(() => explanations[props.readiness])
         Yaklaşık <strong>{{ formatNumber(audience.sms) }} kişiye SMS</strong>,
         <strong>{{ formatNumber(audience.email) }} kişiye email</strong> gönderilecek. Kesin sayı onay anında belirlenir.
       </p>
+      <div v-if="gaps.length > 0" class="notice notice-warning gaps">
+        <p>Brief’in şu kısmı kurala tam çevrilemedi:</p>
+        <GapList :gaps="gaps" :rule="rule" />
+        <label>
+          <input v-model="gapsAccepted" type="checkbox" />
+          Bunu gördüm, bu kitleye gönderilmesini kabul ediyorum.
+        </label>
+      </div>
       <p class="status" role="status">{{ status }}</p>
-      <button type="button" :disabled="readiness !== 'ready'" @click="$emit('approve')">Onayla ve gönder</button>
+      <button type="button" :disabled="readiness !== 'ready' || mustAccept" @click="$emit('approve', gapsAccepted)">Onayla ve gönder</button>
     </template>
   </section>
 </template>

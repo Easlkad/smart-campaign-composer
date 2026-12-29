@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { SegmentProposal } from '../api/segments.ts'
 import { formatNumber } from '../format.ts'
 import { describeCondition } from '../segment/describeCondition.ts'
+import GapList from './GapList.vue'
 
 const props = defineProps<{ proposal: SegmentProposal }>()
 
@@ -16,12 +17,9 @@ const selectsEveryone = computed(() => conditions.value.length === 0)
     <h2 id="segment-title">Hedef kitle</h2>
 
     <div v-if="proposal.unsupported.length > 0" class="notice notice-warning" role="alert">
-      <p><strong>Brief’in şu kısmı kurala çevrilemedi:</strong></p>
-      <ul class="unsupported">
-        <li v-for="part in proposal.unsupported" :key="part">{{ part }}</li>
-      </ul>
+      <p><strong>Brief’in şu kısmı kurala tam çevrilemedi:</strong></p>
+      <GapList :gaps="proposal.unsupported" :rule="proposal.rule" />
       <p v-if="selectsEveryone">Bu yüzden aşağıdaki sayı tüm müşterileri gösteriyor. Brief’i değiştirip yeniden deneyin.</p>
-      <p v-else>Aşağıdaki kitle bu kısmı hesaba katmıyor.</p>
     </div>
 
     <p v-if="selectsEveryone">Tüm müşteriler</p>

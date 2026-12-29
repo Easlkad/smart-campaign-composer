@@ -23,6 +23,16 @@ export interface Rule {
   conditions: Condition[]
 }
 
+/** A part of the brief that the rule cannot express. */
+export interface Gap {
+  quote: string
+  reason: 'unknown_value' | 'not_selectable' | 'alternative' | 'instruction'
+  /** The index of the condition that stands in for the part, or null when it was left out. */
+  replaced_by: number | null
+  /** Compares the selected customers to those that the brief means. */
+  effect: 'wider' | 'narrower' | 'unclear' | 'none'
+}
+
 /** Counts of customers. The channels count only those who gave consent. */
 export interface Audience {
   total: number

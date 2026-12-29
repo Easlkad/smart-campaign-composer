@@ -24,6 +24,7 @@ export function useCampaign() {
   )
 
   let origin: Origin | undefined
+  let gapsAccepted = false
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   // Answers to requests of an earlier campaign are ignored.
   let session = 0
@@ -32,6 +33,7 @@ export function useCampaign() {
     clearTimeout(saveTimer)
     session++
     origin = undefined
+    gapsAccepted = false
     saved.value = undefined
     unsaved.value = undefined
     busy.value = false
@@ -113,10 +115,12 @@ export function useCampaign() {
     }
   }
 
-  async function approve() {
+  /** Without an argument it repeats what the marketer has decided before. */
+  async function approve(accepted = gapsAccepted) {
     const campaign = saved.value
     if (campaign !== undefined && upToDate.value) {
-      await run(() => approveCampaign(campaign.id, campaign.version))
+      gapsAccepted = accepted
+      await run(() => approveCampaign(campaign.id, campaign.version, accepted))
     }
   }
 

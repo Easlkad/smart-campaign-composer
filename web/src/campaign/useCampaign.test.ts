@@ -24,7 +24,7 @@ class FakeServer {
     }
     const body = options.body ? JSON.parse(options.body as string) : {}
     if (path === '/api/campaigns') {
-      this.campaign = { ...body, id: '7', version: 1, approved_at: null, messages: { sms: 0, email: 0 } }
+      this.campaign = { ...body, id: '7', version: 1, approved_at: null, gaps_accepted: false, messages: { sms: 0, email: 0 } }
       return Response.json(this.campaign)
     }
     const campaign = this.campaign!
@@ -32,7 +32,7 @@ class FakeServer {
       return Response.json({ code: 'version_conflict' }, { status: 409 })
     }
     if (path.endsWith('/approve')) {
-      this.campaign = { ...campaign, approved_at: '2026-12-28T10:00:00Z' }
+      this.campaign = { ...campaign, approved_at: '2026-12-28T10:00:00Z', gaps_accepted: body.gaps_accepted }
     } else if (options.method === 'PUT') {
       this.campaign = { ...campaign, ...body, version: campaign.version + 1 }
     }
@@ -137,12 +137,13 @@ test('a failed approval can be repeated', async () => {
   const campaign = newCampaign()
   await campaign.create(origin, draft('a'))
   server.offline = true
-  await campaign.approve()
+  await campaign.approve(true)
   assert.equal(campaign.approved.value, false)
 
   server.offline = false
   await campaign.retry()
   assert.equal(campaign.approved.value, true)
+  assert.equal(server.campaign?.gaps_accepted, true, 'the retry keeps the decision')
 })
 
 test('the answer for an abandoned campaign is ignored', async () => {
