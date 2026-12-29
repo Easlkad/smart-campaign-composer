@@ -218,7 +218,7 @@ function mayDiscardEdits(): boolean {
       @approve="campaign.approve"
       @restart="openRoute({ screen: 'compose' })"
     />
-    <ProgressPanel v-if="approved && saved" :key="saved.id" :campaignID="saved.id" />
+    <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" />
   </main>
 </template>
 

@@ -19,6 +19,7 @@ export interface Campaign extends Origin, Draft {
   id: string
   version: number
   approved_at: string | null
+  stopped_at: string | null
   /** Whether the approval has accepted the unsupported parts. */
   gaps_accepted: boolean
   messages: { sms: number; email: number }

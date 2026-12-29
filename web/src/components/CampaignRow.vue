@@ -7,7 +7,13 @@ import AppLink from './AppLink.vue'
 
 const props = defineProps<{ campaign: CampaignSummary }>()
 
-const labels: Record<CampaignState, string> = { draft: 'Taslak', sending: 'Gönderiliyor', finished: 'Tamamlandı' }
+const labels: Record<CampaignState, string> = {
+  draft: 'Taslak',
+  sending: 'Gönderiliyor',
+  finished: 'Tamamlandı',
+  stopping: 'Durduruluyor',
+  stopped: 'Durduruldu',
+}
 const state = computed(() => stateOf(props.campaign))
 </script>
 

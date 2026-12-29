@@ -10,7 +10,7 @@ let answer: CampaignSummary[] | undefined
 const scope = { stop: () => {} }
 
 function summary(waiting: number): CampaignSummary {
-  return { id: '1', brief: 'x', created_at: '', approved_at: '2026-01-01', messages: 3, waiting, sent: 3 - waiting }
+  return { id: '1', brief: 'x', created_at: '', approved_at: '2026-01-01', stopped_at: null, messages: 3, waiting, sent: 3 - waiting }
 }
 
 function openList() {

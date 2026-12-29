@@ -13,6 +13,7 @@ export interface Progress {
   sms: ChannelProgress
   email: ChannelProgress
   finished: boolean
+  stopped: boolean
 }
 
 export function countAll(channel: ChannelProgress): number {

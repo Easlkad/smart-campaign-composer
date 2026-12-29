@@ -24,6 +24,11 @@ export function approveCampaign(id: string, version: number, gapsAccepted: boole
   return postJSON(`${campaignPath(id)}/approve`, { version, gaps_accepted: gapsAccepted })
 }
 
+/** Stopping twice is safe. What was cancelled shows up in the progress. */
+export function stopCampaign(id: string): Promise<Campaign> {
+  return postJSON(`${campaignPath(id)}/stop`, {})
+}
+
 function campaignPath(id: string): string {
   return `/campaigns/${encodeURIComponent(id)}`
 }

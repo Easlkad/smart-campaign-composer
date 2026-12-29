@@ -3,6 +3,7 @@ import { formatNumber } from '../format.ts'
 /** The reasons of backend/internal/delivery/policy.go, for people. */
 const explanations: Record<string, string> = {
   no_consent: 'onaydan sonra iznini geri çekti',
+  campaign_stopped: 'kampanya durdurulduğu için gönderilmedi',
   left_segment: 'artık hedef kitlede değil',
   rejected: 'sağlayıcı tarafından reddedildi',
   too_many_attempts: 'bütün denemelerde hata aldı',

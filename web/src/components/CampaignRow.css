@@ -29,7 +29,8 @@
   font-size: 0.875rem;
 }
 
-.sending {
+.sending,
+.stopping {
   border-color: transparent;
   background: var(--color-warning-surface);
   color: var(--color-warning-text);
