@@ -363,3 +363,15 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 **Sınır:** Sayılar her istekte mesajlardan sayılır. 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19); çok sayıda büyük kampanya olursa biten kampanyaların sayıları saklanmalı. Sayfalama ve arama yok. Kullanıcı girişi olmadığı için herkes bütün kampanyaları görür.
 
 **Örnek brief'ler:** Boş brief kutusunun altında 4 örnek durur. Tıklamak yalnızca metni yazar; göndermek Claude çağrısı harcadığı için kullanıcıya kalır. Örnekler backend'dedir ve `/info` ile gelir. Böylece bir test, her birinin mock ile beklenen kuralı verdiğini denetler. Arayüzde dursalardı mock'un kalıpları değişince sessizce bozulabilirlerdi.
+
+## 27. CI: GitHub Actions
+
+**Karar:** `main`'e her push'ta ve her pull request'te iki iş aynı anda koşar:
+- **test:** `make test`. CI'ın kendi test tarifi yoktur; yerelde geçen, orada da aynı Docker imajlarıyla koşar.
+- **start:** Uygulamayı `.env` olmadan açar, bütün servislerin sağlıklı olmasını bekler ve nginx üzerinden bir brief'in kitlesini sorar. Testler servislerin birbirine doğru bağlandığını göstermez, bu iş gösterir.
+
+**Claude:** CI gerçek API'yi çağırmaz. Anahtar saklamak gerekmez, eval maliyeti her push'ta tekrarlanmaz. Prompt değişince `make eval` elle koşulur.
+
+**Güvenlik:** İşlerin yalnızca okuma yetkisi var. Kullanılan tek hazır adım (`actions/checkout`) etikete değil commit'e sabitlendi, çünkü etiket sonradan başka koda taşınabilir.
+
+**Sınır:** Docker katmanları CI'da saklanmaz, her koşu imajları baştan derler.

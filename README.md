@@ -69,6 +69,8 @@ make test
 
 `make` yoksa: `docker compose run --rm --build backend-test` ve `docker compose run --rm --build web-test`. API key gerekmez; veritabanı testleri ayrı, geçici Postgres ve Redis'te koşar.
 
+GitHub Actions, `main`'e her push'ta ve her pull request'te aynı testleri koşar, ayrıca uygulamayı `.env` olmadan açıp dener ([ci.yml](.github/workflows/ci.yml)).
+
 ## Gönderim
 Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sınırıyla gönderir. Mock provider bilerek hata üretir; ne gördüğünü `curl http://localhost:18082/stats` gösterir. `.env` içindeki `PROVIDER_IDEMPOTENT` ve `PROVIDER_FAILURES` davranışını değiştirir.
 
@@ -118,4 +120,4 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Provider anahtarı uzun süre reddederse, o sırada denenmiş bir mesaj sonraki ilk geçici hatada başarısız sayılabilir.
 - Kampanya listesi en yeni 50 kaydı gösterir; arama ve sayfalama yok.
 
-**Henüz yapılmayan bonuslar:** CI, onaylanmış kampanyayı durdurmak, zamanlanmış gönderim, alıcının diline göre içerik ve A/B testi.
+**Henüz yapılmayan bonuslar:** onaylanmış kampanyayı durdurmak, zamanlanmış gönderim, alıcının diline göre içerik ve A/B testi.
