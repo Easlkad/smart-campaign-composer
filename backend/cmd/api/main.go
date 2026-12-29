@@ -55,7 +55,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		Segments:   compose.NewSegmentComposer(model, segments),
 		Audience:   compose.NewAudienceCounter(segments),
 		Vocabulary: segments,
-		Content:    compose.NewContentComposer(model, segments),
+		Content:    compose.NewContentComposer(model, redisstate.NewContentFacts(shared, segments, logger)),
 		Campaigns:  campaign.NewService(campaigns, segments),
 		Progress:   redisstate.NewProgressCache(shared, campaigns, logger),
 		Stopping:   ctx.Done(),
