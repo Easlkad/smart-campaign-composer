@@ -15,6 +15,8 @@ import (
 type Store interface {
 	Create(ctx context.Context, origin Origin, draft Draft) (Campaign, error)
 	Get(ctx context.Context, id string) (Campaign, error)
+	// List returns the newest campaigns first.
+	List(ctx context.Context, limit int) ([]Summary, error)
 	// Update fails with ErrVersionConflict or ErrAlreadyApproved when the
 	// campaign is no longer the draft that the caller has read.
 	Update(ctx context.Context, id string, version int, draft Draft, unsupported []segment.Gap) (Campaign, error)
@@ -28,6 +30,9 @@ type Audience interface {
 	compose.VocabularySource
 	LongestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error)
 }
+
+// listLength is enough to find recent work again. There is no paging.
+const listLength = 50
 
 type Service struct {
 	store    Store
@@ -58,6 +63,10 @@ func (s *Service) Create(ctx context.Context, origin Origin, draft Draft) (Campa
 
 func (s *Service) Get(ctx context.Context, id string) (Campaign, error) {
 	return s.store.Get(ctx, id)
+}
+
+func (s *Service) List(ctx context.Context) ([]Summary, error) {
+	return s.store.List(ctx, listLength)
 }
 
 func (s *Service) Update(ctx context.Context, id string, version int, draft Draft) (Campaign, error) {

@@ -8,6 +8,7 @@ import (
 
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/content"
+	"smart-campaign-composer/internal/delivery"
 	"smart-campaign-composer/internal/segment"
 )
 
@@ -132,5 +133,33 @@ func TestApprovalWithoutRecipientsLeavesTheDraft(t *testing.T) {
 	}
 	if got.ApprovedAt != nil {
 		t.Error("the campaign was approved without recipients")
+	}
+}
+
+func TestListShowsTheNewestCampaignsFirst(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	campaigns, messages := NewCampaigns(pool), NewMessages(pool)
+	approveFor(t, pool)
+	finish(t, messages, claim(t, messages, delivery.SMS)[0], delivery.Result{Status: delivery.Sent})
+	oldest := createCampaign(t, campaigns, campaign.Draft{})
+	newest := createCampaign(t, campaigns, campaign.Draft{})
+
+	list, err := campaigns.List(t.Context(), 10)
+	if err != nil || len(list) != 3 {
+		t.Fatalf("got %+v, error %v, want 3 campaigns", list, err)
+	}
+	if list[0].ID != newest.ID || list[1].ID != oldest.ID {
+		t.Errorf("the drafts are in the wrong order: %+v", list)
+	}
+	if list[0].ApprovedAt != nil || list[0].Messages != 0 || list[0].Brief != newest.Brief {
+		t.Errorf("got draft %+v", list[0])
+	}
+	// Ada may get both messages, Bora and Derya only the email.
+	if sent := list[2]; sent.ApprovedAt == nil || sent.Messages != 4 || sent.Waiting != 3 || sent.Sent != 1 {
+		t.Errorf("got approved campaign %+v", sent)
+	}
+
+	if list, err = campaigns.List(t.Context(), 1); err != nil || len(list) != 1 {
+		t.Errorf("got %d campaigns, error %v, want 1", len(list), err)
 	}
 }

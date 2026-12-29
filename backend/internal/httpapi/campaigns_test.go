@@ -26,6 +26,10 @@ func (f fakeCampaigns) Get(_ context.Context, id string) (campaign.Campaign, err
 	return campaign.Campaign{ID: id, Version: 1}, f.err
 }
 
+func (f fakeCampaigns) List(context.Context) ([]campaign.Summary, error) {
+	return []campaign.Summary{{ID: "7", Messages: 3, Waiting: 1, Sent: 2}}, f.err
+}
+
 func (f fakeCampaigns) Update(_ context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error) {
 	return campaign.Campaign{ID: id, Draft: draft, Version: version + 1}, f.err
 }
@@ -50,6 +54,7 @@ func TestCampaignEndpoints(t *testing.T) {
 		wantInBody         string
 	}{
 		{"POST", "/campaigns", `{"brief":"x","unsupported":[],` + draft + `}`, http.StatusCreated, `"id":"new"`},
+		{"GET", "/campaigns", ``, http.StatusOK, `{"campaigns":[{"id":"7",`},
 		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
 		{"POST", "/campaigns/7/approve", `{"version":2}`, http.StatusOK, `"gaps_accepted":false`},

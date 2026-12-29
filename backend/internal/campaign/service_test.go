@@ -26,6 +26,8 @@ func (s *fakeStore) Create(_ context.Context, origin Origin, draft Draft) (Campa
 
 func (s *fakeStore) Get(context.Context, string) (Campaign, error) { return s.saved, nil }
 
+func (s *fakeStore) List(context.Context, int) ([]Summary, error) { return nil, nil }
+
 func (s *fakeStore) Update(_ context.Context, _ string, _ int, draft Draft, unsupported []segment.Gap) (Campaign, error) {
 	s.changes++
 	s.saved.Draft, s.saved.Unsupported = draft, unsupported

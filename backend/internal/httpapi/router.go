@@ -50,6 +50,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	mux.HandleFunc("POST /content/compose", content.compose)
 	mux.HandleFunc("POST /content/check", content.check)
 	mux.HandleFunc("POST /campaigns", campaigns.create)
+	mux.HandleFunc("GET /campaigns", campaigns.list)
 	mux.HandleFunc("GET /campaigns/{id}", campaigns.get)
 	mux.HandleFunc("PUT /campaigns/{id}", campaigns.update)
 	mux.HandleFunc("POST /campaigns/{id}/approve", campaigns.approve)

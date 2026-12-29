@@ -58,6 +58,32 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 	return found, err
 }
 
+// List counts the messages of the listed campaigns only. IDs are ordered by
+// the time they were made.
+func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, error) {
+	const query = `
+		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, count.all_messages, count.waiting, count.sent
+		FROM (SELECT * FROM campaigns ORDER BY id DESC LIMIT $1) c
+		CROSS JOIN LATERAL (
+			SELECT
+				count(*) AS all_messages,
+				count(*) FILTER (WHERE status IN ('pending', 'sending')) AS waiting,
+				count(*) FILTER (WHERE status = 'sent') AS sent
+			FROM messages WHERE campaign_id = c.id
+		) count
+		ORDER BY c.id DESC`
+
+	rows, err := c.pool.Query(ctx, query, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list campaigns: %w", err)
+	}
+	summaries, err := pgx.CollectRows(rows, pgx.RowToStructByPos[campaign.Summary])
+	if err != nil {
+		return nil, fmt.Errorf("read campaign list: %w", err)
+	}
+	return summaries, nil
+}
+
 func (c *Campaigns) countMessages(ctx context.Context, campaignID pgtype.UUID) (campaign.MessageCount, error) {
 	const query = `
 		SELECT count(*) FILTER (WHERE channel = 'sms'), count(*) FILTER (WHERE channel = 'email')

@@ -14,6 +14,7 @@ import (
 type CampaignService interface {
 	Create(ctx context.Context, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error)
 	Get(ctx context.Context, id string) (campaign.Campaign, error)
+	List(ctx context.Context) ([]campaign.Summary, error)
 	Update(ctx context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error)
 	Approve(ctx context.Context, id string, version int, gapsAccepted bool) (campaign.Campaign, error)
 }
@@ -76,6 +77,16 @@ func (h campaignHandler) create(w http.ResponseWriter, r *http.Request) {
 func (h campaignHandler) get(w http.ResponseWriter, r *http.Request) {
 	found, err := h.service.Get(r.Context(), r.PathValue("id"))
 	h.respond(w, r, http.StatusOK, found, err)
+}
+
+func (h campaignHandler) list(w http.ResponseWriter, r *http.Request) {
+	campaigns, err := h.service.List(r.Context())
+	if err != nil {
+		writeError(r.Context(), w, h.logger, err)
+		return
+	}
+	// An object leaves room for paging later.
+	writeJSON(w, http.StatusOK, map[string][]campaign.Summary{"campaigns": campaigns})
 }
 
 func (h campaignHandler) update(w http.ResponseWriter, r *http.Request) {
