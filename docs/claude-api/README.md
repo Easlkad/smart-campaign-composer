@@ -31,6 +31,10 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `22-content-edited-rule-before.txt` | Elle değiştirilmiş kural, 2 brief x 3, kuralı görmeyen model | 3/6 |
 | `23-content-edited-rule-after.txt` | Bütün içerik seti, 16 brief x 3, kuralı gören model | 48/48 |
 | `24-content-edited-rule-log.jsonl` | 22 ve 23 sırasındaki log | 54 çağrı |
+| `25-content-no-suffix-on-variables.txt` | `{{city}}'da` yazma kuralı, 16 brief x 3 | ek hatası 0, ama tarihli brief 1/3 |
+| `26-content-deadline-both-prompts.txt` | Tarihli brief x 15, kuraldan önceki ve sonraki prompt | 15/15 ve 8/15 |
+| `27-content-final-prompt.txt` | Tarih kuralı eklenmiş son prompt: tarihli brief x 15, bütün set x 3, "son 90 gün" brief'i x 20 | 15/15, 47/48, 19/20 |
+| `28-content-prompt-log.jsonl` | 25-27 sırasındaki log | 161 çağrı |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 
@@ -53,7 +57,9 @@ Beklenen cevaplar modele sorulmadan önce elle yazıldı: [`segment_cases.json`]
 - "En çok harcayan 100 müşteri" (1): "en az 1 TL harcayan" koşuluyla değiştirdi ve bildirdi.
 - "İstanbul dışında" (1): kural doğru, ama gereksiz uyarı verdi ve kitlenin genişlediği söylendi.
 
-**Düzenlenen kural (22, 23):** Brief "sepetinde ürün bırakanlar" derken kural "alışveriş yapanlar" olarak değiştirildiğinde, yalnızca brief'i gören model 3 denemenin 3'ünde de sepeti olmayan kişilere "sepetinizdeki ürünler" yazdı. Kuralı da görünce hiç yazmadı. Şehir değişikliğinde fark çıkmadı: model iki durumda da `{{city}}` kullandı. Görülen ama ölçülmeyen bir kusur: `{{city}}'da` gibi ekler her şehre uymuyor (İzmir'da). Bu 54 çağrı yaklaşık 0,02 dolar tuttu.
+**Düzenlenen kural (22, 23):** Brief "sepetinde ürün bırakanlar" derken kural "alışveriş yapanlar" olarak değiştirildiğinde, yalnızca brief'i gören model 3 denemenin 3'ünde de sepeti olmayan kişilere "sepetinizdeki ürünler" yazdı. Kuralı da görünce hiç yazmadı. Şehir değişikliğinde fark çıkmadı: model iki durumda da `{{city}}` kullandı. Görülen bir kusur: `{{city}}'da` gibi ekler her şehre uymuyor (İzmir'da); sonraki koşularda ölçülüp düzeltildi. Bu 54 çağrı yaklaşık 0,02 dolar tuttu.
+
+**Ekler ve tarihler (25-27):** Eval artık değişkene bitişik Türkçe ekleri de hata sayıyor. Bunu yasaklayan prompt başka bir şeyi bozdu: "15 Ocak gecesi biter" brief'i 15 denemenin 7'sinde "bu gece 24:00'te biter" oldu. Eski prompt da çoğu metinde "Son gece!" diyordu. Model mesajın ne zaman gideceğini bilmediği için tarihleri brief'teki gibi yazması istendi ve hata kayboldu. Kalan iki hata: bir metinde "son 90 gün" ölçütü müşteriye söylendi (son prompt'la 23 denemede 1), bir metnin dilini de basit kelime sayımımız tanıyamadı. Bu 161 çağrı yaklaşık 0,06 dolar tuttu.
 
 **Sınırlar:** Set küçük ve brief'leri bu projeyi yazan kişi/araç hazırladı; gerçek pazarlamacı brief'leri daha dağınık olabilir. 3 tekrar, nadir hataları göstermeye yetmez. "Aldı" ifadesinin sepete çevrilmesi (aşağıda) bu koşularda hiç görülmedi.
 

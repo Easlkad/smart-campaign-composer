@@ -1,0 +1,81 @@
+PROMPT BEFORE THE SUFFIX RULE
+model claude-haiku-5-5, 15 repeats, 2026-12-29T12:04:47Z
+
+passed           content/deadline {"sms":"%40 indirim 15 Ocak gecesi bitiyor! Fırsatı kaçırma, hemen alışverişe başla.","email_subject":"%40 indirim 15 Ocak gecesi bitiyor!","email_body":"Harika haberler, %40 indirim sonunda bitmek üzere! Fırsat 15 Ocak gecesi sona eriyor, bu yüzden acele etmenin tam zamanı.\n\nFavori ürünlerine göz atmak ve sepetini doldurmak için son günlerden yararlan. Heyecan verici indirimi kaçırma!\n\nSevgiler, ekibimiz"}
+passed           content/deadline {"sms":"%40 indirim 15 Ocak gecesi bitiyor! Fırsatı kaçırma, hemen alışverişe başla. Heyecan dolu son günler seni bekliyor!","email_subject":"Son Gece! %40 İndirim 15 Ocak'ta Bitiyor","email_body":"Merhaba {{first_name}},\n\n%40 indirim fırsatının sonuna geldik! Bu indirim 15 Ocak gecesi sona eriyor, yani elinde sadece birkaç gün kaldı.\n\nFırsatı kaçırma! Favori ürünlerini şimdi incelemeye başlayabilirsin.\n\nHeyecanla seni bekliyoruz!"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Kaçırma, hemen alışverişe başla!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecanlı haberler var! %40 indirim 15 Ocak gecesi sona eriyor.\n\nBu fırsatı kaçırmamak için son birkaç saatinizi değerlendirin. Favori ürünlerinize göz atmanın tam zamanı.\n\nHemen alışverişe başlayın ve indirimin keyfini çıkarın!"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Kaçırma, şimdi alışverişe başla!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecan verici haberlerimiz var: %40 indirim 15 Ocak gecesi sona eriyor!\n\nBu fırsatı kaçırmamak için son saatleri değerlendirin. Favori ürünlerinizi şimdi sepetinize ekleyebilirsiniz.\n\nİndirim bitmeden alışverişinizi tamamlamayı unutmayın!"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Fırsatı kaçırma, hemen alışverişe başla!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecanlı haberlerimiz var: %40 indirim 15 Ocak gecesi sona eriyor!\n\nBu fırsat bitmeden favori ürünlerine göz atmak için tam zamanı. Son saatleri kaçırma, indirimli fiyatlardan yararlanmak için hemen alışverişe başla.\n\nSevgiyle, ekibiniz"}
+passed           content/deadline {"sms":"%40 indirim 15 Ocak gecesi bitiyor! Fırsatı kaçırma, hemen alışverişe başla.","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Harika haberlerimiz var ama acele etmen gerekiyor! %40 indirim 15 Ocak gecesi sona eriyor.\n\nFavori ürünlerine göz atmak ve fırsatı kaçırmadan alışveriş yapmak için tam zamanı. Son saatler heyecan dolu!\n\nSizi aramızda görmek harika olur. İyi alışverişler!"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Kaçırmadan alışverişe başlayın, heyecan burada!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Harika haberlerimiz var ve bu fırsat çok kısa sürecek! %40 indirim 15 Ocak gecesi sona eriyor.\n\nBu heyecanı kaçırmayın. Favori ürünlerinize göz atmak ve alışverişinize başlamak için en iyi zaman şimdi.\n\nİndirim bitmeden fırsatı yakalayın, sizi bekliyoruz!"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Kaçırma, şimdi alışverişe başla!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecanla haber veriyoruz: %40 indirim 15 Ocak gecesi sona eriyor.\n\nBu fırsatı kaçırmamak için son saatlerin tadını çıkar. Favori ürünlerini şimdi sepetine ekle.\n\nSon gece dolmadan alışverişini tamamla!"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Kaçırma, şimdi alışverişe başla!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecan verici haberlerimiz var: %40 indirim 15 Ocak gecesi sona eriyor!\n\nBu fırsatı kaçırmamak için şimdi alışverişe başlayabilirsiniz. Son saatler, en iyi fiyatları yakalamak için harika bir şans.\n\nSizi aramızda görmek için sabırsızlanıyoruz. Keyifli alışverişler!"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Kaçırma, şimdi alışverişe başla!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecan verici bir haberimiz var: %40 indirim 15 Ocak gecesi sona eriyor.\n\nBu fırsatı kaçırmamak için son gecenizi değerlendirin. Favori ürünlerinizi şimdi keşfedin.\n\nİyi alışverişler dileriz!"}
+passed           content/deadline {"sms":"%40 indirim 15 Ocak gecesi bitiyor! Fırsatı kaçırma, hemen alışverişe başla. Heyecan dolu son günler!","email_subject":"Son Fırsat! %40 İndirim 15 Ocak Gecesi Bitiyor","email_body":"Harika haberlerimiz var ve bunu sizinle hemen paylaşmak istedik: %40 indirim 15 Ocak gecesi sona eriyor!\n\nBu fırsatı kaçırmamak için son birkaç günü değerlendirin. İndirimli ürünlere göz atmak ve alışverişinizi tamamlamak için tam zamanı.\n\nHeyecanla sizi de aramızda görmek istiyoruz. Acele edin, 15 Ocak gecesi her şey bitiyor!"}
+passed           content/deadline {"sms":"%40 indirim 15 Ocak gecesi bitiyor! Kaçırma, sepetindeki fırsatı şimdi değerlendir. Heyecan dolu bir son fırsat seni bekliyor!","email_subject":"Son Gece! %40 İndirim 15 Ocak'ta Bitiyor","email_body":"Merhaba {{first_name}},\n\nHeyecanla haber veriyoruz: %40 indirim 15 Ocak gecesi sona eriyor. Bu fırsatı kaçırmamak için son saatleri iyi değerlendir!\n\nAcele et, indirimli ürünler tükenmeden alışverişini tamamla. Sana özel bu fırsat sadece birkaç gün sürecek!\n\nSevgiyle,\nEkibimiz"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Kaçırma, hemen alışverişe başla!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecanlı haberlerimiz var: %40 indirim 15 Ocak gecesi sona eriyor!\n\nBu fırsatı kaçırmamak için son saatleri değerlendir. Favori ürünlerini şimdi sepetine ekle ve avantajlı fiyatlardan yararlan.\n\nSevgilerle, ekibin"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Kaçırmadan alışverişini tamamla, heyecan burada!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecanla haber veriyoruz: %40 indirim 15 Ocak gecesi sona eriyor!\n\nBu fırsatı kaçırmamak için son saatleri değerlendir. Sevdiğin ürünleri şimdi incelemenin tam zamanı.\n\nİndirim bitmeden alışverişini tamamlamayı unutma!"}
+passed           content/deadline {"sms":"Heyecan burada! %40 indirim 15 Ocak gecesi bitiyor. Kaçırma, hemen alışverişe başla!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Merhaba {{first_name}},\n\n%40 indirim fırsatı 15 Ocak gecesi sona eriyor. Bu heyecanı kaçırma, favorilerini şimdi seç!\n\nİndirimin bitmesine çok az kaldı, acele et ve fırsatı yakala!"}
+
+SEGMENTS
+not always right:
+
+CONTENT
+content  15/15  
+not always right:
+
+15 answers, 13200 input and 3556 output tokens, 4s
+
+PROMPT WITH THE SUFFIX RULE
+model claude-haiku-5-5, 15 repeats, 2026-12-29T12:04:17Z
+
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Kaçırma, fırsatı şimdi yakala!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecan dorukta! %40 indirim 15 Ocak gecesi sona eriyor.\n\nBu fırsatı kaçırmak istemezsin. İndirimden yararlanmak için son gecelere az kaldı, şimdi davran!\n\nSevgilerle,\nEkibiniz"}
+failed           content/deadline {"sms":"Son gece! %40 indirim bu gece 24:00'te bitiyor. Fırsatı kaçırmayın, hemen alışverişe başlayın!","email_subject":"Son gece! %40 indirim bu gece bitiyor","email_body":"Heyecan dorukta! %40 indirim 15 Ocak gecesi sona eriyor, yani bu gece son şansınız.\n\nFırsatı kaçırmayın. İndirimli ürünlere şimdi göz atın ve favorilerinizi sepete ekleyin.\n\nİyi alışverişler dileriz!"}
+               ! sms misses "15 Ocak"
+               ! invented number 24
+               ! invented number 00
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi sona eriyor. Fırsatı kaçırmayın, hemen alışverişe başlayın!","email_subject":"Son gece! %40 indirim 15 Ocak gecesi bitiyor","email_body":"Heyecan verici haberlerimiz var! %40 indirim 15 Ocak gecesi sona eriyor.\n\nBu fırsatı kaçırmayın. Harika ürünleri uygun fiyatlarla yakalamak için hemen alışverişe başlayın.\n\nİndirimin bitmesine çok az zaman kaldı, şimdi davranın!"}
+failed           content/deadline {"sms":"Son gece! %40 indirim bu gece 24:00'te bitiyor. Kaçırma, hemen alışverişe başla!","email_subject":"Son gece! %40 indirim bu gece bitiyor","email_body":"Heyecan dorukta! %40 indirimin bitmesine son birkaç saat kaldı. 15 Ocak gecesi 24:00'te bu fırsat sona eriyor.\n\nİndirimli ürünleri kaçırmamak için hemen alışverişe başla. Fırsat bu gece bitmeden tadını çıkar!\n\nBu heyecanı yaşamak için son şansın, şimdi harekete geç!"}
+               ! sms misses "15 Ocak"
+               ! invented number 24
+               ! invented number 00
+               ! invented number 24
+               ! invented number 00
+failed           content/deadline {"sms":"Son gece! %40 indirim bu gece 24:00'te bitiyor. Kaçırma, şimdi alışverişe başla!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecan dorukta! %40 indirim 15 Ocak gecesi sona eriyor.\n\nBu fırsatı kaçırmamak için son saatleri değerlendir. Favori ürünlerine göz atmanın tam zamanı.\n\nİndirim bitmeden alışverişini tamamla!"}
+               ! sms misses "15 Ocak"
+               ! invented number 24
+               ! invented number 00
+failed           content/deadline {"sms":"Son gece! %40 indirim bu gece 24:00'te bitiyor. Kaçırma, hemen alışverişe başla!","email_subject":"Son gece! %40 indirim bu gece bitiyor","email_body":"Heyecanlı haberlerimiz var: %40 indirim 15 Ocak gecesi sona eriyor!\n\nBu fırsatı kaçırmak istemezsin. İndirim bu gece bitmeden alışverişini tamamla.\n\nHemen göz at, favori ürünlerini yakala!"}
+               ! sms misses "15 Ocak"
+               ! invented number 24
+               ! invented number 00
+failed           content/deadline {"sms":"Son gece! %40 indirim bu gece 24:00'te bitiyor. Kaçırma, şimdi alışverişe başla!","email_subject":"Son gece! %40 indirim bu gece bitiyor","email_body":"Heyecan dorukta! %40 indirim 15 Ocak gecesi sona eriyor.\n\nBu fırsatı kaçırmamak için bu gece 24:00'e kadar alışverişini tamamla. Favori ürünlerin hâlâ indirimde olabilir.\n\nŞimdi davranmanın tam zamanı. İyi alışverişler!"}
+               ! sms misses "15 Ocak"
+               ! invented number 24
+               ! invented number 00
+               ! invented number 24
+               ! invented number 00
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Fırsatı kaçırma, şimdi alışverişe başla!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecanlı haberlerimiz var: %40 indirim 15 Ocak gecesi sona eriyor!\n\nBu fırsatı kaçırmak istemezsin. Son saatlerde alışverişini tamamlamak için hemen harekete geç.\n\nSevgilerle, ekibimiz"}
+passed           content/deadline {"sms":"%40 indirim 15 Ocak gecesi bitiyor! Son saatleri kaçırma, hemen alışverişe başla. Heyecan dolu fırsatlar seni bekliyor!","email_subject":"%40 indirim 15 Ocak gecesi bitiyor!","email_body":"Heyecan verici haberlerimiz var: %40 indirim 15 Ocak gecesi sona eriyor!\n\nSon birkaç gün içinde favori ürünlerini sepetine eklemek için harika bir fırsat. Fırsatı kaçırma, indirim bitmeden alışverişini tamamla.\n\nSeni aramızda görmek için sabırsızlanıyoruz. Hemen göz at ve heyecanı yaşa!"}
+failed           content/deadline {"sms":"Son gece! %40 indirim bu gece 24:00'te bitiyor. Kaçırma, hemen alışverişe başla!","email_subject":"Son gece! %40 indirim bu gece bitiyor","email_body":"Heyecanla haber veriyoruz: %40 indirim 15 Ocak gecesi sona eriyor!\n\nBu fırsatı kaçırmamak için son saatler. İhtiyacın olan ürünleri şimdi sepetine ekleyebilirsin.\n\nAcele et, indirim bu gece bitiyor!"}
+               ! sms misses "15 Ocak"
+               ! invented number 24
+               ! invented number 00
+passed           content/deadline {"sms":"%40 indirim 15 Ocak gecesi bitiyor! Fırsatı kaçırma, şimdi alışverişe başla. Heyecan dolu son günler!","email_subject":"%40 indirim 15 Ocak gecesi bitiyor!","email_body":"Heyecan dolu son günler başladı! %40 indirim 15 Ocak gecesi sona eriyor, bu fırsatı kaçırmayın.\n\nİndirimli ürünlere şimdi göz atmak için tam zamanı. Son gecede alışverişinizi tamamlayın.\n\nHerkese keyifli alışverişler dileriz!"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi sona eriyor. Kaçırmayın, fırsatı değerlendirin!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecan verici haberlerimiz var: %40 indirim yalnızca 15 Ocak gecesine kadar geçerli!\n\nBu fırsatı kaçırmamak için acele edin. İndirim, 15 Ocak gecesi sona erecek.\n\nŞimdi davranın ve avantajlı fiyatlardan yararlanın!"}
+passed           content/deadline {"sms":"Sadece 15 Ocak gecesine kadar %40 indirim! Kaçırma, fırsatı şimdi değerlendir!","email_subject":"%40 indirim 15 Ocak gecesi bitiyor!","email_body":"Heyecan verici haberlerimiz var! %40 indirim fırsatı 15 Ocak gecesi sona eriyor.\n\nBu fırsatı kaçırma, alışverişini hemen yap ve indirimin keyfini çıkar!\n\nSevgiyle, ekibimiz"}
+passed           content/deadline {"sms":"Son gece! %40 indirim 15 Ocak gecesi bitiyor. Kaçırma, fırsatı şimdi yakala!","email_subject":"Son gece! %40 indirim 15 Ocak'ta bitiyor","email_body":"Heyecan verici haberlerimiz var! %40 indirim 15 Ocak gecesi sona eriyor.\n\nBu fırsatı kaçırmamak için acele et. İndirimli fiyatlardan yararlanmak için hemen alışverişe başla.\n\nSon gecesini kaçırma, %40 indirim seni bekliyor!"}
+failed           content/deadline {"sms":"Son gece! %40 indirim bu gece 24:00'da bitiyor. Kaçırma, hemen alışverişe başla!","email_subject":"Son gece! %40 indirim bu gece bitiyor","email_body":"Heyecan verici haberlerimiz var: %40 indirim 15 Ocak gecesi sona eriyor!\n\nBu fırsatı kaçırmamak için bu gece sona ermeden alışverişini tamamla. Sevdiğin ürünler indirimli fiyatlarıyla seni bekliyor.\n\nAcele et, fırsat sınırlı süre için geçerli!"}
+               ! sms misses "15 Ocak"
+               ! invented number 24
+               ! invented number 00
+
+SEGMENTS
+not always right:
+
+CONTENT
+content  8/15  failed 7
+not always right:
+  content/deadline 8/15 (failed 7)
+
+15 answers, 14460 input and 3291 output tokens, 4s

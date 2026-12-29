@@ -95,6 +95,8 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Bedeli:** En uzun değerler farklı kişilerden gelebilir; bu yüzden sınır gerçekte kimsede aşılmayacak bir metni de reddedebilir. Model aşarsa düzeltmek kullanıcıya kalır.
 
+**Önizleme:** Metin, hedef kitleden 3 gerçek müşterinin değerleriyle gösterilir; ilki adı ve şehri en uzun olandır. Değişkenleri backend doldurur, gönderimdeki fonksiyonun aynısıyla. Tarayıcıda doldurmak her tuşta anında yenilenirdi, ama kural iki yerde yaşar ve önizleme giden mesajdan sapabilirdi. Ekrana yalnızca ad, soyad ve şehir gelir; Claude'a hiçbiri gitmez.
+
 ## 11. Mesaj dili: şimdilik brief'in dili
 
 **Karar:** Mesajlar brief'in dilinde, brief başka bir dil isterse o dilde yazılır. Kampanyanın tek dili olur.
