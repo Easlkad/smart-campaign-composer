@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push makes the older run of the same branch pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make test
+
+  # There is no .env file here, just like after a fresh clone.
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start everything and wait until it is healthy
+        run: docker compose up --build --detach --wait --wait-timeout 300
+      - name: Ask for an audience through the web server
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:18080/api/info | grep '"llm":"mock"'
+          curl --fail --silent --show-error http://127.0.0.1:18080/api/segments/compose \
+            --data '{"brief":"Yeni sezonu tüm müşterilere duyur"}' | grep '"total":5000'
+      - name: Show the logs
+        if: failure()
+        run: docker compose ps --all && docker compose logs --no-color
