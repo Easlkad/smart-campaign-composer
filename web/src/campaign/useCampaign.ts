@@ -131,7 +131,12 @@ export function useCampaign() {
     }
   }
 
-  onScopeDispose(clear)
+  // Whoever leaves the page has seen the last edit on the screen, so it is
+  // still sent. A save that is already running takes it along.
+  onScopeDispose(() => {
+    clearTimeout(saveTimer)
+    void save()
+  })
 
   return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, approve, retry, clear }
 }

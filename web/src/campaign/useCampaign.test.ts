@@ -167,3 +167,13 @@ test('a retried creation uses the origin of the edited rule', async () => {
   await campaign.retry({ mayApprove: true })
   assert.equal(server.campaign?.unsupported.length, 1)
 })
+
+test('an edit is still saved after the page was left', async () => {
+  const scope = effectScope()
+  const campaign = scope.run(useCampaign)!
+  await campaign.create(origin, draft('a'))
+  campaign.saveSoon(draft('b'))
+  scope.stop()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(server.campaign?.content.sms, 'b')
+})
