@@ -3,7 +3,7 @@ import { onScopeDispose, ref, shallowRef } from 'vue'
 import { checkContent, composeContent, type Campaign } from '../api/content.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import type { Rule } from '../segment/rule.ts'
-import type { Content, ContentDraft, ContentProgress, FieldName, FieldSize } from './content.ts'
+import type { Content, ContentDraft, ContentProgress, FieldName, FieldSize, Preview } from './content.ts'
 
 const checkDelayMs = 300
 
@@ -16,6 +16,8 @@ export function useContentDraft() {
   const sizes = ref<Partial<Record<FieldName, FieldSize>>>({})
   /** The backend's review of the current texts, undefined until it arrives. */
   const review = shallowRef<ContentDraft>()
+  /** Stays on the screen while an edited text is being checked. */
+  const previews = shallowRef<Preview[]>([])
   const error = ref('')
   /** Whether the marketer has changed the texts of the model. */
   const edited = ref(false)
@@ -44,6 +46,7 @@ export function useContentDraft() {
     texts.value = emptyContent()
     sizes.value = {}
     review.value = undefined
+    previews.value = []
     error.value = ''
     edited.value = false
     forOldRule.value = false
@@ -131,11 +134,12 @@ export function useContentDraft() {
   function showReview(draft: ContentDraft) {
     review.value = draft
     sizes.value = draft.sizes
+    previews.value = draft.previews
   }
 
   onScopeDispose(stopRequest)
 
-  return { phase, texts, sizes, review, error, edited, forOldRule, write, restore, edit, changeRule, clear }
+  return { phase, texts, sizes, review, previews, error, edited, forOldRule, write, restore, edit, changeRule, clear }
 }
 
 function emptyContent(): Content {

@@ -8,6 +8,7 @@ import { useCampaign } from './campaign/useCampaign.ts'
 import ApprovalPanel from './components/ApprovalPanel.vue'
 import BriefForm from './components/BriefForm.vue'
 import ContentEditor from './components/ContentEditor.vue'
+import MessagePreview from './components/MessagePreview.vue'
 import ProgressPanel from './components/ProgressPanel.vue'
 import SaveError from './components/SaveError.vue'
 import SegmentSummary from './components/SegmentSummary.vue'
@@ -181,6 +182,11 @@ function mayDiscardEdits(): boolean {
       :writing="phase === 'writing'"
       :locked="approved"
       @edit="editContent"
+    />
+    <MessagePreview
+      v-if="content.previews.value.length > 0"
+      :previews="content.previews.value"
+      :outdated="content.review.value === undefined"
     />
     <p v-if="content.error.value" class="notice notice-danger" role="alert">{{ content.error.value }}</p>
 

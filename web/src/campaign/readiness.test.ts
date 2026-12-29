@@ -10,6 +10,7 @@ const review: ContentDraft = {
   sms_size: { encoding: 'GSM-7', parts: 1 },
   problems: [],
   warnings: [],
+  previews: [],
 }
 const finished = { review, upToDate: true, failed: false, editing: false, briefChanged: false }
 

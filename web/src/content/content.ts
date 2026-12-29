@@ -26,6 +26,14 @@ export interface ContentProgress extends FieldSize {
   text: string
 }
 
+/** The texts as one customer would receive them. */
+export interface Preview {
+  first_name: string
+  last_name: string
+  city: string
+  content: Content
+}
+
 export interface ContentDraft {
   content: Content
   sizes: Record<FieldName, FieldSize>
@@ -34,4 +42,5 @@ export interface ContentDraft {
   problems: Problem[]
   /** Warnings only ask for attention. */
   warnings: Problem[]
+  previews: Preview[]
 }
