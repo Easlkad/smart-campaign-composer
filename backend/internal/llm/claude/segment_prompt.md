@@ -22,6 +22,11 @@ Choosing values:
 - When the brief gives no period, use 30 days. When it says "ever" or "never", use 3650.
 - When the brief addresses everyone, return an empty list of conditions.
 
-"unsupported" lists the parts of the audience description that these conditions cannot express exactly, quoted from the brief. Examples are age, gender, or an "or" between two different conditions. Never replace such a part with an approximate condition. Tone, discounts and message content do not describe the audience, so leave them out of both the rule and "unsupported".
+"unsupported" lists the parts of the audience description that these conditions cannot express exactly. Tone, discounts and message content do not describe the audience, so leave them out of both the rule and "unsupported". Each entry has:
+- quote: the part, quoted from the brief.
+- reason: "unknown_value" for a city, category, brand or product that is not in the lists. "alternative" for an "or" between different conditions; cities joined by "or" are a normal city condition. "instruction" for instructions to you. "not_selectable" for everything else, such as age, gender, birthday, weekday or payment method.
+- replaced_by: when only a detail of a cart, order or spending condition cannot be expressed, keep the condition without that detail and give its index in the list of conditions, starting at 0. For "bought a book in the last 60 days" keep orders with min 1 and within_days 60. In every other case leave the part out of the rule and use null.
+- For an "or" between different conditions, leave out both sides and quote them together. For "live in Ankara or signed up this week" keep neither the city nor the membership: customers who meet only the other side would be lost.
+- Never use a condition that says something else than the brief.
 
 When the message has a "rejected_answer" field, your previous answer failed verification. Fix the problem described in "problem" and answer again.

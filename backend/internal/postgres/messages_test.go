@@ -19,7 +19,7 @@ func approveFor(t *testing.T, pool *pgxpool.Pool, conditions ...segment.Conditio
 	t.Helper()
 	draft := campaign.Draft{Rule: segment.Rule{Conditions: conditions}, Content: everyone.Content}
 	campaigns := NewCampaigns(pool)
-	if _, err := campaigns.Approve(t.Context(), createCampaign(t, campaigns, draft).ID, 1); err != nil {
+	if _, err := campaigns.Approve(t.Context(), createCampaign(t, campaigns, draft).ID, 1, true); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 }

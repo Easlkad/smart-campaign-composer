@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	validAnswer   = `{"rule":{"conditions":[{"type":"city","cities":["istanbul"]}]},"unsupported":["hava durumu"]}`
+	validAnswer   = `{"rule":{"conditions":[{"type":"city","cities":["istanbul"]}]},"unsupported":[{"quote":"hava durumu","reason":"not_selectable","replaced_by":null}]}`
 	unknownCity   = `{"rule":{"conditions":[{"type":"city","cities":["Atlantis"]}]},"unsupported":[]}`
+	unknownReason = `{"rule":{"conditions":[]},"unsupported":[{"quote":"x","reason":"because","replaced_by":null}]}`
 	missingRule   = `{"unsupported":[]}`
 	missingList   = `{"rule":{"conditions":[]}}`
 	injectedField = `{"rule":{"conditions":[]},"unsupported":[],"sql":"DROP TABLE customers"}`
@@ -48,7 +49,7 @@ func TestComposeReturnsAVerifiedRule(t *testing.T) {
 	}
 	want := SegmentProposal{
 		Rule:        segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"İstanbul"}}}},
-		Unsupported: []string{"hava durumu"},
+		Unsupported: []segment.Gap{{Quote: "hava durumu", Reason: segment.NotSelectable, Effect: segment.Wider}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -74,7 +75,7 @@ func TestComposeAsksForACorrection(t *testing.T) {
 }
 
 func TestComposeGivesUpAfterASecondBadAnswer(t *testing.T) {
-	for _, badAnswer := range []string{unknownCity, missingRule, missingList, injectedField, "not json"} {
+	for _, badAnswer := range []string{unknownCity, unknownReason, missingRule, missingList, injectedField, "not json"} {
 		model := &scriptedModel{answers: []string{badAnswer, badAnswer}}
 
 		_, err := NewSegmentComposer(model, fixedVocabulary{}).Compose(t.Context(), "brief")

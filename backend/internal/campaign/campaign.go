@@ -15,6 +15,7 @@ var (
 	ErrAlreadyApproved = errors.New("the campaign is already approved")
 	ErrInvalidContent  = errors.New("the content has problems")
 	ErrNoRecipients    = errors.New("nobody in the segment may be contacted")
+	ErrGapsNotAccepted = errors.New("parts of the brief are not covered, which must be accepted first")
 	ErrUnclearSegment  = errors.New("the brief was not understood, so the rule selects everyone by accident")
 )
 
@@ -28,7 +29,7 @@ type Draft struct {
 type Origin struct {
 	Brief string `json:"brief"`
 	// Unsupported lists the parts of the brief that the rule cannot express.
-	Unsupported []string `json:"unsupported"`
+	Unsupported []segment.Gap `json:"unsupported"`
 }
 
 type Campaign struct {
@@ -39,6 +40,8 @@ type Campaign struct {
 	Version    int        `json:"version"`
 	CreatedAt  time.Time  `json:"created_at"`
 	ApprovedAt *time.Time `json:"approved_at"`
+	// GapsAccepted is true when the approval has accepted the unsupported parts.
+	GapsAccepted bool `json:"gaps_accepted"`
 	// Messages stays empty until the approval.
 	Messages MessageCount `json:"messages"`
 }

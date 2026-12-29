@@ -20,7 +20,10 @@ var everyone = campaign.Draft{
 
 func createCampaign(t *testing.T, campaigns *Campaigns, draft campaign.Draft) campaign.Campaign {
 	t.Helper()
-	created, err := campaigns.Create(t.Context(), campaign.Origin{Brief: "brief", Unsupported: []string{"kadın"}}, draft)
+	created, err := campaigns.Create(t.Context(), campaign.Origin{Brief: "brief", Unsupported: []segment.Gap{
+		{Quote: "kadın", Reason: segment.NotSelectable, Effect: segment.Wider},
+		{Quote: "kitap", Reason: segment.UnknownValue, ReplacedBy: new(0), Effect: segment.Narrower},
+	}}, draft)
 	if err != nil {
 		t.Fatalf("create campaign: %v", err)
 	}
@@ -67,10 +70,10 @@ func TestUpdateNeedsTheCurrentVersion(t *testing.T) {
 	if _, err := campaigns.Update(t.Context(), created.ID, 1, everyone); !errors.Is(err, campaign.ErrVersionConflict) {
 		t.Errorf("old version: got error %v, want %v", err, campaign.ErrVersionConflict)
 	}
-	if _, err := campaigns.Approve(t.Context(), created.ID, 1); !errors.Is(err, campaign.ErrVersionConflict) {
+	if _, err := campaigns.Approve(t.Context(), created.ID, 1, true); !errors.Is(err, campaign.ErrVersionConflict) {
 		t.Errorf("approve old version: got error %v, want %v", err, campaign.ErrVersionConflict)
 	}
-	if _, err := campaigns.Approve(t.Context(), created.ID, 2); err != nil {
+	if _, err := campaigns.Approve(t.Context(), created.ID, 2, true); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	if _, err := campaigns.Update(t.Context(), created.ID, 2, everyone); !errors.Is(err, campaign.ErrAlreadyApproved) {
@@ -88,7 +91,7 @@ func TestSimultaneousApprovalsQueueEachMessageOnce(t *testing.T) {
 	errs := make([]error, requests)
 	var group sync.WaitGroup
 	for i := range requests {
-		group.Go(func() { results[i], errs[i] = campaigns.Approve(t.Context(), created.ID, 1) })
+		group.Go(func() { results[i], errs[i] = campaigns.Approve(t.Context(), created.ID, 1, true) })
 	}
 	group.Wait()
 
@@ -98,7 +101,7 @@ func TestSimultaneousApprovalsQueueEachMessageOnce(t *testing.T) {
 		if errs[i] != nil {
 			t.Fatalf("request %d: %v", i, errs[i])
 		}
-		if results[i].Messages != want || !results[i].ApprovedAt.Equal(*results[0].ApprovedAt) {
+		if results[i].Messages != want || !results[i].GapsAccepted || !results[i].ApprovedAt.Equal(*results[0].ApprovedAt) {
 			t.Errorf("request %d: got %+v approved at %v", i, results[i].Messages, results[i].ApprovedAt)
 		}
 	}
@@ -117,7 +120,7 @@ func TestApprovalWithoutRecipientsLeavesTheDraft(t *testing.T) {
 	draft.Rule = segment.Rule{Conditions: []segment.Condition{segment.Membership{Days: segment.AtLeast(3000)}}}
 	created := createCampaign(t, campaigns, draft)
 
-	if _, err := campaigns.Approve(t.Context(), created.ID, 1); !errors.Is(err, campaign.ErrNoRecipients) {
+	if _, err := campaigns.Approve(t.Context(), created.ID, 1, true); !errors.Is(err, campaign.ErrNoRecipients) {
 		t.Errorf("got error %v, want %v", err, campaign.ErrNoRecipients)
 	}
 	got, err := campaigns.Get(t.Context(), created.ID)

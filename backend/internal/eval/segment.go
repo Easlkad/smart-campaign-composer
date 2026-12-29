@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/segment"
@@ -29,14 +28,23 @@ type SegmentCase struct {
 
 type ExpectedSegment struct {
 	segment.Rule
-	// Unsupported holds a part of each phrase that must be reported.
-	Unsupported []string
+	Unsupported []ExpectedGap
+}
+
+// ExpectedGap must be reported in the words of the brief.
+type ExpectedGap struct {
+	// Phrase is contained in the quote.
+	Phrase string `json:"phrase"`
+	// Reason is empty when several are fine.
+	Reason segment.GapReason `json:"reason"`
+	// ReplacedBy is an index into the expected conditions.
+	ReplacedBy *int `json:"replaced_by"`
 }
 
 func (e *ExpectedSegment) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Conditions  json.RawMessage `json:"conditions"`
-		Unsupported []string        `json:"unsupported"`
+		Unsupported []ExpectedGap   `json:"unsupported"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
@@ -65,7 +73,7 @@ func (c SegmentCase) judge(proposal compose.SegmentProposal, err error) Verdict 
 		return NoAnswer
 	}
 	for _, expected := range c.Accept {
-		if !sameRule(expected.Rule, proposal.Rule) || !reportsAll(expected.Unsupported, proposal.Unsupported) {
+		if !sameRule(expected.Rule, proposal.Rule) || !expected.gapsAreIn(proposal) {
 			continue
 		}
 		if len(expected.Unsupported) == 0 && len(proposal.Unsupported) > 0 {
@@ -87,18 +95,38 @@ func sameRule(a, b segment.Rule) bool {
 func canonical(rule segment.Rule) []string {
 	conditions := []string{}
 	for _, condition := range rule.Conditions {
-		if city, ok := condition.(segment.City); ok {
-			city.Cities = slices.Sorted(slices.Values(city.Cities))
-			condition = city
-		}
-		encoded, _ := json.Marshal(condition)
-		conditions = append(conditions, condition.Type()+string(encoded))
+		conditions = append(conditions, canonicalCondition(condition))
 	}
 	slices.Sort(conditions)
 	return conditions
 }
 
-func reportsAll(phrases, reported []string) bool {
-	all := strings.Join(reported, "\n")
-	return !slices.ContainsFunc(phrases, func(phrase string) bool { return !turkish.ContainsFold(all, phrase) })
+func canonicalCondition(condition segment.Condition) string {
+	if city, ok := condition.(segment.City); ok {
+		city.Cities = slices.Sorted(slices.Values(city.Cities))
+		condition = city
+	}
+	encoded, _ := json.Marshal(condition)
+	return condition.Type() + string(encoded)
+}
+
+func (e ExpectedSegment) gapsAreIn(proposal compose.SegmentProposal) bool {
+	for _, expected := range e.Unsupported {
+		isReported := slices.ContainsFunc(proposal.Unsupported, func(gap segment.Gap) bool {
+			return turkish.ContainsFold(gap.Quote, expected.Phrase) &&
+				(expected.Reason == "" || expected.Reason == gap.Reason) &&
+				replacement(e.Rule, expected.ReplacedBy) == replacement(proposal.Rule, gap.ReplacedBy)
+		})
+		if !isReported {
+			return false
+		}
+	}
+	return true
+}
+
+func replacement(rule segment.Rule, index *int) string {
+	if index == nil {
+		return ""
+	}
+	return canonicalCondition(rule.Conditions[*index])
 }

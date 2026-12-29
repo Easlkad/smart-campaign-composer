@@ -12,7 +12,7 @@ import (
 	"smart-campaign-composer/internal/campaign"
 )
 
-const campaignColumns = `id::text, brief, unsupported, rule, sms, email_subject, email_body, version, created_at, approved_at`
+const campaignColumns = `id::text, brief, unsupported, rule, sms, email_subject, email_body, version, created_at, approved_at, gaps_accepted`
 
 // Campaigns implements campaign.Store.
 type Campaigns struct {
@@ -106,14 +106,14 @@ func (c *Campaigns) explainMissedUpdate(ctx context.Context, id string) error {
 
 // Approve marks the campaign and queues its messages in one transaction, so
 // there is never an approved campaign without messages or the other way round.
-func (c *Campaigns) Approve(ctx context.Context, id string, version int) (campaign.Campaign, error) {
+func (c *Campaigns) Approve(ctx context.Context, id string, version int, gapsAccepted bool) (campaign.Campaign, error) {
 	campaignID, err := parseID(id)
 	if err != nil {
 		return campaign.Campaign{}, err
 	}
 
 	err = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
-		approved, err := markApproved(ctx, tx, campaignID, version)
+		approved, err := markApproved(ctx, tx, campaignID, version, gapsAccepted)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // Somebody else was faster. The campaign is read below.
 		}
@@ -138,13 +138,13 @@ func (c *Campaigns) Approve(ctx context.Context, id string, version int) (campai
 
 // markApproved locks the row. A second approval waits here for the first one
 // and then finds no draft anymore.
-func markApproved(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, version int) (campaign.Campaign, error) {
+func markApproved(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, version int, gapsAccepted bool) (campaign.Campaign, error) {
 	const query = `
-		UPDATE campaigns SET approved_at = now()
+		UPDATE campaigns SET approved_at = now(), gaps_accepted = $3
 		WHERE id = $1 AND version = $2 AND approved_at IS NULL
 		RETURNING ` + campaignColumns
 
-	return scanCampaign(tx.QueryRow(ctx, query, campaignID, version))
+	return scanCampaign(tx.QueryRow(ctx, query, campaignID, version, gapsAccepted))
 }
 
 func queueMessages(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) error {
@@ -174,7 +174,7 @@ func queueMessages(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) e
 func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
 	err := row.Scan(&c.ID, &c.Brief, &c.Unsupported, &c.Rule, &c.Content.SMS, &c.Content.EmailSubject, &c.Content.EmailBody,
-		&c.Version, &c.CreatedAt, &c.ApprovedAt)
+		&c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted)
 	return c, err
 }
 

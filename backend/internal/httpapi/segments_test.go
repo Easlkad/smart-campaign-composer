@@ -23,7 +23,7 @@ type fakeComposer struct{ err error }
 func (f fakeComposer) Compose(context.Context, string) (compose.SegmentProposal, error) {
 	return compose.SegmentProposal{
 		Rule:        segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"İstanbul"}}}},
-		Unsupported: []string{},
+		Unsupported: []segment.Gap{},
 	}, f.err
 }
 

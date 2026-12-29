@@ -25,7 +25,11 @@ func segmentSchema(vocabulary segment.Vocabulary) schema {
 				condition("membership", schema{"days": rangeSchema()}),
 			)),
 		}),
-		"unsupported": array(schema{"type": "string"}),
+		"unsupported": array(object(schema{
+			"quote":       schema{"type": "string"},
+			"reason":      schema{"type": "string", "enum": segment.GapReasons},
+			"replaced_by": schema{"type": []string{"integer", "null"}},
+		})),
 	})
 }
 

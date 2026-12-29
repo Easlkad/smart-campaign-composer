@@ -19,7 +19,7 @@ type Store interface {
 	Update(ctx context.Context, id string, version int, draft Draft) (Campaign, error)
 	// Approve freezes the campaign and queues its messages. Approving the
 	// same version again changes nothing and returns the campaign.
-	Approve(ctx context.Context, id string, version int) (Campaign, error)
+	Approve(ctx context.Context, id string, version int, gapsAccepted bool) (Campaign, error)
 }
 
 // Audience knows the customers.
@@ -48,6 +48,10 @@ func (s *Service) Create(ctx context.Context, origin Origin, draft Draft) (Campa
 	if err := s.checkRule(ctx, draft.Rule); err != nil {
 		return Campaign{}, err
 	}
+	// The browser sends the gaps back, so they are checked like the rule.
+	if origin.Unsupported, err = segment.ResolveGaps(origin.Unsupported, draft.Rule); err != nil {
+		return Campaign{}, err
+	}
 	return s.store.Create(ctx, origin, draft)
 }
 
@@ -62,8 +66,9 @@ func (s *Service) Update(ctx context.Context, id string, version int, draft Draf
 	return s.store.Update(ctx, id, version, draft)
 }
 
-// Approve accepts exactly the version that the marketer has seen.
-func (s *Service) Approve(ctx context.Context, id string, version int) (Campaign, error) {
+// Approve accepts exactly the version that the marketer has seen. When the
+// rule misses a part of the brief, the marketer must have accepted that.
+func (s *Service) Approve(ctx context.Context, id string, version int, gapsAccepted bool) (Campaign, error) {
 	saved, err := s.store.Get(ctx, id)
 	if err != nil {
 		return Campaign{}, err
@@ -78,6 +83,9 @@ func (s *Service) Approve(ctx context.Context, id string, version int) (Campaign
 	if len(saved.Rule.Conditions) == 0 && len(saved.Unsupported) > 0 {
 		return Campaign{}, ErrUnclearSegment
 	}
+	if len(saved.Unsupported) > 0 && !gapsAccepted {
+		return Campaign{}, ErrGapsNotAccepted
+	}
 
 	longest, err := s.audience.LongestValues(ctx, saved.Rule)
 	if err != nil {
@@ -86,7 +94,7 @@ func (s *Service) Approve(ctx context.Context, id string, version int) (Campaign
 	if err := saved.Content.Validate(longest); err != nil {
 		return Campaign{}, fmt.Errorf("%w: %w", ErrInvalidContent, err)
 	}
-	return s.store.Approve(ctx, id, version)
+	return s.store.Approve(ctx, id, version, gapsAccepted)
 }
 
 func (s *Service) checkRule(ctx context.Context, rule segment.Rule) error {

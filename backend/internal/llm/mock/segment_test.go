@@ -63,7 +63,7 @@ func TestMockReportsABriefItCannotRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !reflect.DeepEqual(got.Unsupported, []string{brief}) {
-		t.Errorf("got unsupported %q, want the whole brief", got.Unsupported)
+	if len(got.Unsupported) != 1 || got.Unsupported[0].Quote != brief {
+		t.Errorf("got unsupported %+v, want the whole brief", got.Unsupported)
 	}
 }

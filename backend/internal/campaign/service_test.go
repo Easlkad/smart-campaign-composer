@@ -31,7 +31,7 @@ func (s *fakeStore) Update(context.Context, string, int, Draft) (Campaign, error
 	return s.saved, nil
 }
 
-func (s *fakeStore) Approve(context.Context, string, int) (Campaign, error) {
+func (s *fakeStore) Approve(context.Context, string, int, bool) (Campaign, error) {
 	s.changes++
 	return s.saved, nil
 }
@@ -77,6 +77,10 @@ func TestInvalidDraftsAreNotSaved(t *testing.T) {
 	if _, err := service.Update(t.Context(), "id", 1, Draft{Rule: unknownCity}); !errors.As(err, &invalidRule) {
 		t.Errorf("update with an unknown city: got error %v", err)
 	}
+	missingCondition := Origin{Brief: "brief", Unsupported: []segment.Gap{{Quote: "x", Reason: segment.Alternative, ReplacedBy: new(5)}}}
+	if _, err := service.Create(t.Context(), missingCondition, Draft{}); !errors.As(err, &invalidRule) {
+		t.Errorf("create with an invalid gap: got error %v", err)
+	}
 	if store.changes != 0 {
 		t.Errorf("got %d changes, want none", store.changes)
 	}
@@ -89,24 +93,31 @@ func TestApprove(t *testing.T) {
 		SMS: strings.Repeat("a", 150) + "{{first_name}}", EmailSubject: "Konu", EmailBody: "Metin",
 	}
 
-	misunderstood := Origin{Unsupported: []string{"kadın"}}
+	withGap := Origin{Unsupported: []segment.Gap{{Quote: "kadın", Reason: segment.NotSelectable}}}
+	cityDraft := Draft{
+		Rule:    segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}},
+		Content: validContent,
+	}
 
 	tests := []struct {
-		name        string
-		saved       Campaign
-		wantErr     error
-		wantChanges int
+		name         string
+		saved        Campaign
+		gapsAccepted bool
+		wantErr      error
+		wantChanges  int
 	}{
-		{"a valid draft", Campaign{Version: 3, Draft: Draft{Content: validContent}}, nil, 1},
-		{"an older version", Campaign{Version: 4, Draft: Draft{Content: validContent}}, ErrVersionConflict, 0},
-		{"a text that is too long for somebody", Campaign{Version: 3, Draft: Draft{Content: tooLong}}, ErrInvalidContent, 0},
-		{"everyone by accident", Campaign{Version: 3, Origin: misunderstood, Draft: Draft{Content: validContent}}, ErrUnclearSegment, 0},
-		{"the same version again", Campaign{Version: 3, ApprovedAt: &approvedAt}, nil, 0},
+		{"a valid draft", Campaign{Version: 3, Draft: Draft{Content: validContent}}, false, nil, 1},
+		{"an older version", Campaign{Version: 4, Draft: Draft{Content: validContent}}, false, ErrVersionConflict, 0},
+		{"a text that is too long for somebody", Campaign{Version: 3, Draft: Draft{Content: tooLong}}, false, ErrInvalidContent, 0},
+		{"everyone by accident", Campaign{Version: 3, Origin: withGap, Draft: Draft{Content: validContent}}, true, ErrUnclearSegment, 0},
+		{"a gap that was not accepted", Campaign{Version: 3, Origin: withGap, Draft: cityDraft}, false, ErrGapsNotAccepted, 0},
+		{"a gap that was accepted", Campaign{Version: 3, Origin: withGap, Draft: cityDraft}, true, nil, 1},
+		{"the same version again", Campaign{Version: 3, ApprovedAt: &approvedAt}, false, nil, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: tt.saved}
-			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", 3)
+			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", 3, tt.gapsAccepted)
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("got error %v, want %v", err, tt.wantErr)
 			}

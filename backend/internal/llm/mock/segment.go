@@ -43,10 +43,10 @@ func (Model) ProposeSegment(_ context.Context, request compose.SegmentRequest) (
 		conditions = append(conditions, segment.Orders{Count: segment.AtMost(0), WithinDays: withinDays})
 	}
 
-	unsupported := []string{}
+	unsupported := []segment.Gap{}
 	if len(conditions) == 0 && !everyoneWords.MatchString(request.Brief) {
 		// No conditions means "everyone", which must never be a guess.
-		unsupported = append(unsupported, request.Brief)
+		unsupported = append(unsupported, segment.Gap{Quote: request.Brief, Reason: segment.NotSelectable})
 	}
 	return json.Marshal(compose.SegmentProposal{
 		Rule:        segment.Rule{Conditions: conditions},

@@ -1,6 +1,7 @@
 package eval
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/seed"
 	"smart-campaign-composer/internal/segment"
+	"smart-campaign-composer/internal/turkish"
 	"smart-campaign-composer/internal/validation"
 )
 
@@ -31,11 +33,20 @@ func TestCasesAreValid(t *testing.T) {
 			if err := expected.Rule.Validate(seed.Vocabulary()); err != nil {
 				t.Errorf("%s: %v", c.Name, err)
 			}
-			if got := c.judge(compose.SegmentProposal{Rule: expected.Rule, Unsupported: expected.Unsupported}, nil); got != Correct {
-				t.Errorf("%s: the expected answer is %s", c.Name, got)
+			var gaps []segment.Gap
+			for _, gap := range expected.Unsupported {
+				if !turkish.ContainsFold(c.Brief, gap.Phrase) {
+					t.Errorf("%s: the brief does not contain %q", c.Name, gap.Phrase)
+				}
+				gaps = append(gaps, segment.Gap{
+					Quote: gap.Phrase, Reason: cmp.Or(gap.Reason, segment.NotSelectable), ReplacedBy: gap.ReplacedBy,
+				})
 			}
-			if !reportsAll(expected.Unsupported, []string{c.Brief}) {
-				t.Errorf("%s: the brief does not contain %q", c.Name, expected.Unsupported)
+			if _, err := segment.ResolveGaps(gaps, expected.Rule); err != nil {
+				t.Fatalf("%s: %v", c.Name, err)
+			}
+			if got := c.judge(compose.SegmentProposal{Rule: expected.Rule, Unsupported: gaps}, nil); got != Correct {
+				t.Errorf("%s: the expected answer is %s", c.Name, got)
 			}
 		}
 	}
@@ -45,7 +56,7 @@ func TestCasesAreValid(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range contents {
-		if len(commonWords[c.Language]) == 0 || !reportsAll(c.Require, []string{c.Brief}) {
+		if len(commonWords[c.Language]) == 0 || slices.ContainsFunc(c.Require, func(fact string) bool { return !strings.Contains(c.Brief, fact) }) {
 			t.Errorf("%s has an unknown language or requires more than the brief says", c.Name)
 		}
 	}
@@ -62,22 +73,29 @@ func TestSegmentVerdicts(t *testing.T) {
 		segment.City{Cities: []string{"Ankara", "İzmir"}}, segment.Orders{Count: segment.AtLeast(1), WithinDays: 31},
 	}}
 	complete := SegmentCase{Accept: []ExpectedSegment{{Rule: ankaraAndOrders}}}
-	withGap := SegmentCase{Accept: []ExpectedSegment{{Rule: ankaraAndOrders, Unsupported: []string{"kadın"}}}}
+	withGap := SegmentCase{Accept: []ExpectedSegment{{Rule: ankaraAndOrders, Unsupported: []ExpectedGap{{Phrase: "kadın", Reason: segment.NotSelectable}}}}}
+	replaced := SegmentCase{Accept: []ExpectedSegment{{Rule: ankaraAndOrders, Unsupported: []ExpectedGap{{Phrase: "kitap", ReplacedBy: new(1)}}}}}
+	gap := func(quote string, reason segment.GapReason, replacedBy *int) []segment.Gap {
+		return []segment.Gap{{Quote: quote, Reason: reason, ReplacedBy: replacedBy}}
+	}
 
 	tests := []struct {
 		name        string
 		c           SegmentCase
 		rule        segment.Rule
-		unsupported []string
+		unsupported []segment.Gap
 		err         error
 		want        Verdict
 	}{
 		{"another order", complete, reordered, nil, nil, Correct},
 		{"another period", complete, otherPeriod, nil, nil, Silent},
-		{"a complaint about nothing", complete, reordered, []string{"samimi"}, nil, NeedlessWarning},
-		{"the gap is reported", withGap, reordered, []string{"Kadın müşteriler"}, nil, Correct},
+		{"a complaint about nothing", complete, reordered, gap("samimi", segment.NotSelectable, nil), nil, NeedlessWarning},
+		{"the gap is reported", withGap, reordered, gap("Kadın müşteriler", segment.NotSelectable, nil), nil, Correct},
+		{"the reason is wrong", withGap, reordered, gap("kadın", segment.Alternative, nil), nil, Warned},
+		{"the replacement has another index", replaced, reordered, gap("kitap alan", segment.UnknownValue, new(0)), nil, Correct},
+		{"another condition is the replacement", replaced, reordered, gap("kitap alan", segment.UnknownValue, new(1)), nil, Warned},
 		{"the gap is hidden", withGap, reordered, nil, nil, Silent},
-		{"another gap is reported", withGap, reordered, []string{"yaş"}, nil, Warned},
+		{"another gap is reported", withGap, reordered, gap("yaş", segment.NotSelectable, nil), nil, Warned},
 		{"an error", complete, segment.Rule{}, nil, errors.New("refused"), NoAnswer},
 	}
 	for _, tt := range tests {

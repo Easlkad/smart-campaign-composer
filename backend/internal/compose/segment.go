@@ -51,7 +51,7 @@ type SegmentProposal struct {
 	Rule segment.Rule `json:"rule"`
 	// Unsupported lists the parts of the brief that the rule cannot express,
 	// so that the marketer sees them instead of getting a wrong audience.
-	Unsupported []string `json:"unsupported"`
+	Unsupported []segment.Gap `json:"unsupported"`
 }
 
 // SegmentComposer writes segment rules from briefs.
@@ -100,7 +100,7 @@ func verifySegment(answer []byte, vocabulary segment.Vocabulary) (SegmentProposa
 
 	var decoded struct {
 		Rule        *segment.Rule `json:"rule"`
-		Unsupported []string      `json:"unsupported"`
+		Unsupported []segment.Gap `json:"unsupported"`
 	}
 	if err := decoder.Decode(&decoded); err != nil {
 		return SegmentProposal{}, fmt.Errorf("decode answer: %w", err)
@@ -116,5 +116,9 @@ func verifySegment(answer []byte, vocabulary segment.Vocabulary) (SegmentProposa
 	if err := rule.Validate(vocabulary); err != nil {
 		return SegmentProposal{}, err
 	}
-	return SegmentProposal{Rule: rule, Unsupported: decoded.Unsupported}, nil
+	gaps, err := segment.ResolveGaps(decoded.Unsupported, rule)
+	if err != nil {
+		return SegmentProposal{}, err
+	}
+	return SegmentProposal{Rule: rule, Unsupported: gaps}, nil
 }
