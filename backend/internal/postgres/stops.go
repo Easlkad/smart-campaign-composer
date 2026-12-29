@@ -1,0 +1,132 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/delivery"
+)
+
+// cancelStep keeps each transaction short, so sending goes on next to it.
+const cancelStep = 1000
+
+// notStopping passes over the messages of stopped campaigns that are still to
+// be cancelled. A completed stop has no such messages, which keeps this short.
+const notStopping = `campaign_id <> ALL (ARRAY(
+	SELECT id FROM campaigns WHERE stopped_at IS NOT NULL AND stop_completed_at IS NULL))`
+
+// Stop only marks the campaign. From then on no message is taken, and the
+// workers cancel what is waiting. It does not matter how many messages exist,
+// or whether sending has begun. Stopping again changes nothing.
+func (c *Campaigns) Stop(ctx context.Context, id string) (campaign.Campaign, error) {
+	campaignID, err := parseID(id)
+	if err != nil {
+		return campaign.Campaign{}, err
+	}
+	const query = `
+		UPDATE campaigns SET stopped_at = now()
+		WHERE id = $1 AND approved_at IS NOT NULL AND stopped_at IS NULL`
+	if _, err := c.pool.Exec(ctx, query, campaignID); err != nil {
+		return campaign.Campaign{}, fmt.Errorf("stop campaign: %w", err)
+	}
+
+	current, err := c.Get(ctx, id)
+	if err != nil {
+		return campaign.Campaign{}, err
+	}
+	if current.ApprovedAt == nil {
+		return campaign.Campaign{}, campaign.ErrNotApproved
+	}
+	return current, nil
+}
+
+// CancelStopped takes one step for every stop that is not completed. All
+// progress is in the database, so any worker can go on after a crash.
+func (m *Messages) CancelStopped(ctx context.Context) (int, error) {
+	const query = `
+		SELECT id FROM campaigns
+		WHERE stopped_at IS NOT NULL AND stop_completed_at IS NULL
+		ORDER BY stopped_at`
+	rows, err := m.pool.Query(ctx, query)
+	if err != nil {
+		return 0, fmt.Errorf("look for stopped campaigns: %w", err)
+	}
+	stopping, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
+	if err != nil {
+		return 0, fmt.Errorf("look for stopped campaigns: %w", err)
+	}
+
+	total := 0
+	for _, campaignID := range stopping {
+		cancelled, err := m.cancelWaiting(ctx, campaignID)
+		if err != nil {
+			return total, fmt.Errorf("cancel messages: %w", err)
+		}
+		total += cancelled
+		if cancelled == 0 {
+			if err := m.completeStop(ctx, campaignID); err != nil {
+				return total, fmt.Errorf("complete stop: %w", err)
+			}
+		}
+	}
+	return total, nil
+}
+
+func (m *Messages) cancelWaiting(ctx context.Context, campaignID pgtype.UUID) (int, error) {
+	const query = `
+		SELECT id FROM messages WHERE campaign_id = $1 AND status = 'pending'
+		LIMIT $2 FOR UPDATE SKIP LOCKED`
+
+	cancelled := 0
+	err := pgx.BeginFunc(ctx, m.pool, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, query, campaignID, cancelStep)
+		if err != nil {
+			return err
+		}
+		waiting, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
+		if err != nil {
+			return err
+		}
+		cancelled, err = cancelIfStopped(ctx, tx, waiting)
+		return err
+	})
+	return cancelled, err
+}
+
+// completeStop waits for the messages that are being sent right now.
+func (m *Messages) completeStop(ctx context.Context, campaignID pgtype.UUID) error {
+	const query = `
+		UPDATE campaigns SET stop_completed_at = now()
+		WHERE id = $1 AND stop_completed_at IS NULL AND NOT EXISTS (
+			SELECT 1 FROM messages WHERE campaign_id = $1 AND status IN ('pending', 'sending')
+		)`
+	_, err := m.pool.Exec(ctx, query, campaignID)
+	return err
+}
+
+type executor interface {
+	Exec(ctx context.Context, query string, args ...any) (pgconn.CommandTag, error)
+}
+
+// cancelIfStopped closes those of the messages whose campaign was stopped. A
+// message that an earlier attempt may have delivered is not called cancelled.
+func cancelIfStopped(ctx context.Context, db executor, messageIDs []pgtype.UUID) (int, error) {
+	if len(messageIDs) == 0 {
+		return 0, nil
+	}
+	const query = `
+		UPDATE messages
+		SET status = CASE WHEN reason = ANY ($2) THEN 'unknown' ELSE 'skipped' END,
+			reason = CASE WHEN reason = ANY ($2) THEN reason ELSE $3 END,
+			lease_until = NULL, finished_at = now()
+		WHERE id = ANY ($1) AND status IN ('pending', 'sending')
+			AND campaign_id IN (SELECT id FROM campaigns WHERE stopped_at IS NOT NULL)`
+
+	cancelled, err := db.Exec(ctx, query, messageIDs, delivery.DoubtfulReasons, delivery.ReasonCampaignStopped)
+	return int(cancelled.RowsAffected()), err
+}

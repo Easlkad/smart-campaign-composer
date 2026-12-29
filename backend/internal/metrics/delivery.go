@@ -20,6 +20,7 @@ type Queue struct {
 	delivery.Queue
 	results   *prometheus.CounterVec
 	recovered *prometheus.CounterVec
+	cancelled *prometheus.CounterVec
 }
 
 func NewQueue(registry prometheus.Registerer, queue delivery.Queue) *Queue {
@@ -29,6 +30,8 @@ func NewQueue(registry prometheus.Registerer, queue delivery.Queue) *Queue {
 			"Results of messages. A message that is tried again has several.", "channel", "result", "reason"),
 		recovered: newCounter(registry, "messages_recovered_total",
 			"Messages whose worker has disappeared."),
+		cancelled: newCounter(registry, "messages_cancelled_total",
+			"Waiting messages that were closed because their campaign was stopped."),
 	}
 }
 
@@ -55,6 +58,12 @@ func (q *Queue) Finish(ctx context.Context, message delivery.Message, result del
 func (q *Queue) Recover(ctx context.Context, sendAgain bool) (int, error) {
 	count, err := q.Queue.Recover(ctx, sendAgain)
 	q.recovered.WithLabelValues().Add(float64(count))
+	return count, err
+}
+
+func (q *Queue) CancelStopped(ctx context.Context) (int, error) {
+	count, err := q.Queue.CancelStopped(ctx)
+	q.cancelled.WithLabelValues().Add(float64(count))
 	return count, err
 }
 

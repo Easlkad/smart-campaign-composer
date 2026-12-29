@@ -17,6 +17,7 @@ type CampaignService interface {
 	List(ctx context.Context) ([]campaign.Summary, error)
 	Update(ctx context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error)
 	Approve(ctx context.Context, id string, version int, gapsAccepted bool) (campaign.Campaign, error)
+	Stop(ctx context.Context, id string) (campaign.Campaign, error)
 }
 
 type campaignHandler struct {
@@ -112,6 +113,11 @@ func (h campaignHandler) approve(w http.ResponseWriter, r *http.Request) {
 	}
 	approved, err := h.service.Approve(r.Context(), r.PathValue("id"), request.Version, request.GapsAccepted)
 	h.respond(w, r, http.StatusOK, approved, err)
+}
+
+func (h campaignHandler) stop(w http.ResponseWriter, r *http.Request) {
+	stopped, err := h.service.Stop(r.Context(), r.PathValue("id"))
+	h.respond(w, r, http.StatusOK, stopped, err)
 }
 
 func (h campaignHandler) respond(w http.ResponseWriter, r *http.Request, status int, body campaign.Campaign, err error) {

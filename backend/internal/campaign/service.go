@@ -23,6 +23,9 @@ type Store interface {
 	// Approve freezes the campaign and queues its messages. Approving the
 	// same version again changes nothing and returns the campaign.
 	Approve(ctx context.Context, id string, version int, gapsAccepted bool) (Campaign, error)
+	// Stop ends an approved campaign for good, also before its first message.
+	// Stopping it again changes nothing. A draft fails with ErrNotApproved.
+	Stop(ctx context.Context, id string) (Campaign, error)
 }
 
 // Audience knows the customers.
@@ -114,6 +117,11 @@ func (s *Service) Approve(ctx context.Context, id string, version int, gapsAccep
 		return Campaign{}, fmt.Errorf("%w: %w", ErrInvalidContent, err)
 	}
 	return s.store.Approve(ctx, id, version, gapsAccepted)
+}
+
+// Stop needs no version: an approved campaign does not change anymore.
+func (s *Service) Stop(ctx context.Context, id string) (Campaign, error) {
+	return s.store.Stop(ctx, id)
 }
 
 func (s *Service) checkRule(ctx context.Context, rule segment.Rule) error {

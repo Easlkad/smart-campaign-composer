@@ -55,6 +55,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	mux.HandleFunc("GET /campaigns/{id}", campaigns.get)
 	mux.HandleFunc("PUT /campaigns/{id}", campaigns.update)
 	mux.HandleFunc("POST /campaigns/{id}/approve", campaigns.approve)
+	mux.HandleFunc("POST /campaigns/{id}/stop", campaigns.stop)
 	mux.HandleFunc("GET /campaigns/{id}/progress", progress.stream)
 	return metrics.MeasureHTTP(deps.Metrics, mux)
 }

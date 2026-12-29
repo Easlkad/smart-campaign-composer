@@ -21,6 +21,8 @@ type fakeQueue struct {
 	// skipping is the number of batches without a message to send.
 	skipping int
 	results  map[string]Result
+	// toCancel is what each step of CancelStopped finds.
+	toCancel []int
 	// stuck never answers, like a database behind a broken network.
 	stuck bool
 }
@@ -65,6 +67,17 @@ func (q *fakeQueue) Finish(ctx context.Context, message Message, result Result) 
 }
 
 func (q *fakeQueue) Recover(ctx context.Context, _ bool) (int, error) { return 0, q.waitIfStuck(ctx) }
+
+func (q *fakeQueue) CancelStopped(ctx context.Context) (int, error) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+	if len(q.toCancel) == 0 {
+		return 0, ctx.Err()
+	}
+	cancelled := q.toCancel[0]
+	q.toCancel = q.toCancel[1:]
+	return cancelled, ctx.Err()
+}
 
 // fakeProvider needs a second for each message.
 type fakeProvider struct {
@@ -243,6 +256,25 @@ func TestSkippedMessagesDoNotSlowDownTheOthers(t *testing.T) {
 		worker.Run(ctx)
 		if provider.sent() != 1 {
 			t.Error("the message behind the skipped ones was not sent in time")
+		}
+	})
+}
+
+func TestStoppedCampaignsAreCancelledStepByStep(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue := &fakeQueue{results: map[string]Result{}, toCancel: []int{1000, 1000, 0, 7}}
+		reserved := new(atomic.Int32)
+		gate := fakeGate{reserved: reserved}
+		worker := NewWorker(queue, &fakeProvider{}, gate, gate, Options{MessagesPerSecond: 100}, slog.New(slog.DiscardHandler))
+		ctx, cancel := context.WithTimeout(t.Context(), cancelInterval+cancelInterval/2)
+		defer cancel()
+		worker.Run(ctx)
+		// Two steps without a pause, then one after a pause.
+		if len(queue.toCancel) != 0 {
+			t.Errorf("%d steps are left", len(queue.toCancel))
+		}
+		if reserved.Load() != 1 {
+			t.Errorf("cancelling took %d turns at the limiter", reserved.Load()-1)
 		}
 	})
 }

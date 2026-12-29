@@ -14,14 +14,17 @@ import (
 	"smart-campaign-composer/internal/segment"
 )
 
-// approveFor queues a campaign for the customers of the segment fixture.
-func approveFor(t *testing.T, pool *pgxpool.Pool, conditions ...segment.Condition) {
+// approveFor queues a campaign for the customers of the segment fixture and
+// returns its ID.
+func approveFor(t *testing.T, pool *pgxpool.Pool, conditions ...segment.Condition) string {
 	t.Helper()
 	draft := campaign.Draft{Rule: segment.Rule{Conditions: conditions}, Content: everyone.Content}
 	campaigns := NewCampaigns(pool)
-	if _, err := campaigns.Approve(t.Context(), createCampaign(t, campaigns, draft).ID, 1, true); err != nil {
+	id := createCampaign(t, campaigns, draft).ID
+	if _, err := campaigns.Approve(t.Context(), id, 1, true); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
+	return id
 }
 
 func claim(t *testing.T, messages *Messages, channel delivery.Channel) []delivery.Message {
@@ -89,12 +92,8 @@ func TestClaimedMessageHasEverythingToSendIt(t *testing.T) {
 
 func TestTwoWorkersNeverTakeTheSameMessage(t *testing.T) {
 	pool := newSegmentTestPool(t)
-	execute(t, pool, `
-		INSERT INTO customers (first_name, last_name, email, phone, city)
-		SELECT 'Kişi', 'K', 'k' || n || '@example.com', 'k' || n, 'Ankara' FROM generate_series(1, 200) n;
-		INSERT INTO channel_consents (customer_id, channel, granted)
-		SELECT id, 'sms', true FROM customers WHERE first_name = 'Kişi'`)
-	approveFor(t, pool, segment.City{Cities: []string{"Ankara"}})
+	addCustomersFromRize(t, pool, 200)
+	approveFor(t, pool, fromRize)
 	messages := NewMessages(pool)
 
 	var mutex sync.Mutex

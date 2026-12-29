@@ -63,7 +63,7 @@ func (m *Messages) HasDue(ctx context.Context, channel delivery.Channel) (bool, 
 	const query = `
 		SELECT count(*) > 0 FROM (
 			SELECT 1 FROM messages
-			WHERE channel = $1 AND status = 'pending' AND next_attempt_at <= now()
+			WHERE channel = $1 AND status = 'pending' AND next_attempt_at <= now() AND ` + notStopping + `
 			ORDER BY (claims = 0), next_attempt_at, id
 			LIMIT 1
 		) AS first`
@@ -105,7 +105,7 @@ func claimDue(ctx context.Context, tx pgx.Tx, channel delivery.Channel, limit in
 	const query = `
 		WITH due AS (
 			SELECT id FROM messages
-			WHERE channel = $1 AND status = 'pending' AND next_attempt_at <= now()
+			WHERE channel = $1 AND status = 'pending' AND next_attempt_at <= now() AND ` + notStopping + `
 			ORDER BY (claims = 0), next_attempt_at, id
 			LIMIT $2
 			FOR UPDATE SKIP LOCKED
@@ -140,6 +140,9 @@ func checkCustomers(ctx context.Context, tx pgx.Tx, channel delivery.Channel, ca
 	if err != nil {
 		return delivery.Batch{}, fmt.Errorf("read campaign: %w", err)
 	}
+	if approved.StoppedAt != nil {
+		return cancelClaimed(ctx, tx, claimed)
+	}
 	customers, err := readCustomers(ctx, tx, channel, approved, claimed)
 	if err != nil {
 		return delivery.Batch{}, fmt.Errorf("read customers: %w", err)
@@ -165,6 +168,21 @@ func checkCustomers(ctx context.Context, tx pgx.Tx, channel delivery.Channel, ca
 			Attempts:    row.Attempts,
 			RetryingFor: time.Duration(row.RetryingSeconds * float64(time.Second)),
 		})
+	}
+	return batch, nil
+}
+
+// cancelClaimed is for a campaign that was stopped while its messages were
+// being taken.
+func cancelClaimed(ctx context.Context, tx pgx.Tx, claimed []claimedRow) (delivery.Batch, error) {
+	var batch delivery.Batch
+	ids := make([]pgtype.UUID, len(claimed))
+	for i, row := range claimed {
+		ids[i] = row.ID
+		batch.Skipped = append(batch.Skipped, delivery.ReasonCampaignStopped)
+	}
+	if _, err := cancelIfStopped(ctx, tx, ids); err != nil {
+		return delivery.Batch{}, fmt.Errorf("cancel message: %w", err)
 	}
 	return batch, nil
 }
@@ -220,20 +238,25 @@ func skip(ctx context.Context, tx pgx.Tx, messageID pgtype.UUID, reason string) 
 
 // Finish ignores a result when the message has been taken again since then.
 // A late result may still replace "unknown", because it is better informed.
+// A retry keeps a doubtful reason: the message may have arrived, whatever
+// happened after that. It is cancelled when the campaign was stopped meanwhile.
 func (m *Messages) Finish(ctx context.Context, message delivery.Message, result delivery.Result) error {
 	const query = `
 		UPDATE messages
-		SET status = $3, reason = nullif($4, ''), attempts = attempts + $5, lease_until = NULL,
+		SET status = $3,
+			reason = CASE WHEN $3 = 'pending' AND reason = ANY ($7) THEN reason ELSE nullif($4, '') END,
+			attempts = attempts + $5, lease_until = NULL,
 			next_attempt_at = now() + $6::interval,
 			finished_at = CASE WHEN $3 = 'pending' THEN NULL ELSE now() END
-		WHERE id = $1 AND claims = $2 AND status IN ('sending', 'unknown')`
+		WHERE id = $1 AND claims = $2 AND status IN ('sending', 'unknown')
+		RETURNING id`
 
 	usedAttempts := 0
 	if result.UsedAttempt {
 		usedAttempts = 1
 	}
-	_, err := m.pool.Exec(ctx, query,
-		message.ID, message.Claims, result.Status, result.Reason, usedAttempts, result.RetryIn)
+	_, err := m.changeAndCancel(ctx, query,
+		message.ID, message.Claims, result.Status, result.Reason, usedAttempts, result.RetryIn, delivery.DoubtfulReasons)
 	if err != nil {
 		return fmt.Errorf("finish message: %w", err)
 	}
@@ -246,13 +269,35 @@ func (m *Messages) Recover(ctx context.Context, sendAgain bool) (int, error) {
 		SET status = CASE WHEN $1 THEN 'pending' ELSE 'unknown' END,
 			finished_at = CASE WHEN $1 THEN NULL ELSE now() END,
 			reason = $2, attempts = attempts + 1, next_attempt_at = now(), lease_until = NULL
-		WHERE status = 'sending' AND lease_until < now()`
+		WHERE status = 'sending' AND lease_until < now()
+		RETURNING id`
 
-	recovered, err := m.pool.Exec(ctx, query, sendAgain, delivery.ReasonWorkerLost)
+	recovered, err := m.changeAndCancel(ctx, query, sendAgain, delivery.ReasonWorkerLost)
 	if err != nil {
 		return 0, fmt.Errorf("recover messages: %w", err)
 	}
-	return int(recovered.RowsAffected()), nil
+	return recovered, nil
+}
+
+// changeAndCancel runs an update that may set messages back to "pending". Those
+// of a stopped campaign are closed in the same transaction, so nobody ever
+// sees them waiting again.
+func (m *Messages) changeAndCancel(ctx context.Context, update string, args ...any) (int, error) {
+	changed := 0
+	err := pgx.BeginFunc(ctx, m.pool, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, update, args...)
+		if err != nil {
+			return err
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
+		if err != nil {
+			return err
+		}
+		changed = len(ids)
+		_, err = cancelIfStopped(ctx, tx, ids)
+		return err
+	})
+	return changed, err
 }
 
 // Backlog describes the waiting messages of every channel.

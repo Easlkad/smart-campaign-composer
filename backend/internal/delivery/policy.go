@@ -58,7 +58,8 @@ const (
 	Sent    Status = "sent"
 	Failed  Status = "failed"
 	Unknown Status = "unknown"
-	// Skipped is set by the queue, when a customer may not be contacted.
+	// Skipped is set by the queue, when a customer may not be contacted or the
+	// campaign was stopped.
 	Skipped Status = "skipped"
 )
 
@@ -75,7 +76,11 @@ const (
 	ReasonNoConsent       = "no_consent"
 	ReasonLeftSegment     = "left_segment"
 	ReasonWorkerLost      = "worker_lost"
+	ReasonCampaignStopped = "campaign_stopped"
 )
+
+// DoubtfulReasons mean that an attempt may have delivered the message.
+var DoubtfulReasons = []string{ReasonNoAnswer, ReasonWorkerLost}
 
 // Result is what happens to the message next.
 type Result struct {

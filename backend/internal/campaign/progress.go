@@ -10,6 +10,8 @@ type Progress struct {
 	Email ChannelProgress `json:"email"`
 	// Finished is true when no message is waiting anymore.
 	Finished bool `json:"finished"`
+	// Stopped is true as soon as the marketer has stopped the campaign.
+	Stopped bool `json:"stopped"`
 }
 
 type ChannelProgress struct {

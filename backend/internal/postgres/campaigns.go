@@ -13,7 +13,7 @@ import (
 	"smart-campaign-composer/internal/segment"
 )
 
-const campaignColumns = `id::text, brief, unsupported, rule, sms, email_subject, email_body, version, created_at, approved_at, gaps_accepted`
+const campaignColumns = `id::text, brief, unsupported, rule, sms, email_subject, email_body, version, created_at, approved_at, gaps_accepted, stopped_at`
 
 // Campaigns implements campaign.Store.
 type Campaigns struct {
@@ -62,7 +62,7 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 // the time they were made.
 func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, error) {
 	const query = `
-		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, count.all_messages, count.waiting, count.sent
+		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, c.stopped_at, count.all_messages, count.waiting, count.sent
 		FROM (SELECT * FROM campaigns ORDER BY id DESC LIMIT $1) c
 		CROSS JOIN LATERAL (
 			SELECT
@@ -201,7 +201,7 @@ func queueMessages(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) e
 func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
 	err := row.Scan(&c.ID, &c.Brief, &c.Unsupported, &c.Rule, &c.Content.SMS, &c.Content.EmailSubject, &c.Content.EmailBody,
-		&c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted)
+		&c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.StoppedAt)
 	return c, err
 }
 

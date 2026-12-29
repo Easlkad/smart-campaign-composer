@@ -41,6 +41,8 @@ type Campaign struct {
 	Version    int        `json:"version"`
 	CreatedAt  time.Time  `json:"created_at"`
 	ApprovedAt *time.Time `json:"approved_at"`
+	// StoppedAt is set when the marketer has stopped the approved campaign.
+	StoppedAt *time.Time `json:"stopped_at"`
 	// GapsAccepted is true when the approval has accepted the unsupported parts.
 	GapsAccepted bool `json:"gaps_accepted"`
 	// Messages stays empty until the approval.

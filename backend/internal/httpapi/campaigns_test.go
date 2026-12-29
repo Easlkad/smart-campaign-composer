@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -38,6 +39,10 @@ func (f fakeCampaigns) Approve(_ context.Context, id string, version int, gapsAc
 	return campaign.Campaign{ID: id, Version: version, GapsAccepted: gapsAccepted}, f.err
 }
 
+func (f fakeCampaigns) Stop(_ context.Context, id string) (campaign.Campaign, error) {
+	return campaign.Campaign{ID: id, StoppedAt: new(time.Unix(0, 0).UTC())}, f.err
+}
+
 func requestCampaign(service CampaignService, method, path, body string) *httptest.ResponseRecorder {
 	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), Campaigns: service, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
@@ -59,6 +64,7 @@ func TestCampaignEndpoints(t *testing.T) {
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
 		{"POST", "/campaigns/7/approve", `{"version":2}`, http.StatusOK, `"gaps_accepted":false`},
 		{"POST", "/campaigns/7/approve", `{"version":2,"gaps_accepted":true}`, http.StatusOK, `"gaps_accepted":true`},
+		{"POST", "/campaigns/7/stop", ``, http.StatusOK, `"stopped_at":"1970-01-01T00:00:00Z"`},
 		{"POST", "/campaigns", `{"brief":"x",` + draft + `}`, http.StatusBadRequest, "unsupported is required"},
 		{"POST", "/campaigns", `{"brief":"x"}`, http.StatusBadRequest, "invalid_request"},
 		{"PUT", "/campaigns/7", `{"version":2}`, http.StatusBadRequest, "invalid_request"},

@@ -18,7 +18,8 @@ func (c *Campaigns) Progress(ctx context.Context, id string) (campaign.Progress,
 	if err != nil {
 		return campaign.Progress{}, err
 	}
-	if err := c.requireApproved(ctx, campaignID); err != nil {
+	stopped, err := c.readStopped(ctx, campaignID)
+	if err != nil {
 		return campaign.Progress{}, err
 	}
 
@@ -47,21 +48,24 @@ func (c *Campaigns) Progress(ctx context.Context, id string) (campaign.Progress,
 		return campaign.Progress{}, fmt.Errorf("count progress: %w", err)
 	}
 	sms, email := *channels[delivery.SMS], *channels[delivery.Email]
-	return campaign.Progress{SMS: sms, Email: email, Finished: sms.Waiting+email.Waiting == 0}, nil
+	return campaign.Progress{SMS: sms, Email: email, Finished: sms.Waiting+email.Waiting == 0, Stopped: stopped}, nil
 }
 
-func (c *Campaigns) requireApproved(ctx context.Context, campaignID pgtype.UUID) error {
-	var approved bool
-	err := c.pool.QueryRow(ctx, `SELECT approved_at IS NOT NULL FROM campaigns WHERE id = $1`, campaignID).Scan(&approved)
+// readStopped fails for a draft, which has no messages to count.
+func (c *Campaigns) readStopped(ctx context.Context, campaignID pgtype.UUID) (bool, error) {
+	const query = `SELECT approved_at IS NOT NULL, stopped_at IS NOT NULL FROM campaigns WHERE id = $1`
+
+	var approved, stopped bool
+	err := c.pool.QueryRow(ctx, query, campaignID).Scan(&approved, &stopped)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return campaign.ErrNotFound
+		return false, campaign.ErrNotFound
 	case err != nil:
-		return fmt.Errorf("read approval: %w", err)
+		return false, fmt.Errorf("read approval: %w", err)
 	case !approved:
-		return campaign.ErrNotApproved
+		return false, campaign.ErrNotApproved
 	default:
-		return nil
+		return stopped, nil
 	}
 }
 

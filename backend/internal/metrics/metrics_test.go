@@ -50,6 +50,8 @@ func (q fakeQueue) Finish(context.Context, delivery.Message, delivery.Result) er
 
 func (fakeQueue) Recover(context.Context, bool) (int, error) { return 3, nil }
 
+func (fakeQueue) CancelStopped(context.Context) (int, error) { return 5, nil }
+
 func TestQueueMetrics(t *testing.T) {
 	registry := prometheus.NewRegistry()
 	queue := NewQueue(registry, fakeQueue{})
@@ -59,12 +61,14 @@ func TestQueueMetrics(t *testing.T) {
 	queue.Finish(t.Context(), sms, delivery.Result{Status: delivery.Sent})
 	queue.Finish(t.Context(), sms, delivery.Result{Status: delivery.Pending, Reason: delivery.ReasonThrottled})
 	queue.Recover(t.Context(), true)
+	queue.CancelStopped(t.Context())
 
 	expectMetrics(t, registry,
 		`campaign_message_results_total{channel="email",reason="no_consent",result="skipped"} 2`,
 		`campaign_message_results_total{channel="sms",reason="",result="sent"} 1`,
 		`campaign_message_results_total{channel="sms",reason="throttled",result="retry"} 1`,
-		`campaign_messages_recovered_total 3`)
+		`campaign_messages_recovered_total 3`,
+		`campaign_messages_cancelled_total 5`)
 }
 
 func TestUnsavedResultsAreNotCounted(t *testing.T) {

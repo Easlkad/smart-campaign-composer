@@ -20,6 +20,9 @@ type Queue interface {
 	// Recover deals with messages whose worker has disappeared. They are sent
 	// again only when that cannot deliver them twice.
 	Recover(ctx context.Context, sendAgain bool) (int, error)
+	// CancelStopped closes some waiting messages of stopped campaigns and
+	// returns how many. Zero means that nothing is left to do for now.
+	CancelStopped(ctx context.Context) (int, error)
 }
 
 type Provider interface {
@@ -58,6 +61,7 @@ const (
 	errorPause      = time.Second
 	longestWait     = time.Second
 	recoverInterval = 10 * time.Second
+	cancelInterval  = time.Second
 	// queueTimeout keeps a stuck database from holding up the worker, and its
 	// shutdown, forever. With the request to the provider it stays below the
 	// lease of a message.
@@ -91,6 +95,7 @@ func (w *Worker) Run(ctx context.Context) {
 		loops.Go(func() { w.serve(ctx, channel) })
 	}
 	loops.Go(func() { w.recoverRegularly(ctx) })
+	loops.Go(func() { w.cancelRegularly(ctx) })
 	loops.Wait()
 }
 
@@ -234,6 +239,25 @@ func (w *Worker) recoverLost(ctx context.Context) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, queueTimeout)
 	defer cancel()
 	return w.queue.Recover(ctx, w.options.Idempotent)
+}
+
+// cancelRegularly takes no turn at the limiter: nothing is sent.
+func (w *Worker) cancelRegularly(ctx context.Context) {
+	for ctx.Err() == nil {
+		cancelled, err := w.cancelStopped(ctx)
+		if err != nil && ctx.Err() == nil {
+			w.logger.ErrorContext(ctx, "cannot cancel messages of stopped campaigns", "error", err)
+		}
+		if cancelled == 0 || err != nil {
+			sleep(ctx, cancelInterval)
+		}
+	}
+}
+
+func (w *Worker) cancelStopped(ctx context.Context) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, queueTimeout)
+	defer cancel()
+	return w.queue.CancelStopped(ctx)
 }
 
 // take reports false when ctx ended before every place was free.
