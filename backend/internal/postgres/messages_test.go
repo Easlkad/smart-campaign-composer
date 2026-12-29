@@ -18,7 +18,7 @@ import (
 // returns its ID.
 func approveFor(t *testing.T, pool *pgxpool.Pool, conditions ...segment.Condition) string {
 	t.Helper()
-	draft := campaign.Draft{Rule: segment.Rule{Conditions: conditions}, Content: everyone.Content}
+	draft := campaign.Draft{Rule: segment.Rule{Conditions: conditions}, Texts: everyone.Texts}
 	campaigns := NewCampaigns(pool)
 	id := createCampaign(t, campaigns, draft).ID
 	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1, GapsAccepted: true}); err != nil {
@@ -82,7 +82,7 @@ func TestClaimedMessageHasEverythingToSendIt(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("got %d messages, want 1", len(got))
 	}
-	if got[0].To != "1" || got[0].Recipient.FirstName != "Ada" || got[0].Content != everyone.Content || got[0].Claims != 1 {
+	if got[0].To != "1" || got[0].Recipient.FirstName != "Ada" || got[0].Content != turkishText.Content || got[0].Claims != 1 {
 		t.Errorf("got %+v", got[0])
 	}
 	if again := claim(t, NewMessages(pool), delivery.SMS); len(again) != 0 {

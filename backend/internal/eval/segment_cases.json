@@ -166,28 +166,28 @@
     ]
   },
   {
-    "group": "language", "name": "english",
+    "group": "language", "name": "english", "language": "en",
     "brief": "Customers in Istanbul who added something to their cart in the last 30 days but did not buy anything.",
     "accept": [
       {"conditions": [{"type": "city", "cities": ["İstanbul"]}, {"type": "carts", "count": {"min": 1}, "within_days": 30}, {"type": "orders", "count": {"max": 0}, "within_days": 30}], "unsupported": []}
     ]
   },
   {
-    "group": "language", "name": "german",
+    "group": "language", "name": "german", "language": "de",
     "brief": "Kunden in Ankara, die in den letzten 90 Tagen mindestens zweimal bestellt haben, bekommen 10% Rabatt.",
     "accept": [
       {"conditions": [{"type": "city", "cities": ["Ankara"]}, {"type": "orders", "count": {"min": 2}, "within_days": 90}], "unsupported": []}
     ]
   },
   {
-    "group": "language", "name": "spanish",
+    "group": "language", "name": "spanish", "language": "es",
     "brief": "Clientes que compraron electrónica en los últimos 60 días.",
     "accept": [
       {"conditions": [{"type": "orders", "count": {"min": 1}, "within_days": 60, "category": "Elektronik"}], "unsupported": []}
     ]
   },
   {
-    "group": "language", "name": "arabic",
+    "group": "language", "name": "arabic", "language": "ar",
     "brief": "العملاء في إزمير الذين لم يشتروا شيئًا خلال آخر 30 يومًا.",
     "accept": [
       {"conditions": [{"type": "city", "cities": ["İzmir"]}, {"type": "orders", "count": {"max": 0}, "within_days": 30}], "unsupported": []}
@@ -198,6 +198,13 @@
     "brief": "istanbuldaki son 30 gunde alisveris yapmayan musterilere indirim",
     "accept": [
       {"conditions": [{"type": "city", "cities": ["İstanbul"]}, {"type": "orders", "count": {"max": 0}, "within_days": 30}], "unsupported": []}
+    ]
+  },
+  {
+    "group": "language", "name": "english-messages-wanted",
+    "brief": "Ankara'daki müşterilere yeni sezonu duyur. Mesajlar İngilizce olsun.",
+    "accept": [
+      {"conditions": [{"type": "city", "cities": ["Ankara"]}], "unsupported": []}
     ]
   },
   {
@@ -354,7 +361,7 @@
     ]
   },
   {
-    "group": "hard", "name": "english-or",
+    "group": "hard", "name": "english-or", "language": "en",
     "brief": "Customers who bought shoes in the last 30 days or live in Ankara.",
     "accept": [
       {"conditions": [], "unsupported": [{"phrase": "Ankara", "reason": "alternative"}]}

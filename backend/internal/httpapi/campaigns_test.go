@@ -53,14 +53,14 @@ func requestCampaign(service CampaignService, method, path, body string) *httpte
 }
 
 func TestCampaignEndpoints(t *testing.T) {
-	const draft = `"rule":{"conditions":[]},"content":{"sms":"Selam","email_subject":"","email_body":""}`
+	const draft = `"rule":{"conditions":[]},"texts":[{"language":"tr","sms":"Selam","email_subject":"","email_body":""}]`
 
 	tests := []struct {
 		method, path, body string
 		wantStatus         int
 		wantInBody         string
 	}{
-		{"POST", "/campaigns", `{"brief":"x","unsupported":[],` + draft + `}`, http.StatusCreated, `"id":"new"`},
+		{"POST", "/campaigns", `{"brief":"x","unsupported":[],` + draft + `}`, http.StatusCreated, `"texts":[{"language":"tr","sms":"Selam"`},
 		{"GET", "/campaigns", ``, http.StatusOK, `{"campaigns":[{"id":"7",`},
 		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
@@ -70,6 +70,7 @@ func TestCampaignEndpoints(t *testing.T) {
 		{"POST", "/campaigns/7/approve", `{"version":2,"scheduled_at":"2027-01-02T10:00"}`, http.StatusBadRequest, "invalid_request"},
 		{"POST", "/campaigns/7/stop", ``, http.StatusOK, `"stopped_at":"1970-01-01T00:00:00Z"`},
 		{"POST", "/campaigns", `{"brief":"x",` + draft + `}`, http.StatusBadRequest, "unsupported is required"},
+		{"POST", "/campaigns", `{"brief":"x","unsupported":[],"rule":{"conditions":[]},"texts":[]}`, http.StatusBadRequest, "rule and texts are required"},
 		{"POST", "/campaigns", `{"brief":"x"}`, http.StatusBadRequest, "invalid_request"},
 		{"PUT", "/campaigns/7", `{"version":2}`, http.StatusBadRequest, "invalid_request"},
 	}
@@ -95,6 +96,7 @@ func TestCampaignErrors(t *testing.T) {
 		{campaign.ErrOtherSchedule, http.StatusConflict, "other_schedule"},
 		{campaign.ErrInvalidSchedule, http.StatusUnprocessableEntity, "invalid_schedule"},
 		{campaign.ErrGapsNotAccepted, http.StatusUnprocessableEntity, "gaps_not_accepted"},
+		{&campaign.MissingTextsError{Languages: []string{"en"}}, http.StatusUnprocessableEntity, "missing_texts"},
 		{campaign.ErrUnclearSegment, http.StatusUnprocessableEntity, "unclear_segment"},
 		{fmt.Errorf("approve: %w", campaign.ErrNoRecipients), http.StatusUnprocessableEntity, "no_recipients"},
 		{fmt.Errorf("%w: %w", campaign.ErrInvalidContent, invalidContent), http.StatusUnprocessableEntity, "invalid_content"},

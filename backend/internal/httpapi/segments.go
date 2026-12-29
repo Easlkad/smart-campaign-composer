@@ -19,7 +19,7 @@ type SegmentComposer interface {
 }
 
 type AudienceCounter interface {
-	Count(ctx context.Context, rule segment.Rule) (segment.Audience, error)
+	Count(ctx context.Context, rule segment.Rule, mainLanguage string) (segment.Audience, error)
 }
 
 type segmentHandler struct {
@@ -39,13 +39,15 @@ type segmentResponse struct {
 }
 
 type editSegmentRequest struct {
-	Rule *segment.Rule `json:"rule"`
+	Rule     *segment.Rule `json:"rule"`
+	Language string        `json:"language"`
 	// Unsupported are the gaps of the rule before the edit.
 	Unsupported []segment.Gap `json:"unsupported"`
 }
 
 type countAudienceRequest struct {
-	Rule *segment.Rule `json:"rule"`
+	Rule     *segment.Rule `json:"rule"`
+	Language string        `json:"language"`
 }
 
 func (h segmentHandler) compose(w http.ResponseWriter, r *http.Request) {
@@ -62,7 +64,7 @@ func (h segmentHandler) compose(w http.ResponseWriter, r *http.Request) {
 		writeError(ctx, w, h.logger, err)
 		return
 	}
-	audience, err := h.audience.Count(ctx, proposal.Rule)
+	audience, err := h.audience.Count(ctx, proposal.Rule, proposal.Language)
 	if err != nil {
 		writeError(ctx, w, h.logger, err)
 		return
@@ -81,12 +83,14 @@ func (h segmentHandler) edit(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, errors.New("rule and unsupported are required"))
 		return
 	}
-	audience, err := h.audience.Count(r.Context(), *request.Rule)
+	audience, err := h.audience.Count(r.Context(), *request.Rule, request.Language)
 	if err != nil {
 		writeError(r.Context(), w, h.logger, err)
 		return
 	}
-	edited := compose.SegmentProposal{Rule: *request.Rule, Unsupported: segment.UncheckGaps(request.Unsupported)}
+	edited := compose.SegmentProposal{
+		Language: request.Language, Rule: *request.Rule, Unsupported: segment.UncheckGaps(request.Unsupported),
+	}
 	writeJSON(w, http.StatusOK, segmentResponse{SegmentProposal: edited, Audience: audience})
 }
 
@@ -110,7 +114,7 @@ func (h segmentHandler) countAudience(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, errors.New("rule is required"))
 		return
 	}
-	audience, err := h.audience.Count(r.Context(), *request.Rule)
+	audience, err := h.audience.Count(r.Context(), *request.Rule, request.Language)
 	if err != nil {
 		writeError(r.Context(), w, h.logger, err)
 		return

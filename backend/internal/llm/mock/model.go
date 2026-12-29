@@ -4,7 +4,7 @@ package mock
 
 import "time"
 
-// Model understands only a few Turkish phrases. Its answers go through the
+// Model understands only a few Turkish and English phrases. Its answers go through the
 // same verification as the answers of the real model.
 type Model struct {
 	// PieceDelay is the pause before each piece of a streamed answer.

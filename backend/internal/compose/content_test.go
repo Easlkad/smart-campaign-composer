@@ -41,7 +41,7 @@ func (contentStore) LongestValues(context.Context, segment.Rule) (content.Recipi
 	return content.Recipient{FirstName: "Abdurrahman", LastName: "Yılmaz", City: "İstanbul"}, nil
 }
 
-func (contentStore) SampleRecipients(context.Context, segment.Rule, int) ([]content.Recipient, error) {
+func (contentStore) SampleRecipients(context.Context, segment.Rule, content.Readers, int) ([]content.Recipient, error) {
 	return []content.Recipient{
 		{FirstName: "Abdurrahman", LastName: "Yılmaz", City: "İstanbul"},
 		{FirstName: "Can", LastName: "Ay", City: "Van"},
@@ -55,6 +55,10 @@ func toJSON(t *testing.T, value any) string {
 		t.Fatal(err)
 	}
 	return string(encoded)
+}
+
+func taskFor(brief string) Task {
+	return Task{Brief: brief, Readers: content.Readers{Language: "tr", MainLanguage: "tr"}}
 }
 
 func ignoreProgress(ContentProgress) error { return nil }
@@ -77,7 +81,7 @@ func TestContentIsStreamedWithoutLosingText(t *testing.T) {
 			model := &writingModel{answer: answer, pieceSize: pieceSize}
 
 			draft, err := NewContentComposer(model, contentStore{}).Compose(
-				t.Context(), "%30 indirim", segment.Rule{}, func(progress ContentProgress) error {
+				t.Context(), taskFor("%30 indirim"), func(progress ContentProgress) error {
 					streamed[progress.Field] += progress.Text
 					lengths[progress.Field] = progress.Length
 					return nil
@@ -103,14 +107,15 @@ func TestContentIsStreamedWithoutLosingText(t *testing.T) {
 	}
 }
 
-func TestTheModelKnowsTheEditedRule(t *testing.T) {
+func TestTheModelKnowsTheEditedRuleAndTheLanguage(t *testing.T) {
 	model := &writingModel{answer: toJSON(t, content.Content{SMS: "a"}), pieceSize: 10}
 	rule := segment.Rule{Conditions: []segment.Condition{segment.Orders{Count: segment.AtLeast(1), WithinDays: 90}}}
 
-	if _, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), " brief ", rule, ignoreProgress); err != nil {
+	task := Task{Brief: " brief ", Rule: rule, Readers: content.Readers{Language: "en", MainLanguage: "tr"}}
+	if _, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), task, ignoreProgress); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if want := (ContentRequest{Brief: "brief", Rule: rule}); !reflect.DeepEqual(model.request, want) {
+	if want := (ContentRequest{Brief: "brief", Rule: rule, Language: "en"}); !reflect.DeepEqual(model.request, want) {
 		t.Errorf("the model got %+v, want %+v", model.request, want)
 	}
 }
@@ -119,7 +124,7 @@ func TestTooLongContentIsReturnedWithItsProblem(t *testing.T) {
 	answer := toJSON(t, content.Content{SMS: strings.Repeat("a", 161), EmailSubject: "Konu", EmailBody: "Metin"})
 
 	draft, err := NewContentComposer(&writingModel{answer: answer, pieceSize: 10}, contentStore{}).
-		Compose(t.Context(), "brief", segment.Rule{}, ignoreProgress)
+		Compose(t.Context(), taskFor("brief"), ignoreProgress)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -138,7 +143,7 @@ func TestCheckReviewsAnEditedText(t *testing.T) {
 	edited := content.Content{SMS: "Merhaba {{first_name}}, %50 indirim", EmailSubject: "Konu", EmailBody: "{{link}}"}
 
 	draft, err := NewContentComposer(&writingModel{}, contentStore{}).
-		Check(t.Context(), "%30 indirim", segment.Rule{}, edited)
+		Check(t.Context(), taskFor("%30 indirim"), edited)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -198,21 +203,30 @@ func TestComposeContentFails(t *testing.T) {
 
 	t.Run("blank brief", func(t *testing.T) {
 		model := &writingModel{}
-		_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), " ", segment.Rule{}, ignoreProgress)
+		_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), taskFor(" "), ignoreProgress)
 		if !errors.Is(err, ErrInvalidBrief) || model.called {
 			t.Errorf("got error %v, model called: %t", err, model.called)
 		}
 	})
 	t.Run("invalid rule", func(t *testing.T) {
 		model := &writingModel{}
-		_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), "brief", unknownCityRule, ignoreProgress)
+		task := taskFor("brief")
+		task.Rule = unknownCityRule
+		_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), task, ignoreProgress)
 		if !errors.As(err, &invalidRule) || model.called {
+			t.Errorf("got error %v, model called: %t", err, model.called)
+		}
+	})
+	t.Run("no language", func(t *testing.T) {
+		model := &writingModel{}
+		_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), Task{Brief: "brief"}, ignoreProgress)
+		if !errors.Is(err, ErrInvalidLanguage) || model.called {
 			t.Errorf("got error %v, model called: %t", err, model.called)
 		}
 	})
 	t.Run("refusal halfway", func(t *testing.T) {
 		model := &writingModel{answer: `{"sms":"Mer`, pieceSize: 3, err: ErrRefused}
-		_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), "brief", segment.Rule{}, ignoreProgress)
+		_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), taskFor("brief"), ignoreProgress)
 		if !errors.Is(err, ErrRefused) {
 			t.Errorf("got error %v, want %v", err, ErrRefused)
 		}
@@ -220,7 +234,7 @@ func TestComposeContentFails(t *testing.T) {
 	t.Run("unreadable answer", func(t *testing.T) {
 		for _, answer := range []string{"", "not json", `{"sms":"Mer`, `{"sms":"a","link":"b"}`} {
 			model := &writingModel{answer: answer, pieceSize: 3}
-			_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), "brief", segment.Rule{}, ignoreProgress)
+			_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), taskFor("brief"), ignoreProgress)
 			if !errors.Is(err, ErrUnusableAnswer) {
 				t.Errorf("answer %q: got error %v, want %v", answer, err, ErrUnusableAnswer)
 			}
@@ -230,7 +244,7 @@ func TestComposeContentFails(t *testing.T) {
 		left := errors.New("connection closed")
 		model := &writingModel{answer: `{"sms":"Merhaba"}`, pieceSize: 3}
 		_, err := NewContentComposer(model, contentStore{}).Compose(
-			t.Context(), "brief", segment.Rule{}, func(ContentProgress) error { return left })
+			t.Context(), taskFor("brief"), func(ContentProgress) error { return left })
 		if !errors.Is(err, left) {
 			t.Errorf("got error %v, want %v", err, left)
 		}

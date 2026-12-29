@@ -20,13 +20,15 @@ func (fixedVocabulary) Vocabulary(context.Context) (segment.Vocabulary, error) {
 
 func TestMockAnswersPassVerification(t *testing.T) {
 	tests := []struct {
-		name  string
-		brief string
-		want  []segment.Condition
+		name     string
+		brief    string
+		language string
+		want     []segment.Condition
 	}{
 		{
 			"example brief of the case",
 			"Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.",
+			"tr",
 			[]segment.Condition{
 				segment.City{Cities: []string{"İstanbul"}},
 				segment.Carts{Count: segment.AtLeast(1), WithinDays: 30},
@@ -36,18 +38,31 @@ func TestMockAnswersPassVerification(t *testing.T) {
 		{
 			"category and two cities",
 			"son 7 gün içinde sepetine ayakkabı ekleyen ankara ve istanbul müşterileri",
+			"tr",
 			[]segment.Condition{
 				segment.City{Cities: []string{"Ankara", "İstanbul"}},
 				segment.Carts{Count: segment.AtLeast(1), WithinDays: 7, Category: "Ayakkabı"},
 			},
 		},
-		{"everyone", "Herkese yeni sezonu duyur", []segment.Condition{}},
+		{"everyone", "Herkese yeni sezonu duyur", "tr", []segment.Condition{}},
+		{
+			"english",
+			"Remind customers in Ankara who left something in their cart in the last 7 days",
+			"en",
+			[]segment.Condition{
+				segment.City{Cities: []string{"Ankara"}},
+				segment.Carts{Count: segment.AtLeast(1), WithinDays: 7},
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := compose.NewSegmentComposer(Model{}, fixedVocabulary{}).Compose(t.Context(), tt.brief)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
+			}
+			if got.Language != tt.language {
+				t.Errorf("got language %q, want %q", got.Language, tt.language)
 			}
 			if !reflect.DeepEqual(got.Rule.Conditions, tt.want) {
 				t.Errorf("got %+v, want %+v", got.Rule.Conditions, tt.want)

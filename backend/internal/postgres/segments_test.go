@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -13,16 +14,17 @@ import (
 	"smart-campaign-composer/internal/segment"
 )
 
+// Ada speaks Turkish, Bora English, Derya German, and nobody knows about Cem.
 // Ada:   İstanbul, cart 5 days ago, no order, both consents.
 // Bora:  İstanbul, cart and shoe order 5 days ago (2 x 500 TL), sms consent withdrawn.
 // Cem:   İstanbul, cart 40 days ago, never asked for consent.
 // Derya: Ankara, two book orders 10 and 50 days ago (100 TL each), email consent only.
 const segmentFixture = `
-	INSERT INTO customers (first_name, last_name, email, phone, city, created_at) VALUES
-		('Ada',   'A', 'ada@example.com',   '1', 'İstanbul', now() - interval '10 days'),
-		('Bora',  'B', 'bora@example.com',  '2', 'İstanbul', now() - interval '100 days'),
-		('Cem',   'C', 'cem@example.com',   '3', 'İstanbul', now() - interval '200 days'),
-		('Derya', 'D', 'derya@example.com', '4', 'Ankara',   now() - interval '400 days');
+	INSERT INTO customers (first_name, last_name, email, phone, city, language, created_at) VALUES
+		('Ada',   'A', 'ada@example.com',   '1', 'İstanbul', 'tr', now() - interval '10 days'),
+		('Bora',  'B', 'bora@example.com',  '2', 'İstanbul', 'en', now() - interval '100 days'),
+		('Cem',   'C', 'cem@example.com',   '3', 'İstanbul', NULL, now() - interval '200 days'),
+		('Derya', 'D', 'derya@example.com', '4', 'Ankara',   'de', now() - interval '400 days');
 
 	INSERT INTO channel_consents (customer_id, channel, granted)
 	SELECT c.id, v.channel, v.granted
@@ -165,8 +167,13 @@ func TestCountAudienceCountsOnlyGrantedConsents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("count audience: %v", err)
 	}
-	want := segment.Audience{Total: 4, SMS: 1, Email: 3}
-	if got != want {
+	want := segment.Audience{Total: 4, SMS: 1, Email: 3, Languages: []segment.LanguageAudience{
+		{Language: "", Total: 1},
+		{Language: "de", Total: 1, Email: 1},
+		{Language: "en", Total: 1, Email: 1},
+		{Language: "tr", Total: 1, SMS: 1, Email: 1},
+	}}
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
@@ -198,9 +205,10 @@ func TestLongestValuesComeFromTheAudience(t *testing.T) {
 
 func TestSampleRecipientsComeFromTheAudience(t *testing.T) {
 	segments := NewSegments(newSegmentTestPool(t))
-	sample := func(limit int, conditions ...segment.Condition) []string {
+	sample := func(language, mainLanguage string, limit int, conditions ...segment.Condition) []string {
 		t.Helper()
-		samples, err := segments.SampleRecipients(t.Context(), segment.Rule{Conditions: conditions}, limit)
+		readers := content.Readers{Language: language, MainLanguage: mainLanguage}
+		samples, err := segments.SampleRecipients(t.Context(), segment.Rule{Conditions: conditions}, readers, limit)
 		if err != nil {
 			t.Fatalf("find samples: %v", err)
 		}
@@ -211,15 +219,24 @@ func TestSampleRecipientsComeFromTheAudience(t *testing.T) {
 		return names
 	}
 
-	// Bora has the longest values of İstanbul.
 	istanbul := segment.City{Cities: []string{"İstanbul"}}
-	if got, want := sample(3, istanbul), []string{"Bora İstanbul", "Ada İstanbul", "Cem İstanbul"}; !slices.Equal(got, want) {
-		t.Errorf("got %v, want %v", got, want)
+	for _, tt := range []struct {
+		language, mainLanguage string
+		want                   []string
+	}{
+		{"tr", "tr", []string{"Ada İstanbul", "Cem İstanbul"}},
+		{"en", "tr", []string{"Bora İstanbul"}},
+		// Bora has the longest values.
+		{"en", "en", []string{"Bora İstanbul", "Cem İstanbul"}},
+	} {
+		if got := sample(tt.language, tt.mainLanguage, 3, istanbul); !slices.Equal(got, tt.want) {
+			t.Errorf("the text in %q of a brief in %q: got %v, want %v", tt.language, tt.mainLanguage, got, tt.want)
+		}
 	}
-	if got := sample(2); len(got) != 2 {
-		t.Errorf("got %v, want 2 customers", got)
+	if got := sample("tr", "tr", 2); len(got) != 2 {
+		t.Errorf("got %v, want 2 of 3 customers", got)
 	}
-	if got := sample(3, segment.City{Cities: []string{"Atlantis"}}); len(got) != 0 {
+	if got := sample("tr", "tr", 3, segment.City{Cities: []string{"Atlantis"}}); len(got) != 0 {
 		t.Errorf("got %v for an empty audience", got)
 	}
 }

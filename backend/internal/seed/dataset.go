@@ -25,6 +25,7 @@ type Customer struct {
 	Email     string
 	Phone     string
 	City      string
+	Language  string
 	CreatedAt time.Time
 }
 

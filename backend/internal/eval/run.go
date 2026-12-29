@@ -37,7 +37,7 @@ func (c Customers) LongestValues(context.Context, segment.Rule) (content.Recipie
 }
 
 // SampleRecipients is empty, because an eval shows no previews.
-func (c Customers) SampleRecipients(context.Context, segment.Rule, int) ([]content.Recipient, error) {
+func (c Customers) SampleRecipients(context.Context, segment.Rule, content.Readers, int) ([]content.Recipient, error) {
 	return nil, nil
 }
 
@@ -80,7 +80,8 @@ func Run(ctx context.Context, model Model, customers Customers, options Options,
 	})
 	contentComposer := compose.NewContentComposer(model, customers)
 	contentTrials := repeat(contents, options, func(c ContentCase) trial {
-		draft, err := contentComposer.Compose(ctx, c.Brief, c.Rule, func(compose.ContentProgress) error { return nil })
+		task := compose.Task{Brief: c.Brief, Rule: c.Rule, Readers: content.Readers{Language: c.Language, MainLanguage: c.Language}}
+		draft, err := contentComposer.Compose(ctx, task, func(compose.ContentProgress) error { return nil })
 		return newContentTrial(c, draft, err)
 	})
 	if ctx.Err() != nil {

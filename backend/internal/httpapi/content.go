@@ -15,10 +15,8 @@ import (
 const contentTimeout = 90 * time.Second
 
 type ContentComposer interface {
-	Compose(
-		ctx context.Context, brief string, rule segment.Rule, onProgress func(compose.ContentProgress) error,
-	) (compose.ContentDraft, error)
-	Check(ctx context.Context, brief string, rule segment.Rule, edited content.Content) (compose.ContentDraft, error)
+	Compose(ctx context.Context, task compose.Task, onProgress func(compose.ContentProgress) error) (compose.ContentDraft, error)
+	Check(ctx context.Context, task compose.Task, edited content.Content) (compose.ContentDraft, error)
 }
 
 type contentHandler struct {
@@ -29,11 +27,23 @@ type contentHandler struct {
 type composeContentRequest struct {
 	Brief string        `json:"brief"`
 	Rule  *segment.Rule `json:"rule"`
+	// Language is the one of this text, MainLanguage the one of the brief.
+	Language     string `json:"language"`
+	MainLanguage string `json:"main_language"`
+}
+
+func (r composeContentRequest) task() (compose.Task, error) {
+	if r.Rule == nil {
+		return compose.Task{}, errors.New("rule is required")
+	}
+	return compose.Task{
+		Brief: r.Brief, Rule: *r.Rule,
+		Readers: content.Readers{Language: r.Language, MainLanguage: r.MainLanguage},
+	}, nil
 }
 
 type checkContentRequest struct {
-	Brief   string           `json:"brief"`
-	Rule    *segment.Rule    `json:"rule"`
+	composeContentRequest
 	Content *content.Content `json:"content"`
 }
 
@@ -48,13 +58,14 @@ func (h contentHandler) compose(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, err)
 		return
 	}
-	if request.Rule == nil {
-		writeInvalidJSON(w, errors.New("rule is required"))
+	task, err := request.task()
+	if err != nil {
+		writeInvalidJSON(w, err)
 		return
 	}
 
 	stream := &eventStream{writer: w}
-	draft, err := h.composer.Compose(ctx, request.Brief, *request.Rule, func(progress compose.ContentProgress) error {
+	draft, err := h.composer.Compose(ctx, task, func(progress compose.ContentProgress) error {
 		return stream.send("progress", progress)
 	})
 	if err == nil {
@@ -74,11 +85,15 @@ func (h contentHandler) check(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, err)
 		return
 	}
-	if request.Rule == nil || request.Content == nil {
-		writeInvalidJSON(w, errors.New("rule and content are required"))
+	task, err := request.task()
+	if err == nil && request.Content == nil {
+		err = errors.New("content is required")
+	}
+	if err != nil {
+		writeInvalidJSON(w, err)
 		return
 	}
-	draft, err := h.composer.Check(r.Context(), request.Brief, *request.Rule, *request.Content)
+	draft, err := h.composer.Check(r.Context(), task, *request.Content)
 	if err != nil {
 		writeError(r.Context(), w, h.logger, err)
 		return

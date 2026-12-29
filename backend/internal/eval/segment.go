@@ -4,6 +4,7 @@
 package eval
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -20,10 +21,12 @@ var segmentCases []byte
 // SegmentCase is a brief together with the answers that a person who knows
 // the rules would give. Most briefs have only one.
 type SegmentCase struct {
-	Group  string            `json:"group"`
-	Name   string            `json:"name"`
-	Brief  string            `json:"brief"`
-	Accept []ExpectedSegment `json:"accept"`
+	Group string `json:"group"`
+	Name  string `json:"name"`
+	Brief string `json:"brief"`
+	// Language is the one of the brief. Empty means Turkish.
+	Language string            `json:"language"`
+	Accept   []ExpectedSegment `json:"accept"`
 }
 
 type ExpectedSegment struct {
@@ -62,6 +65,8 @@ const (
 	NeedlessWarning Verdict = "needless_warning"
 	// Warned is a wrong answer that at least reports a gap.
 	Warned Verdict = "wrong_but_warned"
+	// WrongLanguage is a right rule with texts in a wrong main language.
+	WrongLanguage Verdict = "wrong_language"
 	// Silent is the worst: a wrong audience without any warning.
 	Silent Verdict = "silently_wrong"
 	// NoAnswer means that the marketer gets an error message.
@@ -78,6 +83,9 @@ func (c SegmentCase) judge(proposal compose.SegmentProposal, err error) Verdict 
 		}
 		if len(expected.Unsupported) == 0 && len(proposal.Unsupported) > 0 {
 			return NeedlessWarning
+		}
+		if proposal.Language != cmp.Or(c.Language, "tr") {
+			return WrongLanguage
 		}
 		return Correct
 	}

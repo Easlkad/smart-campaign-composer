@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 
+	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
 
@@ -49,7 +50,9 @@ type VocabularySource interface {
 
 // SegmentProposal is a verified answer.
 type SegmentProposal struct {
-	Rule segment.Rule `json:"rule"`
+	// Language is the one of the brief, and so the main one of the campaign.
+	Language string       `json:"language"`
+	Rule     segment.Rule `json:"rule"`
 	// Unsupported lists the parts of the brief that the rule cannot express,
 	// so that the marketer sees them instead of getting a wrong audience.
 	Unsupported []segment.Gap `json:"unsupported"`
@@ -100,11 +103,15 @@ func verifySegment(answer []byte, vocabulary segment.Vocabulary) (SegmentProposa
 	decoder.DisallowUnknownFields()
 
 	var decoded struct {
+		Language    string        `json:"language"`
 		Rule        *segment.Rule `json:"rule"`
 		Unsupported []segment.Gap `json:"unsupported"`
 	}
 	if err := decoder.Decode(&decoded); err != nil {
 		return SegmentProposal{}, fmt.Errorf("decode answer: %w", err)
+	}
+	if !content.IsLanguage(decoded.Language) {
+		return SegmentProposal{}, fmt.Errorf("language: %w", ErrInvalidLanguage)
 	}
 	if decoded.Rule == nil {
 		return SegmentProposal{}, errors.New("rule is required")
@@ -121,5 +128,5 @@ func verifySegment(answer []byte, vocabulary segment.Vocabulary) (SegmentProposa
 	if err != nil {
 		return SegmentProposal{}, err
 	}
-	return SegmentProposal{Rule: rule, Unsupported: gaps}, nil
+	return SegmentProposal{Language: decoded.Language, Rule: rule, Unsupported: gaps}, nil
 }

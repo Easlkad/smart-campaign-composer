@@ -89,8 +89,9 @@ func (m Message) personalize() (Letter, error) {
 	)
 }
 
+// checkLength also refuses an empty text, which is a missing one.
 func checkLength(text string, limit int) error {
-	if len([]rune(text)) > limit {
+	if text == "" || len([]rune(text)) > limit {
 		return errUnfitContent
 	}
 	return nil

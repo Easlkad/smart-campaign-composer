@@ -3,7 +3,6 @@ package mock
 import (
 	"context"
 	"encoding/json"
-	"regexp"
 	"slices"
 	"time"
 
@@ -13,21 +12,14 @@ import (
 
 const pieceLength = 5
 
-var discount = regexp.MustCompile(`%\s?\d{1,2}`)
-
-// WriteContent fills a fixed Turkish text with the discount of the brief. It does
-// not say anything about the customers, so it fits every rule.
+// WriteContent fills a fixed text with the discount of the brief. It does not
+// say anything about the customers, so it fits every rule.
 func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest, onPiece func(string) error) error {
-	offer := "sana özel fırsatlar"
-	if found := discount.FindString(request.Brief); found != "" {
-		offer = found + " indirim"
+	write := writeEnglish
+	if request.Language == "tr" {
+		write = writeTurkish
 	}
-	answer, err := json.Marshal(content.Content{
-		SMS:          "Merhaba {{first_name}}, " + offer + " seni bekliyor! Kaçırmadan göz at.",
-		EmailSubject: "{{first_name}}, " + offer + " seni bekliyor",
-		EmailBody: "Merhaba {{first_name}},\n\nSeni yeniden aramızda görmek isteriz: " + offer +
-			" seni bekliyor.\n\nSevgiler",
-	})
+	answer, err := json.Marshal(write(findDiscount(request.Brief)))
 	if err != nil {
 		return err
 	}
@@ -41,6 +33,33 @@ func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest,
 		}
 	}
 	return nil
+}
+
+func writeTurkish(discount string) content.Content {
+	offer := "sana özel fırsatlar"
+	if discount != "" {
+		offer = "%" + discount + " indirim"
+	}
+	return content.Content{
+		SMS:          "Merhaba {{first_name}}, " + offer + " seni bekliyor! Kaçırmadan göz at.",
+		EmailSubject: "{{first_name}}, " + offer + " seni bekliyor",
+		EmailBody: "Merhaba {{first_name}},\n\nSeni yeniden aramızda görmek isteriz: " + offer +
+			" seni bekliyor.\n\nSevgiler",
+	}
+}
+
+// writeEnglish also serves the languages that the mock does not know.
+func writeEnglish(discount string) content.Content {
+	offer := "a special offer"
+	if discount != "" {
+		offer = discount + "% off"
+	}
+	return content.Content{
+		SMS:          "Hi {{first_name}}, " + offer + " is waiting for you! Take a look.",
+		EmailSubject: "{{first_name}}, " + offer + " is waiting for you",
+		EmailBody: "Hi {{first_name}},\n\nWe would love to see you again: " + offer +
+			" is waiting for you.\n\nBest wishes",
+	}
 }
 
 func wait(ctx context.Context, delay time.Duration) error {

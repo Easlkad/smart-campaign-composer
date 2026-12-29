@@ -11,12 +11,13 @@ import (
 )
 
 const (
-	validAnswer   = `{"rule":{"conditions":[{"type":"city","cities":["istanbul"]}]},"unsupported":[{"quote":"hava durumu","reason":"not_selectable","replaced_by":null}]}`
-	unknownCity   = `{"rule":{"conditions":[{"type":"city","cities":["Atlantis"]}]},"unsupported":[]}`
-	unknownReason = `{"rule":{"conditions":[]},"unsupported":[{"quote":"x","reason":"because","replaced_by":null}]}`
-	missingRule   = `{"unsupported":[]}`
-	missingList   = `{"rule":{"conditions":[]}}`
-	injectedField = `{"rule":{"conditions":[]},"unsupported":[],"sql":"DROP TABLE customers"}`
+	validAnswer     = `{"language":"tr","rule":{"conditions":[{"type":"city","cities":["istanbul"]}]},"unsupported":[{"quote":"hava durumu","reason":"not_selectable","replaced_by":null}]}`
+	unknownCity     = `{"language":"tr","rule":{"conditions":[{"type":"city","cities":["Atlantis"]}]},"unsupported":[]}`
+	unknownReason   = `{"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"x","reason":"because","replaced_by":null}]}`
+	missingRule     = `{"language":"tr","unsupported":[]}`
+	missingList     = `{"language":"tr","rule":{"conditions":[]}}`
+	missingLanguage = `{"rule":{"conditions":[]},"unsupported":[]}`
+	injectedField   = `{"language":"tr","rule":{"conditions":[]},"unsupported":[],"sql":"DROP TABLE customers"}`
 )
 
 // scriptedModel returns its answers in order and records the requests.
@@ -48,6 +49,7 @@ func TestComposeReturnsAVerifiedRule(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	want := SegmentProposal{
+		Language:    "tr",
 		Rule:        segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"İstanbul"}}}},
 		Unsupported: []segment.Gap{{Quote: "hava durumu", Reason: segment.NotSelectable, Effect: segment.Wider}},
 	}
@@ -75,7 +77,7 @@ func TestComposeAsksForACorrection(t *testing.T) {
 }
 
 func TestComposeGivesUpAfterASecondBadAnswer(t *testing.T) {
-	for _, badAnswer := range []string{unknownCity, unknownReason, missingRule, missingList, injectedField, "not json"} {
+	for _, badAnswer := range []string{unknownCity, unknownReason, missingRule, missingList, missingLanguage, injectedField, "not json"} {
 		model := &scriptedModel{answers: []string{badAnswer, badAnswer}}
 
 		_, err := NewSegmentComposer(model, fixedVocabulary{}).Compose(t.Context(), "brief")

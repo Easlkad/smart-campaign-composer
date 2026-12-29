@@ -83,8 +83,9 @@ func (g *generator) addCustomer(number int) Customer {
 		FirstName: firstName,
 		LastName:  lastName,
 		Email:     fakeEmail(firstName, lastName, number),
-		Phone:     fakePhone(number),
+		Phone:     PhoneOf(number),
 		City:      pickWeighted(g.random, cities),
+		Language:  LanguageOf(number),
 		CreatedAt: createdAt,
 	}
 	g.dataset.Customers = append(g.dataset.Customers, customer)
@@ -223,7 +224,21 @@ func fakeEmail(firstName, lastName string, number int) string {
 	return fmt.Sprintf("%s.%d@example.com", strings.ToLower(localPart), number)
 }
 
-// fakePhone uses the area code 000, which is not assigned to anyone.
-func fakePhone(number int) string {
+// LanguageOf does not use the random numbers, so the customers of an older
+// seed can get the same language later. One in a hundred speaks German, which
+// campaigns are normally not written in.
+func LanguageOf(number int) string {
+	switch rest := number % 100; {
+	case rest == 0:
+		return "de"
+	case rest <= 15:
+		return "en"
+	default:
+		return "tr"
+	}
+}
+
+// PhoneOf uses the area code 000, which is not assigned to anyone.
+func PhoneOf(number int) string {
 	return fmt.Sprintf("+90000%07d", number)
 }

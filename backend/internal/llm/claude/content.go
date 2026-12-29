@@ -14,10 +14,11 @@ var contentPrompt string
 type contentInput struct {
 	Brief    string       `json:"brief"`
 	Audience segment.Rule `json:"audience"`
+	Language string       `json:"language"`
 }
 
 func (m *Model) WriteContent(ctx context.Context, request compose.ContentRequest, onPiece func(string) error) error {
-	input := contentInput{Brief: request.Brief, Audience: request.Rule}
+	input := contentInput{Brief: request.Brief, Audience: request.Rule, Language: request.Language}
 	return m.streamJSON(ctx, contentPrompt, input, contentSchema(), onPiece)
 }
 

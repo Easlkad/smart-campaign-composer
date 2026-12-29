@@ -32,7 +32,7 @@ const claimQuery = `
 	SET status = 'sending', claims = claims + 1, lease_until = now() + $3::interval,
 		first_attempt_at = coalesce(first_attempt_at, now())
 	FROM due WHERE m.id = due.id
-	RETURNING m.id, m.campaign_id, m.customer_id, m.claims, m.attempts,
+	RETURNING m.id, m.campaign_id, m.customer_id, m.language, m.claims, m.attempts,
 		extract(epoch FROM now() - m.first_attempt_at)::float8`
 
 // Messages implements delivery.Queue.
@@ -49,6 +49,7 @@ type claimedRow struct {
 	ID              pgtype.UUID
 	CampaignID      pgtype.UUID
 	CustomerID      pgtype.UUID
+	Language        string
 	Claims          int
 	Attempts        int
 	RetryingSeconds float64
@@ -129,10 +130,13 @@ func groupByCampaign(rows []claimedRow) map[pgtype.UUID][]claimedRow {
 // checkCustomers is the last check before sending. It closes the messages of
 // customers who may not get them anymore.
 func checkCustomers(ctx context.Context, tx pgx.Tx, channel delivery.Channel, campaignID pgtype.UUID, claimed []claimedRow) (delivery.Batch, error) {
-	const query = `SELECT ` + campaignColumns + ` FROM campaigns WHERE id = $1`
-	approved, err := scanCampaign(tx.QueryRow(ctx, query, campaignID))
+	approved, err := scanCampaign(tx.QueryRow(ctx, getCampaignQuery, campaignID))
 	if err != nil {
 		return delivery.Batch{}, fmt.Errorf("read campaign: %w", err)
+	}
+	texts := map[string]content.Content{}
+	for _, text := range approved.Texts {
+		texts[text.Language] = text.Content
 	}
 	if approved.StoppedAt != nil {
 		return cancelClaimed(ctx, tx, claimed)
@@ -156,7 +160,7 @@ func checkCustomers(ctx context.Context, tx pgx.Tx, channel delivery.Channel, ca
 			ID:          row.ID.String(),
 			Channel:     channel,
 			To:          customer.address,
-			Content:     approved.Content,
+			Content:     texts[row.Language],
 			Recipient:   customer.recipient,
 			Claims:      row.Claims,
 			Attempts:    row.Attempts,

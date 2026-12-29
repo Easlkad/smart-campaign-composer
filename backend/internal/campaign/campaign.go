@@ -23,13 +23,17 @@ var (
 
 // Draft is the part of a campaign that can change until the approval.
 type Draft struct {
-	Rule    segment.Rule    `json:"rule"`
-	Content content.Content `json:"content"`
+	Rule segment.Rule `json:"rule"`
+	// Texts has at most one text for each language, the main one first.
+	Texts []content.Text `json:"texts"`
 }
 
 // Origin is where a campaign came from.
 type Origin struct {
 	Brief string `json:"brief"`
+	// Language is the one of the brief. Customers get it when there is no
+	// text in their own language.
+	Language string `json:"language"`
 	// Unsupported lists the parts of the brief that the first rule could not
 	// express. Editing the rule changes only what is said about them.
 	Unsupported []segment.Gap `json:"unsupported"`
@@ -50,6 +54,8 @@ type Campaign struct {
 	StoppedAt *time.Time `json:"stopped_at"`
 	// GapsAccepted is true when the approval has accepted the unsupported parts.
 	GapsAccepted bool `json:"gaps_accepted"`
+	// FallbacksAccepted lists languages whose text was missing at the approval.
+	FallbacksAccepted []string `json:"fallbacks_accepted"`
 	// Messages stays empty until the approval.
 	Messages MessageCount `json:"messages"`
 }

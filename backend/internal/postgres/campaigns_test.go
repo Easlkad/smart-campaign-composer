@@ -15,13 +15,18 @@ import (
 const unknownID = "00000000-0000-0000-0000-000000000000"
 
 var everyone = campaign.Draft{
-	Rule:    segment.Rule{Conditions: []segment.Condition{}},
-	Content: content.Content{SMS: "Selam {{first_name}}", EmailSubject: "Konu", EmailBody: "Metin"},
+	Rule:  segment.Rule{Conditions: []segment.Condition{}},
+	Texts: []content.Text{turkishText},
 }
+
+var (
+	turkishText = content.Text{Language: "tr", Content: content.Content{SMS: "Selam {{first_name}}", EmailSubject: "Konu", EmailBody: "Metin"}}
+	englishText = content.Text{Language: "en", Content: content.Content{SMS: "Hi {{first_name}}", EmailSubject: "Subject", EmailBody: "Body"}}
+)
 
 func createCampaign(t *testing.T, campaigns *Campaigns, draft campaign.Draft) campaign.Campaign {
 	t.Helper()
-	created, err := campaigns.Create(t.Context(), campaign.Origin{Brief: "brief", Unsupported: []segment.Gap{
+	created, err := campaigns.Create(t.Context(), campaign.Origin{Brief: "brief", Language: "tr", Unsupported: []segment.Gap{
 		{Quote: "kadın", Reason: segment.NotSelectable, Effect: segment.Wider},
 		{Quote: "kitap", Reason: segment.UnknownValue, ReplacedBy: new(0), Effect: segment.Narrower},
 	}}, draft)
@@ -34,6 +39,7 @@ func createCampaign(t *testing.T, campaigns *Campaigns, draft campaign.Draft) ca
 func TestCampaignIsReadBackUnchanged(t *testing.T) {
 	campaigns := NewCampaigns(newSegmentTestPool(t))
 	draft := everyone
+	draft.Texts = []content.Text{turkishText, englishText} // The main language comes first.
 	draft.Rule = segment.Rule{Conditions: []segment.Condition{
 		segment.City{Cities: []string{"İstanbul"}},
 		segment.Orders{Count: segment.AtMost(0), WithinDays: 30},
@@ -58,14 +64,15 @@ func TestUpdateNeedsTheCurrentVersion(t *testing.T) {
 	campaigns := NewCampaigns(newSegmentTestPool(t))
 	created := createCampaign(t, campaigns, everyone)
 	edited := everyone
-	edited.Content.SMS = "Yeni metin"
+	edited.Texts = []content.Text{turkishText}
+	edited.Texts[0].SMS = "Yeni metin"
 
 	updated, err := campaigns.Update(t.Context(), created.ID, 1, edited, segment.UncheckGaps(created.Unsupported))
 	if err != nil {
 		t.Fatalf("update campaign: %v", err)
 	}
-	if updated.Version != 2 || updated.Content.SMS != "Yeni metin" {
-		t.Errorf("got %+v, want the new text as version 2", updated)
+	if updated.Version != 2 || !reflect.DeepEqual(updated.Texts, edited.Texts) {
+		t.Errorf("got %+v, want only the new text as version 2", updated)
 	}
 	if updated.Unsupported[1].Effect != segment.Unchecked {
 		t.Errorf("got gaps %+v, want them unchecked", updated.Unsupported)

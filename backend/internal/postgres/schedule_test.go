@@ -18,7 +18,7 @@ import (
 func scheduleFor(t *testing.T, pool *pgxpool.Pool, at time.Time, conditions ...segment.Condition) string {
 	t.Helper()
 	campaigns := NewCampaigns(pool)
-	draft := campaign.Draft{Rule: segment.Rule{Conditions: conditions}, Content: everyone.Content}
+	draft := campaign.Draft{Rule: segment.Rule{Conditions: conditions}, Texts: everyone.Texts}
 	id := createCampaign(t, campaigns, draft).ID
 	approved, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1, GapsAccepted: true, ScheduledAt: &at})
 	if err != nil || approved.ScheduledAt == nil || !approved.ScheduledAt.Equal(at.Truncate(time.Microsecond)) {

@@ -38,12 +38,17 @@ func logFailure(ctx context.Context, logger *slog.Logger, status int, body apiEr
 
 func describeError(err error) (int, apiError) {
 	var invalid *validation.Error
+	var missing *campaign.MissingTextsError
 	hasProblems := errors.As(err, &invalid)
 	switch {
 	case hasProblems && errors.Is(err, campaign.ErrInvalidContent):
 		return http.StatusUnprocessableEntity, apiError{
 			Code: "invalid_content", Message: campaign.ErrInvalidContent.Error(), Details: invalid.Problems,
 		}
+	case errors.As(err, &missing):
+		return http.StatusUnprocessableEntity, apiError{Code: "missing_texts", Message: missing.Error(), Details: missing.Languages}
+	case errors.Is(err, compose.ErrInvalidLanguage) && !errors.Is(err, compose.ErrUnusableAnswer):
+		return http.StatusUnprocessableEntity, apiError{Code: "invalid_language", Message: compose.ErrInvalidLanguage.Error()}
 	case errors.Is(err, campaign.ErrNotFound):
 		return http.StatusNotFound, apiError{Code: "campaign_not_found", Message: campaign.ErrNotFound.Error()}
 	case errors.Is(err, campaign.ErrVersionConflict):

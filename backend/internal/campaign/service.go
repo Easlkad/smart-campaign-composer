@@ -34,6 +34,7 @@ type Store interface {
 type Audience interface {
 	compose.VocabularySource
 	LongestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error)
+	CountAudience(ctx context.Context, rule segment.Rule) (segment.Audience, error)
 }
 
 // listLength is enough to find recent work again. There is no paging.
@@ -56,6 +57,9 @@ func (s *Service) Create(ctx context.Context, origin Origin, draft Draft) (Campa
 		return Campaign{}, err
 	}
 	origin.Brief = brief
+	if err := checkLanguages(origin.Language, draft.Texts); err != nil {
+		return Campaign{}, err
+	}
 	if err := s.checkRule(ctx, draft.Rule); err != nil {
 		return Campaign{}, err
 	}
@@ -80,6 +84,9 @@ func (s *Service) Update(ctx context.Context, id string, version int, draft Draf
 	}
 	saved, err := s.store.Get(ctx, id)
 	if err != nil {
+		return Campaign{}, err
+	}
+	if err := checkLanguages(saved.Language, draft.Texts); err != nil {
 		return Campaign{}, err
 	}
 	unsupported := saved.Unsupported
@@ -114,11 +121,18 @@ func (s *Service) Approve(ctx context.Context, id string, approval Approval) (Ca
 		return Campaign{}, ErrGapsNotAccepted
 	}
 
+	audience, err := s.audience.CountAudience(ctx, saved.Rule)
+	if err != nil {
+		return Campaign{}, err
+	}
+	if missing := saved.findMissingTexts(audience, approval.FallbacksAccepted); len(missing) > 0 {
+		return Campaign{}, &MissingTextsError{Languages: missing}
+	}
 	longest, err := s.audience.LongestValues(ctx, saved.Rule)
 	if err != nil {
 		return Campaign{}, err
 	}
-	if err := saved.Content.Validate(longest); err != nil {
+	if err := validateTexts(saved.Texts, longest); err != nil {
 		return Campaign{}, fmt.Errorf("%w: %w", ErrInvalidContent, err)
 	}
 	return s.store.Approve(ctx, id, approval)

@@ -45,7 +45,7 @@ func TestCasesAreValid(t *testing.T) {
 			if _, err := segment.ResolveGaps(gaps, expected.Rule); err != nil {
 				t.Fatalf("%s: %v", c.Name, err)
 			}
-			if got := c.judge(compose.SegmentProposal{Rule: expected.Rule, Unsupported: gaps}, nil); got != Correct {
+			if got := c.judge(compose.SegmentProposal{Language: cmp.Or(c.Language, "tr"), Rule: expected.Rule, Unsupported: gaps}, nil); got != Correct {
 				t.Errorf("%s: the expected answer is %s", c.Name, got)
 			}
 		}
@@ -96,11 +96,12 @@ func TestSegmentVerdicts(t *testing.T) {
 		{"another condition is the replacement", replaced, reordered, gap("kitap alan", segment.UnknownValue, new(1)), nil, Warned},
 		{"the gap is hidden", withGap, reordered, nil, nil, Silent},
 		{"another gap is reported", withGap, reordered, gap("yaş", segment.NotSelectable, nil), nil, Warned},
+		{"the brief is in another language", SegmentCase{Language: "en", Accept: complete.Accept}, reordered, nil, nil, WrongLanguage},
 		{"an error", complete, segment.Rule{}, nil, errors.New("refused"), NoAnswer},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.c.judge(compose.SegmentProposal{Rule: tt.rule, Unsupported: tt.unsupported}, tt.err); got != tt.want {
+			if got := tt.c.judge(compose.SegmentProposal{Language: "tr", Rule: tt.rule, Unsupported: tt.unsupported}, tt.err); got != tt.want {
 				t.Errorf("got %s, want %s", got, tt.want)
 			}
 		})
@@ -144,7 +145,7 @@ func TestContentFaults(t *testing.T) {
 type everyoneModel struct{}
 
 func (everyoneModel) ProposeSegment(context.Context, compose.SegmentRequest) ([]byte, error) {
-	return []byte(`{"rule":{"conditions":[]},"unsupported":[]}`), nil
+	return []byte(`{"language":"tr","rule":{"conditions":[]},"unsupported":[]}`), nil
 }
 
 func (everyoneModel) WriteContent(_ context.Context, _ compose.ContentRequest, onPiece func(string) error) error {

@@ -16,14 +16,16 @@ type countingStore struct {
 
 func (s *countingStore) CountAudience(context.Context, segment.Rule) (segment.Audience, error) {
 	s.counted++
-	return segment.Audience{Total: 7}, nil
+	return segment.Audience{Total: 7, Languages: []segment.LanguageAudience{
+		{Language: "tr"}, {Language: "en"}, {Language: "de"}, {Language: ""},
+	}}, nil
 }
 
 func TestCountRejectsAnInvalidRuleBeforeQuerying(t *testing.T) {
 	store := &countingStore{}
 	rule := segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Atlantis"}}}}
 
-	_, err := NewAudienceCounter(store).Count(t.Context(), rule)
+	_, err := NewAudienceCounter(store).Count(t.Context(), rule, "tr")
 
 	var validationError *validation.Error
 	if !errors.As(err, &validationError) {
@@ -34,12 +36,24 @@ func TestCountRejectsAnInvalidRuleBeforeQuerying(t *testing.T) {
 	}
 }
 
-func TestCountReturnsTheAudienceOfAValidRule(t *testing.T) {
-	got, err := NewAudienceCounter(&countingStore{}).Count(t.Context(), segment.Rule{})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+func TestCountSaysWhichTextEverybodyGets(t *testing.T) {
+	// The customers speak Turkish, English, German and an unknown language.
+	for mainLanguage, want := range map[string][]string{
+		"tr": {"tr", "en", "tr", "tr"},
+		"en": {"tr", "en", "en", "en"},
+		"de": {"tr", "en", "de", "de"},
+	} {
+		got, err := NewAudienceCounter(&countingStore{}).Count(t.Context(), segment.Rule{}, mainLanguage)
+		if err != nil || got.Total != 7 {
+			t.Fatalf("got %+v, error %v", got, err)
+		}
+		for i, group := range got.Languages {
+			if group.TextLanguage != want[i] {
+				t.Errorf("a brief in %q: customers who speak %q get %q, want %q", mainLanguage, group.Language, group.TextLanguage, want[i])
+			}
+		}
 	}
-	if got.Total != 7 {
-		t.Errorf("got total %d, want 7", got.Total)
+	if _, err := NewAudienceCounter(&countingStore{}).Count(t.Context(), segment.Rule{}, "Turkish"); !errors.Is(err, ErrInvalidLanguage) {
+		t.Errorf("got error %v, want %v", err, ErrInvalidLanguage)
 	}
 }

@@ -10,10 +10,19 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
 
-const campaignColumns = `id::text, brief, unsupported, rule, sms, email_subject, email_body, version, created_at, approved_at, gaps_accepted, scheduled_at, stopped_at`
+const campaignColumns = `
+	id::text, brief, language, unsupported, rule,
+	(
+		SELECT coalesce(jsonb_agg(to_jsonb(text) ORDER BY text.language <> campaigns.language, text.language), '[]')
+		FROM (SELECT language, sms, email_subject, email_body FROM campaign_contents WHERE campaign_id = campaigns.id) text
+	),
+	version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at`
+
+const getCampaignQuery = `SELECT ` + campaignColumns + ` FROM campaigns WHERE id = $1`
 
 // hasStarted stays false when a campaign was stopped before its start.
 const hasStarted = `(scheduled_at IS NULL OR scheduled_at <= coalesce(stopped_at, now()))`
@@ -28,13 +37,18 @@ func NewCampaigns(pool *pgxpool.Pool) *Campaigns {
 }
 
 func (c *Campaigns) Create(ctx context.Context, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error) {
-	const query = `
-		INSERT INTO campaigns (brief, unsupported, rule, sms, email_subject, email_body)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING ` + campaignColumns
+	const query = `INSERT INTO campaigns (brief, language, unsupported, rule) VALUES ($1, $2, $3, $4) RETURNING id`
 
-	created, err := scanCampaign(c.pool.QueryRow(ctx, query,
-		origin.Brief, origin.Unsupported, draft.Rule, draft.Content.SMS, draft.Content.EmailSubject, draft.Content.EmailBody))
+	var created campaign.Campaign
+	err := pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
+		var campaignID pgtype.UUID
+		err := tx.QueryRow(ctx, query, origin.Brief, origin.Language, origin.Unsupported, draft.Rule).Scan(&campaignID)
+		if err != nil {
+			return err
+		}
+		created, err = writeTexts(ctx, tx, campaignID, draft.Texts)
+		return err
+	})
 	if err != nil {
 		return campaign.Campaign{}, fmt.Errorf("create campaign: %w", err)
 	}
@@ -47,8 +61,7 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 		return campaign.Campaign{}, err
 	}
 
-	const query = `SELECT ` + campaignColumns + ` FROM campaigns WHERE id = $1`
-	found, err := scanCampaign(c.pool.QueryRow(ctx, query, campaignID))
+	found, err := scanCampaign(c.pool.QueryRow(ctx, getCampaignQuery, campaignID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return campaign.Campaign{}, campaign.ErrNotFound
 	}
@@ -106,15 +119,21 @@ func (c *Campaigns) Update(ctx context.Context, id string, version int, draft ca
 		return campaign.Campaign{}, err
 	}
 
-	// The conditions make reading, comparing and writing a single step.
+	// The conditions make reading, comparing and writing a single step. The
+	// row stays locked while the texts change, so an approval sees all or none.
 	const query = `
-		UPDATE campaigns
-		SET rule = $3, sms = $4, email_subject = $5, email_body = $6, unsupported = $7, version = version + 1
+		UPDATE campaigns SET rule = $3, unsupported = $4, version = version + 1
 		WHERE id = $1 AND version = $2 AND approved_at IS NULL
-		RETURNING ` + campaignColumns
+		RETURNING id`
 
-	updated, err := scanCampaign(c.pool.QueryRow(ctx, query, campaignID, version,
-		draft.Rule, draft.Content.SMS, draft.Content.EmailSubject, draft.Content.EmailBody, unsupported))
+	var updated campaign.Campaign
+	err = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, query, campaignID, version, draft.Rule, unsupported).Scan(&campaignID); err != nil {
+			return err
+		}
+		updated, err = writeTexts(ctx, tx, campaignID, draft.Texts)
+		return err
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return campaign.Campaign{}, c.explainMissedUpdate(ctx, id)
 	}
@@ -122,6 +141,21 @@ func (c *Campaigns) Update(ctx context.Context, id string, version int, draft ca
 		return campaign.Campaign{}, fmt.Errorf("update campaign: %w", err)
 	}
 	return updated, nil
+}
+
+// writeTexts replaces every text of a campaign and returns the result.
+func writeTexts(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, texts []content.Text) (campaign.Campaign, error) {
+	if _, err := tx.Exec(ctx, "DELETE FROM campaign_contents WHERE campaign_id = $1", campaignID); err != nil {
+		return campaign.Campaign{}, fmt.Errorf("delete old texts: %w", err)
+	}
+	columns := []string{"campaign_id", "language", "sms", "email_subject", "email_body"}
+	err := copyRows(ctx, tx, "campaign_contents", columns, texts, func(text content.Text) []any {
+		return []any{campaignID, text.Language, text.SMS, text.EmailSubject, text.EmailBody}
+	})
+	if err != nil {
+		return campaign.Campaign{}, err
+	}
+	return scanCampaign(tx.QueryRow(ctx, getCampaignQuery, campaignID))
 }
 
 func (c *Campaigns) explainMissedUpdate(ctx context.Context, id string) error {
@@ -171,43 +205,53 @@ func (c *Campaigns) Approve(ctx context.Context, id string, approval campaign.Ap
 // and then finds no draft anymore.
 func markApproved(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, approval campaign.Approval) (campaign.Campaign, error) {
 	const query = `
-		UPDATE campaigns SET approved_at = now(), gaps_accepted = $3, scheduled_at = $4
+		UPDATE campaigns SET approved_at = now(), gaps_accepted = $3, scheduled_at = $4, fallbacks_accepted = coalesce($5::text[], '{}')
 		WHERE id = $1 AND version = $2 AND approved_at IS NULL
 		RETURNING ` + campaignColumns
 
-	return scanCampaign(tx.QueryRow(ctx, query, campaignID, approval.Version, approval.GapsAccepted, approval.ScheduledAt))
+	return scanCampaign(tx.QueryRow(ctx, query, campaignID, approval.Version, approval.GapsAccepted, approval.ScheduledAt, approval.FallbacksAccepted))
 }
 
 // queueMessages makes the messages due at the scheduled time. The queue itself
-// is the timer.
+// is the timer. Every message keeps the language of its text for good.
 func queueMessages(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) error {
 	filter, args, err := buildSegmentFilter(approved.Rule, *approved.ApprovedAt)
 	if err != nil {
 		return err
 	}
 
-	args = append(args, approved.ID, approved.ScheduledAt)
+	args = append(args, approved.ID, approved.ScheduledAt, approved.TextLanguages(), approved.Language)
+	places := len(args)
 	query := fmt.Sprintf(`
-		INSERT INTO messages (campaign_id, customer_id, channel, next_attempt_at)
-		SELECT $%d::uuid, c.id, consent.channel, coalesce($%d::timestamptz, now())
-		FROM customers c
-		JOIN channel_consents consent ON consent.customer_id = c.id AND consent.granted
-		WHERE %s`, len(args)-1, len(args), filter)
+		WITH queued AS (
+			INSERT INTO messages (campaign_id, customer_id, channel, next_attempt_at, language)
+			SELECT $%[1]d::uuid, c.id, consent.channel, coalesce($%[2]d::timestamptz, now()), %[4]s
+			FROM customers c
+			JOIN channel_consents consent ON consent.customer_id = c.id AND consent.granted
+			WHERE %[5]s
+			RETURNING language
+		)
+		SELECT count(*), count(*) FILTER (WHERE language <> ALL ($%[3]d)) FROM queued`,
+		places-3, places-2, places-1, textLanguage(places-1, places), filter)
 
-	inserted, err := tx.Exec(ctx, query, args...)
-	if err != nil {
+	var queued, withoutText int
+	if err := tx.QueryRow(ctx, query, args...).Scan(&queued, &withoutText); err != nil {
 		return fmt.Errorf("queue messages: %w", err)
 	}
-	if inserted.RowsAffected() == 0 {
+	if queued == 0 {
 		return campaign.ErrNoRecipients
+	}
+	if withoutText > 0 {
+		// Somebody has joined the audience since the service checked it.
+		return &campaign.MissingTextsError{Languages: []string{approved.Language}}
 	}
 	return nil
 }
 
 func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
-	err := row.Scan(&c.ID, &c.Brief, &c.Unsupported, &c.Rule, &c.Content.SMS, &c.Content.EmailSubject, &c.Content.EmailBody,
-		&c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.ScheduledAt, &c.StoppedAt)
+	err := row.Scan(&c.ID, &c.Brief, &c.Language, &c.Unsupported, &c.Rule, &c.Texts,
+		&c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt)
 	return c, err
 }
 

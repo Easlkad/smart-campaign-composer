@@ -20,7 +20,7 @@ func TestTheStartMustBeInTheNextDays(t *testing.T) {
 			"on the limit":   {now.Add(30 * 24 * time.Hour), nil},
 			"over the limit": {now.Add(30*24*time.Hour + time.Second), ErrInvalidSchedule},
 		} {
-			store := &fakeStore{saved: Campaign{Version: 1, Draft: Draft{Content: validContent}}}
+			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}}}
 			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, ScheduledAt: &tt.at})
 			if !errors.Is(err, tt.wantErr) || (store.changes == 1) != (tt.wantErr == nil) {
 				t.Errorf("%s: got error %v and %d changes, want %v", name, err, store.changes, tt.wantErr)

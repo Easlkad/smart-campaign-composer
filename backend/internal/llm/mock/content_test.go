@@ -14,7 +14,7 @@ import (
 
 type contentStore struct{ fixedVocabulary }
 
-func (contentStore) SampleRecipients(context.Context, segment.Rule, int) ([]content.Recipient, error) {
+func (contentStore) SampleRecipients(context.Context, segment.Rule, content.Readers, int) ([]content.Recipient, error) {
 	return nil, nil
 }
 
@@ -23,10 +23,18 @@ func (contentStore) LongestValues(context.Context, segment.Rule) (content.Recipi
 }
 
 func TestMockContentIsReadyToSend(t *testing.T) {
-	for _, brief := range []string{"%30 indirim duyur", "Yeni sezonu duyur"} {
+	for _, tt := range []struct{ brief, language, want string }{
+		{"%30 indirim duyur", "tr", "%30 indirim"},
+		{"%30 indirim duyur", "en", "30% off"},
+		{"Announce 15% off", "tr", "%15 indirim"},
+		{"Yeni sezonu duyur", "tr", "sana özel fırsatlar"},
+		{"Yeni sezonu duyur", "en", "a special offer"},
+	} {
+		brief := tt.brief
+		task := compose.Task{Brief: brief, Readers: content.Readers{Language: tt.language, MainLanguage: "tr"}}
 		pieces := 0
 		draft, err := compose.NewContentComposer(Model{}, contentStore{}).Compose(
-			t.Context(), brief, segment.Rule{}, func(compose.ContentProgress) error { pieces++; return nil })
+			t.Context(), task, func(compose.ContentProgress) error { pieces++; return nil })
 		if err != nil {
 			t.Fatalf("%s: unexpected error: %v", brief, err)
 		}
@@ -36,8 +44,8 @@ func TestMockContentIsReadyToSend(t *testing.T) {
 		if pieces < 10 {
 			t.Errorf("%s: got %d pieces, want a gradual answer", brief, pieces)
 		}
-		if strings.Contains(brief, "%30") != strings.Contains(draft.Content.SMS, "%30") {
-			t.Errorf("%s: wrong discount in %q", brief, draft.Content.SMS)
+		if !strings.Contains(draft.Content.SMS, tt.want) {
+			t.Errorf("%s in %s: got %q, want %q in it", brief, tt.language, draft.Content.SMS, tt.want)
 		}
 	}
 }

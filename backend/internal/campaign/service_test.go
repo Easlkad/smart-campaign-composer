@@ -41,7 +41,17 @@ func (s *fakeStore) Approve(context.Context, string, Approval) (Campaign, error)
 	return s.saved, nil
 }
 
-type fakeAudience struct{}
+// fakeAudience has one recipient for each of its languages, and one Turk who
+// may not be contacted. Without languages everybody speaks Turkish.
+type fakeAudience struct{ languages []string }
+
+func (a fakeAudience) CountAudience(context.Context, segment.Rule) (segment.Audience, error) {
+	audience := segment.Audience{Languages: []segment.LanguageAudience{{Language: "tr", Total: 1}}}
+	for _, language := range a.languages {
+		audience.Languages = append(audience.Languages, segment.LanguageAudience{Language: language, Total: 1, SMS: 1})
+	}
+	return audience, nil
+}
 
 func (fakeAudience) Vocabulary(context.Context) (segment.Vocabulary, error) {
 	return segment.Vocabulary{Cities: []string{"Ankara"}}, nil
@@ -53,13 +63,14 @@ func (fakeAudience) LongestValues(context.Context, segment.Rule) (content.Recipi
 
 var (
 	validContent = content.Content{SMS: "Merhaba {{first_name}}", EmailSubject: "Konu", EmailBody: "Metin"}
+	validTexts   = []content.Text{{Language: "tr", Content: validContent}}
 	unknownCity  = segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Atlantis"}}}}
 )
 
 func TestDraftsMayHaveProblemsInTheirContent(t *testing.T) {
 	store := &fakeStore{}
 
-	got, err := NewService(store, fakeAudience{}).Create(t.Context(), Origin{Brief: " brief "}, Draft{})
+	got, err := NewService(store, fakeAudience{}).Create(t.Context(), Origin{Brief: " brief ", Language: "tr"}, Draft{Texts: []content.Text{{Language: "en"}}})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -69,22 +80,37 @@ func TestDraftsMayHaveProblemsInTheirContent(t *testing.T) {
 }
 
 func TestInvalidDraftsAreNotSaved(t *testing.T) {
-	store := &fakeStore{}
+	store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}}}
 	service := NewService(store, fakeAudience{})
 	var invalidRule *validation.Error
 
-	if _, err := service.Create(t.Context(), Origin{Brief: " "}, Draft{}); !errors.Is(err, compose.ErrInvalidBrief) {
+	if _, err := service.Create(t.Context(), Origin{Brief: " ", Language: "tr"}, Draft{}); !errors.Is(err, compose.ErrInvalidBrief) {
 		t.Errorf("blank brief: got error %v", err)
 	}
-	if _, err := service.Create(t.Context(), Origin{Brief: "brief"}, Draft{Rule: unknownCity}); !errors.As(err, &invalidRule) {
+	if _, err := service.Create(t.Context(), Origin{Brief: "brief", Language: "tr"}, Draft{Rule: unknownCity}); !errors.As(err, &invalidRule) {
 		t.Errorf("create with an unknown city: got error %v", err)
 	}
 	if _, err := service.Update(t.Context(), "id", 1, Draft{Rule: unknownCity}); !errors.As(err, &invalidRule) {
 		t.Errorf("update with an unknown city: got error %v", err)
 	}
-	missingCondition := Origin{Brief: "brief", Unsupported: []segment.Gap{{Quote: "x", Reason: segment.Alternative, ReplacedBy: new(5)}}}
+	missingCondition := Origin{Brief: "brief", Language: "tr", Unsupported: []segment.Gap{{Quote: "x", Reason: segment.Alternative, ReplacedBy: new(5)}}}
 	if _, err := service.Create(t.Context(), missingCondition, Draft{}); !errors.As(err, &invalidRule) {
 		t.Errorf("create with an invalid gap: got error %v", err)
+	}
+	if _, err := service.Create(t.Context(), Origin{Brief: "brief", Language: "Turkish"}, Draft{}); !errors.Is(err, compose.ErrInvalidLanguage) {
+		t.Errorf("create without a language code: got error %v", err)
+	}
+	for name, languages := range map[string][]string{"a language nobody writes": {"tr", "fr"}, "a language twice": {"tr", "tr"}} {
+		var texts []content.Text
+		for _, language := range languages {
+			texts = append(texts, content.Text{Language: language})
+		}
+		if _, err := service.Create(t.Context(), Origin{Brief: "brief", Language: "tr"}, Draft{Texts: texts}); !errors.Is(err, ErrInvalidContent) {
+			t.Errorf("%s: got error %v", name, err)
+		}
+		if _, err := service.Update(t.Context(), "id", 1, Draft{Texts: texts}); !errors.Is(err, ErrInvalidContent) {
+			t.Errorf("update with %s: got error %v", name, err)
+		}
 	}
 	if store.changes != 0 {
 		t.Errorf("got %d changes, want none", store.changes)
@@ -107,8 +133,8 @@ func TestEditingTheRuleUnchecksItsGaps(t *testing.T) {
 		"only the texts": {ankara(), segment.Wider},
 		"the rule":       {shorter, segment.Unchecked},
 	} {
-		store := &fakeStore{saved: Campaign{Origin: Origin{Unsupported: []segment.Gap{gap}}, Draft: Draft{Rule: ankara()}}}
-		got, err := NewService(store, fakeAudience{}).Update(t.Context(), "id", 1, Draft{Rule: tt.rule, Content: validContent})
+		store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr", Unsupported: []segment.Gap{gap}}, Draft: Draft{Rule: ankara()}}}
+		got, err := NewService(store, fakeAudience{}).Update(t.Context(), "id", 1, Draft{Rule: tt.rule, Texts: validTexts})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -121,14 +147,14 @@ func TestEditingTheRuleUnchecksItsGaps(t *testing.T) {
 func TestApprove(t *testing.T) {
 	approvedAt := time.Now()
 	// 153 characters for "Can", but 161 for "Abdurrahman".
-	tooLong := content.Content{
+	tooLong := []content.Text{validTexts[0], {Language: "en", Content: content.Content{
 		SMS: strings.Repeat("a", 150) + "{{first_name}}", EmailSubject: "Konu", EmailBody: "Metin",
-	}
+	}}}
 
 	withGap := Origin{Unsupported: []segment.Gap{{Quote: "kadın", Reason: segment.NotSelectable}}}
 	cityDraft := Draft{
-		Rule:    segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}},
-		Content: validContent,
+		Rule:  segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}},
+		Texts: validTexts,
 	}
 
 	tests := []struct {
@@ -138,16 +164,17 @@ func TestApprove(t *testing.T) {
 		wantErr      error
 		wantChanges  int
 	}{
-		{"a valid draft", Campaign{Version: 3, Draft: Draft{Content: validContent}}, false, nil, 1},
-		{"an older version", Campaign{Version: 4, Draft: Draft{Content: validContent}}, false, ErrVersionConflict, 0},
-		{"a text that is too long for somebody", Campaign{Version: 3, Draft: Draft{Content: tooLong}}, false, ErrInvalidContent, 0},
-		{"everyone by accident", Campaign{Version: 3, Origin: withGap, Draft: Draft{Content: validContent}}, true, ErrUnclearSegment, 0},
+		{"a valid draft", Campaign{Version: 3, Draft: Draft{Texts: validTexts}}, false, nil, 1},
+		{"an older version", Campaign{Version: 4, Draft: Draft{Texts: validTexts}}, false, ErrVersionConflict, 0},
+		{"a text that is too long for somebody", Campaign{Version: 3, Draft: Draft{Texts: tooLong}}, false, ErrInvalidContent, 0},
+		{"everyone by accident", Campaign{Version: 3, Origin: withGap, Draft: Draft{Texts: validTexts}}, true, ErrUnclearSegment, 0},
 		{"a gap that was not accepted", Campaign{Version: 3, Origin: withGap, Draft: cityDraft}, false, ErrGapsNotAccepted, 0},
 		{"a gap that was accepted", Campaign{Version: 3, Origin: withGap, Draft: cityDraft}, true, nil, 1},
 		{"the same version again", Campaign{Version: 3, ApprovedAt: &approvedAt}, false, nil, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			tt.saved.Language = "tr"
 			store := &fakeStore{saved: tt.saved}
 			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 3, GapsAccepted: tt.gapsAccepted})
 			if !errors.Is(err, tt.wantErr) {

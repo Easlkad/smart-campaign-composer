@@ -16,12 +16,15 @@ import (
 const defaultWithinDays = 30
 
 var (
-	everyoneWords = regexp.MustCompile(`(?i)(herkes|tüm müşteri|bütün müşteri)`)
-	cartWords     = regexp.MustCompile(`(?i)sepet`)
-	noOrderWords  = regexp.MustCompile(`(?i)(satın almayan|alışveriş yapmayan|sipariş vermeyen)`)
+	everyoneWords = regexp.MustCompile(`(?i)(herkes|tüm müşteri|bütün müşteri|everyone|all customers)`)
+	cartWords     = regexp.MustCompile(`(?i)(sepet|\bcarts?\b)`)
+	noOrderWords  = regexp.MustCompile(`(?i)(satın almayan|alışveriş yapmayan|sipariş vermeyen|did not buy|without buying)`)
 	// genderWords ask for something that no customer record contains.
 	genderWords = regexp.MustCompile(`(?i)(kadın|erkek)`)
-	period      = regexp.MustCompile(`(?i)son (\d{1,3}) gün`)
+	period      = regexp.MustCompile(`(?i)(?:son|last) (\d{1,3}) (?:gün|days)`)
+	discount    = regexp.MustCompile(`%\s?(\d{1,2})|(\d{1,2})\s?%`)
+	// englishWords are not found in a Turkish brief.
+	englishWords = regexp.MustCompile(`(?i)\b(the|and|to|for|our|all|who|with|customers)\b`)
 )
 
 func (Model) ProposeSegment(_ context.Context, request compose.SegmentRequest) ([]byte, error) {
@@ -54,9 +57,26 @@ func (Model) ProposeSegment(_ context.Context, request compose.SegmentRequest) (
 		unsupported = append(unsupported, segment.Gap{Quote: gender, Reason: segment.NotSelectable})
 	}
 	return json.Marshal(compose.SegmentProposal{
+		Language:    findLanguage(request.Brief),
 		Rule:        segment.Rule{Conditions: conditions},
 		Unsupported: unsupported,
 	})
+}
+
+func findLanguage(brief string) string {
+	if englishWords.MatchString(brief) {
+		return "en"
+	}
+	return "tr"
+}
+
+// findDiscount returns the digits of the first percentage, or nothing.
+func findDiscount(brief string) string {
+	match := discount.FindStringSubmatch(brief)
+	if match == nil {
+		return ""
+	}
+	return match[1] + match[2]
 }
 
 func splitWords(text string) []string {

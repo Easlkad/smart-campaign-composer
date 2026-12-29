@@ -16,6 +16,7 @@ func segmentSchema(vocabulary segment.Vocabulary) schema {
 	withinDays := schema{"type": "integer"}
 
 	return object(schema{
+		"language": schema{"type": "string"},
 		"rule": object(schema{
 			"conditions": array(anyOf(
 				condition("city", schema{"cities": array(enum(vocabulary.Cities))}),

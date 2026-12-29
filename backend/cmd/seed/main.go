@@ -39,7 +39,11 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		return fmt.Errorf("insert seed: %w", err)
 	}
 	if !inserted {
-		logger.Info("seed skipped, database already has customers")
+		filled, err := postgres.FillSeedLanguages(ctx, pool, customerCount)
+		if err != nil {
+			return err
+		}
+		logger.Info("seed skipped, database already has customers", "languages_filled", filled)
 		return nil
 	}
 	logger.Info("seed inserted", "customers", len(dataset.Customers), "orders", len(dataset.Orders))

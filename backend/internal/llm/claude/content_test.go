@@ -51,8 +51,9 @@ func TestWriteContentPassesOnOnlyTheAnswerText(t *testing.T) {
 	model, sent := newStreamingModel(t, "end_turn")
 
 	request := compose.ContentRequest{
-		Brief: "%30 indirim",
-		Rule:  segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}},
+		Brief:    "%30 indirim",
+		Language: "en",
+		Rule:     segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}},
 	}
 	var pieces []string
 	err := model.WriteContent(t.Context(), request, func(piece string) error {
@@ -70,7 +71,7 @@ func TestWriteContentPassesOnOnlyTheAnswerText(t *testing.T) {
 	if err := json.Unmarshal(*sent, &got); err != nil {
 		t.Fatalf("decode request: %v", err)
 	}
-	const want = `{"brief":"%30 indirim","audience":{"conditions":[{"cities":["Ankara"],"type":"city"}]}}`
+	const want = `{"brief":"%30 indirim","audience":{"conditions":[{"cities":["Ankara"],"type":"city"}]},"language":"en"}`
 	if input := got.Messages[0].Content[0].Text; input != want {
 		t.Errorf("got input %s, want %s", input, want)
 	}

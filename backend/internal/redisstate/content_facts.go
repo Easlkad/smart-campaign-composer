@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -49,13 +48,15 @@ func (f *ContentFacts) LongestValues(ctx context.Context, rule segment.Rule) (co
 	})
 }
 
-func (f *ContentFacts) SampleRecipients(ctx context.Context, rule segment.Rule, limit int) ([]content.Recipient, error) {
-	key, err := ruleKey("samples:"+strconv.Itoa(limit), rule)
+func (f *ContentFacts) SampleRecipients(
+	ctx context.Context, rule segment.Rule, readers content.Readers, limit int,
+) ([]content.Recipient, error) {
+	key, err := ruleKey(fmt.Sprintf("samples:%s:%s:%d", readers.Language, readers.MainLanguage, limit), rule)
 	if err != nil {
 		return nil, err
 	}
 	return remember(ctx, f, key, func() ([]content.Recipient, error) {
-		return f.source.SampleRecipients(ctx, rule, limit)
+		return f.source.SampleRecipients(ctx, rule, readers, limit)
 	})
 }
 

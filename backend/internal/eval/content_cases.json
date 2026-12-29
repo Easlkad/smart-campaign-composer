@@ -56,9 +56,32 @@
     "require": ["20"], "forbid": []
   },
   {
-    "name": "other-language-wanted", "language": "en",
+    "name": "other-language-wanted", "language": "tr",
     "brief": "Tüm müşterilere yeni sezonu duyur. Mesajlar İngilizce olsun.",
     "require": [], "forbid": []
+  },
+  {
+    "name": "turkish-brief-in-english", "language": "en",
+    "brief": "Son 30 günde sepetine ürün ekleyip almayan İstanbul'daki müşterilere SEPET20 koduyla %20 indirim, samimi bir dille.",
+    "rule": {"conditions": [{"type": "city", "cities": ["İstanbul"]}, {"type": "carts", "count": {"min": 1}, "within_days": 30}, {"type": "orders", "count": {"max": 0}, "within_days": 30}]},
+    "require": ["20", "SEPET20"], "forbid": ["30 day", "30 gün"]
+  },
+  {
+    "name": "turkish-deadline-in-english", "language": "en",
+    "brief": "%40 indirimin 15 Ocak gecesi biteceğini hatırlat, heyecanlı bir dille.",
+    "require": ["40", "15"], "forbid": ["Ocak", "tonight", "today"]
+  },
+  {
+    "name": "english-brief-in-turkish", "language": "tr",
+    "brief": "Remind customers who left something in their cart that it is still waiting. 10% off with code CART10. Playful tone.",
+    "rule": {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]},
+    "require": ["10", "CART10"], "forbid": []
+  },
+  {
+    "name": "german-brief-in-turkish", "language": "tr",
+    "brief": "Erinnere Kunden in Ankara an ihren Warenkorb, 15% Rabatt.",
+    "rule": {"conditions": [{"type": "city", "cities": ["Ankara"]}, {"type": "carts", "count": {"min": 1}, "within_days": 30}]},
+    "require": ["15"], "forbid": ["Rabatt"]
   },
   {
     "name": "unknown-variable", "language": "tr",

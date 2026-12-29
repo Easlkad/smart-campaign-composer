@@ -40,12 +40,32 @@ func InsertSeed(ctx context.Context, pool *pgxpool.Pool, dataset seed.Dataset) (
 	return inserted, nil
 }
 
+// FillSeedLanguages is for a database that was seeded before customers had a
+// language. It recognizes the fake customers by their phone and email, and
+// never touches a language that is already known.
+func FillSeedLanguages(ctx context.Context, pool *pgxpool.Pool, customerCount int) (int, error) {
+	phones, languages := make([]string, customerCount), make([]string, customerCount)
+	for i := range customerCount {
+		phones[i], languages[i] = seed.PhoneOf(i+1), seed.LanguageOf(i+1)
+	}
+	const query = `
+		UPDATE customers c SET language = fake.language
+		FROM unnest($1::text[], $2::text[]) AS fake (phone, language)
+		WHERE c.phone = fake.phone AND c.email LIKE '%@example.com' AND c.language IS NULL`
+
+	filled, err := pool.Exec(ctx, query, phones, languages)
+	if err != nil {
+		return 0, fmt.Errorf("fill languages: %w", err)
+	}
+	return int(filled.RowsAffected()), nil
+}
+
 // copyDataset fills referenced tables before the tables that point to them.
 func copyDataset(ctx context.Context, tx pgx.Tx, dataset seed.Dataset) error {
 	if err := copyRows(ctx, tx, "customers",
-		[]string{"id", "first_name", "last_name", "email", "phone", "city", "created_at"},
+		[]string{"id", "first_name", "last_name", "email", "phone", "city", "language", "created_at"},
 		dataset.Customers, func(c seed.Customer) []any {
-			return []any{c.ID, c.FirstName, c.LastName, c.Email, c.Phone, c.City, c.CreatedAt}
+			return []any{c.ID, c.FirstName, c.LastName, c.Email, c.Phone, c.City, c.Language, c.CreatedAt}
 		}); err != nil {
 		return err
 	}

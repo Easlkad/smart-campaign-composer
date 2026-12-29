@@ -20,7 +20,8 @@ var contentCases []byte
 // ContentCase is a brief together with facts that can be checked by code.
 // Whether a text is attractive is left to people.
 type ContentCase struct {
-	Name     string `json:"name"`
+	Name string `json:"name"`
+	// Language is the one to write in. The brief may be in another one.
 	Language string `json:"language"`
 	Brief    string `json:"brief"`
 	// Rule is the audience on the screen. The marketer may have edited it, so

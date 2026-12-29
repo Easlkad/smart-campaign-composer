@@ -22,6 +22,7 @@ type fakeComposer struct{ err error }
 
 func (f fakeComposer) Compose(context.Context, string) (compose.SegmentProposal, error) {
 	return compose.SegmentProposal{
+		Language:    "en",
 		Rule:        segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"İstanbul"}}}},
 		Unsupported: []segment.Gap{},
 	}, f.err
@@ -29,8 +30,10 @@ func (f fakeComposer) Compose(context.Context, string) (compose.SegmentProposal,
 
 type fakeCounter struct{ err error }
 
-func (f fakeCounter) Count(context.Context, segment.Rule) (segment.Audience, error) {
-	return segment.Audience{Total: 3, SMS: 2, Email: 1}, f.err
+func (f fakeCounter) Count(_ context.Context, _ segment.Rule, mainLanguage string) (segment.Audience, error) {
+	return segment.Audience{Total: 3, SMS: 2, Email: 1, Languages: []segment.LanguageAudience{
+		{TextLanguage: mainLanguage, Total: 3, SMS: 2, Email: 1},
+	}}, f.err
 }
 
 func post(composer SegmentComposer, counter AudienceCounter, path, body string) *httptest.ResponseRecorder {
@@ -43,7 +46,7 @@ func post(composer SegmentComposer, counter AudienceCounter, path, body string) 
 func TestComposeSegmentReturnsRuleAndAudience(t *testing.T) {
 	response := post(fakeComposer{}, fakeCounter{}, "/segments/compose", `{"brief":"İstanbul"}`)
 
-	want := `{"rule":{"conditions":[{"cities":["İstanbul"],"type":"city"}]},"unsupported":[],"audience":{"total":3,"sms":2,"email":1}}`
+	want := `{"language":"en","rule":{"conditions":[{"cities":["İstanbul"],"type":"city"}]},"unsupported":[],"audience":{"total":3,"sms":2,"email":1,"languages":[{"language":"","text_language":"en","total":3,"sms":2,"email":1}]}}`
 	if got := strings.TrimSpace(response.Body.String()); response.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", response.Code, got, want)
 	}
@@ -51,9 +54,9 @@ func TestComposeSegmentReturnsRuleAndAudience(t *testing.T) {
 
 func TestEditSegmentKeepsTheGapsUnchecked(t *testing.T) {
 	response := post(fakeComposer{}, fakeCounter{}, "/segments/edit",
-		`{"rule":{"conditions":[]},"unsupported":[{"quote":"kitap","reason":"unknown_value","replaced_by":3,"effect":"wider"}]}`)
+		`{"rule":{"conditions":[]},"language":"en","unsupported":[{"quote":"kitap","reason":"unknown_value","replaced_by":3,"effect":"wider"}]}`)
 
-	want := `{"rule":{"conditions":[]},"unsupported":[{"quote":"kitap","reason":"unknown_value","replaced_by":null,"effect":"unchecked"}],"audience":{"total":3,"sms":2,"email":1}}`
+	want := `{"language":"en","rule":{"conditions":[]},"unsupported":[{"quote":"kitap","reason":"unknown_value","replaced_by":null,"effect":"unchecked"}],"audience":{"total":3,"sms":2,"email":1,"languages":[{"language":"","text_language":"en","total":3,"sms":2,"email":1}]}}`
 	if got := strings.TrimSpace(response.Body.String()); response.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", response.Code, got, want)
 	}
@@ -70,6 +73,8 @@ func TestComposeSegmentReportsErrors(t *testing.T) {
 		{compose.ErrInvalidBrief, http.StatusUnprocessableEntity, "invalid_brief"},
 		{fmt.Errorf("propose: %w", compose.ErrRefused), http.StatusUnprocessableEntity, "brief_refused"},
 		{fmt.Errorf("%w: %w", compose.ErrUnusableAnswer, invalidRule), http.StatusBadGateway, "unusable_answer"},
+		{fmt.Errorf("%w: %w", compose.ErrUnusableAnswer, compose.ErrInvalidLanguage), http.StatusBadGateway, "unusable_answer"},
+		{compose.ErrInvalidLanguage, http.StatusUnprocessableEntity, "invalid_language"},
 		{compose.ErrModelLimit, http.StatusTooManyRequests, "llm_limit_reached"},
 		{compose.ErrModelUnavailable, http.StatusBadGateway, "llm_unavailable"},
 		{errors.New("password=secret"), http.StatusInternalServerError, "internal"},

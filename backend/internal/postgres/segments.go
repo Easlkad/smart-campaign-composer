@@ -29,16 +29,28 @@ func (s *Segments) CountAudience(ctx context.Context, rule segment.Rule) (segmen
 	}
 
 	query := `
-		SELECT count(*), count(sms.customer_id), count(email.customer_id)
+		SELECT coalesce(c.language, '') AS spoken, count(*) AS total, count(sms.customer_id), count(email.customer_id)
 		FROM customers c
 		LEFT JOIN channel_consents sms
 			ON sms.customer_id = c.id AND sms.channel = 'sms' AND sms.granted
 		LEFT JOIN channel_consents email
 			ON email.customer_id = c.id AND email.channel = 'email' AND email.granted
-		WHERE ` + filter
+		WHERE ` + filter + `
+		GROUP BY spoken ORDER BY total DESC, spoken`
 
-	var audience segment.Audience
-	err = s.pool.QueryRow(ctx, query, args...).Scan(&audience.Total, &audience.SMS, &audience.Email)
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return segment.Audience{}, fmt.Errorf("count audience: %w", err)
+	}
+	audience := segment.Audience{Languages: []segment.LanguageAudience{}}
+	var group segment.LanguageAudience
+	_, err = pgx.ForEachRow(rows, []any{&group.Language, &group.Total, &group.SMS, &group.Email}, func() error {
+		audience.Total += group.Total
+		audience.SMS += group.SMS
+		audience.Email += group.Email
+		audience.Languages = append(audience.Languages, group)
+		return nil
+	})
 	if err != nil {
 		return segment.Audience{}, fmt.Errorf("count audience: %w", err)
 	}
@@ -70,14 +82,18 @@ func (s *Segments) LongestValues(ctx context.Context, rule segment.Rule) (conten
 	return longest, nil
 }
 
-// SampleRecipients returns customers of the audience: first the one with the
+// SampleRecipients returns readers in the audience: first the one with the
 // longest values, then the oldest ones. It expects a validated rule.
-func (s *Segments) SampleRecipients(ctx context.Context, rule segment.Rule, limit int) ([]content.Recipient, error) {
+func (s *Segments) SampleRecipients(
+	ctx context.Context, rule segment.Rule, readers content.Readers, limit int,
+) ([]content.Recipient, error) {
 	filter, args, err := buildSegmentFilter(rule, time.Now())
 	if err != nil {
 		return nil, err
 	}
-	args = append(args, limit-1)
+	args = append(args, limit-1, content.LanguagesOf(readers.MainLanguage), readers.MainLanguage, readers.Language)
+	places := len(args)
+	filter = fmt.Sprintf("(%s) AND %s = $%d", filter, textLanguage(places-2, places-1), places)
 
 	query := fmt.Sprintf(`
 		WITH longest AS (
@@ -93,7 +109,7 @@ func (s *Segments) SampleRecipients(ctx context.Context, rule segment.Rule, limi
 		)
 		SELECT first_name, last_name, city FROM longest
 		UNION ALL
-		SELECT first_name, last_name, city FROM others`, filter, len(args))
+		SELECT first_name, last_name, city FROM others`, filter, places-3)
 
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -104,6 +120,12 @@ func (s *Segments) SampleRecipients(ctx context.Context, rule segment.Rule, limi
 		return nil, fmt.Errorf("read sample recipients: %w", err)
 	}
 	return samples, nil
+}
+
+// textLanguage is content.LanguageFor as SQL, for the customer c. The places
+// are those of the available languages and of the main language.
+func textLanguage(available, mainLanguage int) string {
+	return fmt.Sprintf("CASE WHEN c.language = ANY($%d::text[]) THEN c.language ELSE $%d::text END", available, mainLanguage)
 }
 
 // Vocabulary returns the cities and product categories that exist in the data.

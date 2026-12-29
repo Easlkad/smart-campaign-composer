@@ -28,15 +28,15 @@ type campaignHandler struct {
 // draftRequest uses pointers to tell a missing rule, which would otherwise
 // select everyone, from an empty one.
 type draftRequest struct {
-	Rule    *segment.Rule    `json:"rule"`
-	Content *content.Content `json:"content"`
+	Rule  *segment.Rule  `json:"rule"`
+	Texts []content.Text `json:"texts"`
 }
 
 func (r draftRequest) draft() (campaign.Draft, error) {
-	if r.Rule == nil || r.Content == nil {
-		return campaign.Draft{}, errors.New("rule and content are required")
+	if r.Rule == nil || len(r.Texts) == 0 {
+		return campaign.Draft{}, errors.New("rule and texts are required")
 	}
-	return campaign.Draft{Rule: *r.Rule, Content: *r.Content}, nil
+	return campaign.Draft{Rule: *r.Rule, Texts: r.Texts}, nil
 }
 
 type createCampaignRequest struct {

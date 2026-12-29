@@ -12,11 +12,10 @@ import (
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
-	"smart-campaign-composer/internal/segment"
 	"smart-campaign-composer/internal/validation"
 )
 
-const contentRequest = `{"brief":"x","rule":{"conditions":[]}}`
+const contentRequest = `{"brief":"x","rule":{"conditions":[]},"language":"en","main_language":"tr"}`
 
 // fakeWriter reports its progress, then returns a draft or its error.
 type fakeWriter struct {
@@ -25,7 +24,7 @@ type fakeWriter struct {
 }
 
 func (f fakeWriter) Compose(
-	_ context.Context, _ string, _ segment.Rule, onProgress func(compose.ContentProgress) error,
+	_ context.Context, _ compose.Task, onProgress func(compose.ContentProgress) error,
 ) (compose.ContentDraft, error) {
 	for _, progress := range f.progress {
 		if err := onProgress(progress); err != nil {
@@ -40,9 +39,9 @@ func (f fakeWriter) Compose(
 	}, f.err
 }
 
-func (f fakeWriter) Check(
-	_ context.Context, _ string, _ segment.Rule, edited content.Content,
-) (compose.ContentDraft, error) {
+// Check answers with the languages as the subject.
+func (f fakeWriter) Check(_ context.Context, task compose.Task, edited content.Content) (compose.ContentDraft, error) {
+	edited.EmailSubject = task.Language + " of " + task.MainLanguage
 	return compose.ContentDraft{Content: edited}, f.err
 }
 
@@ -98,10 +97,10 @@ func TestContentEndpointsRequireTheirFields(t *testing.T) {
 }
 
 func TestCheckContentReturnsTheReview(t *testing.T) {
-	const body = `{"brief":"x","rule":{"conditions":[]},"content":{"sms":"Yeni metin","email_subject":"","email_body":""}}`
+	const body = `{"brief":"x","rule":{"conditions":[]},"language":"en","main_language":"tr","content":{"sms":"Yeni metin","email_subject":"","email_body":""}}`
 
 	response := postContent(fakeWriter{}, "/content/check", body)
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "Yeni metin") {
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"sms":"Yeni metin","email_subject":"en of tr"`) {
 		t.Errorf("got %d %s", response.Code, response.Body)
 	}
 }

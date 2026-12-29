@@ -18,6 +18,8 @@ import (
 type ContentRequest struct {
 	Brief string
 	Rule  segment.Rule
+	// Language is the one to write in, which may differ from the brief's.
+	Language string
 }
 
 // ContentModel writes a content.Content as JSON and passes on every piece of
@@ -34,9 +36,23 @@ const maxPreviews = 3
 type ContentStore interface {
 	VocabularySource
 	LongestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error)
-	// SampleRecipients returns a few customers, the one with the longest
-	// values first.
-	SampleRecipients(ctx context.Context, rule segment.Rule, limit int) ([]content.Recipient, error)
+	// SampleRecipients returns a few readers, the one with the longest values
+	// first.
+	SampleRecipients(ctx context.Context, rule segment.Rule, readers content.Readers, limit int) ([]content.Recipient, error)
+}
+
+// Task describes one text of a campaign.
+type Task struct {
+	Brief string
+	Rule  segment.Rule
+	content.Readers
+}
+
+func (t Task) checkLanguages() error {
+	if !content.IsLanguage(t.Language) || !content.IsLanguage(t.MainLanguage) {
+		return ErrInvalidLanguage
+	}
+	return nil
 }
 
 // Preview is the content as one customer would receive it.
@@ -86,19 +102,20 @@ func NewContentComposer(model ContentModel, store ContentStore) *ContentComposer
 // Compose reports the text while it is being written. A text that breaks a
 // limit is not an error: the marketer has already seen it and corrects it.
 func (c *ContentComposer) Compose(
-	ctx context.Context, brief string, rule segment.Rule, onProgress func(ContentProgress) error,
+	ctx context.Context, task Task, onProgress func(ContentProgress) error,
 ) (ContentDraft, error) {
-	brief, err := CleanBrief(brief)
+	brief, err := CleanBrief(task.Brief)
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	customers, err := c.findCustomers(ctx, rule)
+	customers, err := c.findCustomers(ctx, task)
 	if err != nil {
 		return ContentDraft{}, err
 	}
 
+	request := ContentRequest{Brief: brief, Rule: task.Rule, Language: task.Language}
 	answer := &partialAnswer{longest: customers.longest}
-	err = c.model.WriteContent(ctx, ContentRequest{Brief: brief, Rule: rule}, func(piece string) error {
+	err = c.model.WriteContent(ctx, request, func(piece string) error {
 		for _, progress := range answer.add(piece) {
 			if err := onProgress(progress); err != nil {
 				return err
@@ -117,35 +134,38 @@ func (c *ContentComposer) Compose(
 }
 
 // Check reviews a text that the marketer has edited.
-func (c *ContentComposer) Check(
-	ctx context.Context, brief string, rule segment.Rule, edited content.Content,
-) (ContentDraft, error) {
-	customers, err := c.findCustomers(ctx, rule)
+func (c *ContentComposer) Check(ctx context.Context, task Task, edited content.Content) (ContentDraft, error) {
+	customers, err := c.findCustomers(ctx, task)
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	return review(brief, edited, customers), nil
+	return review(task.Brief, edited, customers), nil
 }
 
 // customers are the people whom a text is reviewed for.
 type customers struct {
+	// longest covers the whole audience, because a text in the main language
+	// may also have to replace another one.
 	longest content.Recipient
 	samples []content.Recipient
 }
 
-func (c *ContentComposer) findCustomers(ctx context.Context, rule segment.Rule) (customers, error) {
+func (c *ContentComposer) findCustomers(ctx context.Context, task Task) (customers, error) {
+	if err := task.checkLanguages(); err != nil {
+		return customers{}, err
+	}
 	vocabulary, err := c.store.Vocabulary(ctx)
 	if err != nil {
 		return customers{}, err
 	}
-	if err := rule.Validate(vocabulary); err != nil {
+	if err := task.Rule.Validate(vocabulary); err != nil {
 		return customers{}, err
 	}
-	longest, err := c.store.LongestValues(ctx, rule)
+	longest, err := c.store.LongestValues(ctx, task.Rule)
 	if err != nil {
 		return customers{}, err
 	}
-	samples, err := c.store.SampleRecipients(ctx, rule, maxPreviews)
+	samples, err := c.store.SampleRecipients(ctx, task.Rule, task.Readers, maxPreviews)
 	return customers{longest: longest, samples: samples}, err
 }
 
