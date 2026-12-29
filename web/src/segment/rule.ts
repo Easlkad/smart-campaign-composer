@@ -47,4 +47,16 @@ export interface Audience {
   total: number
   sms: number
   email: number
+  /** The same customers, split by the language that they speak. */
+  languages: LanguageAudience[]
+}
+
+export interface LanguageAudience {
+  /** Empty when nobody knows it. */
+  language: string
+  /** The language that they should be written to in. */
+  text_language: string
+  total: number
+  sms: number
+  email: number
 }

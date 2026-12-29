@@ -5,13 +5,18 @@ import type { Readiness } from '../campaign/readiness.ts'
 import type { Campaign, Decision } from '../campaign/campaign.ts'
 import { findStartProblem, fromTurkeyClock } from '../campaign/schedule.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
+import { assignTexts, nameLanguage, planLanguages } from '../segment/languages.ts'
 import type { Audience, Gap, Rule } from '../segment/rule.ts'
 import GapList from './GapList.vue'
+import RecipientTable from './RecipientTable.vue'
 import StartPicker from './StartPicker.vue'
 
 const props = defineProps<{
   audience: Audience
   rule: Rule
+  mainLanguage: string
+  /** The languages that the campaign has a text in. */
+  textLanguages: string[]
   /** The parts of the brief that the marketer has to accept as missing. */
   gaps: Gap[]
   /** The approved campaign, undefined before the approval. */
@@ -23,7 +28,22 @@ const emit = defineEmits<{ approve: [decision: Decision]; change: []; restart: [
 const gapsAccepted = ref(false)
 // What was accepted for the old rule says nothing about an edited one.
 watch(() => props.gaps, () => (gapsAccepted.value = false))
-const mustAccept = computed(() => props.gaps.length > 0 && !gapsAccepted.value)
+
+const fallbacksAccepted = ref<string[]>([])
+const recipients = computed(() =>
+  assignTexts(props.audience, props.mainLanguage, props.textLanguages, fallbacksAccepted.value),
+)
+/** Languages that need a text and have none, whether that is accepted or not. */
+const missingLanguages = computed(() =>
+  planLanguages(props.audience, props.mainLanguage).filter((language) => !props.textLanguages.includes(language)),
+)
+const mainMissing = computed(() => !props.textLanguages.includes(props.mainLanguage))
+// What was accepted for one audience or text says nothing about another one.
+watch(() => missingLanguages.value.join(), () => (fallbacksAccepted.value = []))
+
+const mustDecide = computed(
+  () => (props.gaps.length > 0 && !gapsAccepted.value) || recipients.value.some((group) => group.gets === undefined),
+)
 
 const start = ref<string>()
 const startProblem = ref<string>()
@@ -37,7 +57,7 @@ function approve() {
   startProblem.value = start.value === undefined ? undefined : findStartProblem(start.value, Date.now())
   if (startProblem.value === undefined) {
     const scheduledAt = start.value === undefined ? null : new Date(fromTurkeyClock(start.value)).toISOString()
-    emit('approve', { gapsAccepted: gapsAccepted.value, scheduledAt })
+    emit('approve', { gapsAccepted: gapsAccepted.value, fallbacksAccepted: fallbacksAccepted.value, scheduledAt })
   }
 }
 
@@ -60,6 +80,9 @@ const status = computed(() => explanations[props.readiness])
         {{ formatNumber(approved.messages.sms) }} SMS ve {{ formatNumber(approved.messages.email) }} email kuyruğa alındı.
         <template v-if="approved.scheduled_at">Başlama saati: {{ formatDateTime(approved.scheduled_at) }} (Türkiye saati).</template>
       </p>
+      <p v-if="approved.fallbacks_accepted.length > 0">
+        Kendi dilinde metni olmayanlar ({{ approved.fallbacks_accepted.map(nameLanguage).join(', ') }}) ana dildeki metni alır.
+      </p>
       <button type="button" @click="$emit('restart')">Yeni kampanya oluştur</button>
     </template>
 
@@ -69,6 +92,14 @@ const status = computed(() => explanations[props.readiness])
         Yaklaşık <strong>{{ formatNumber(audience.sms) }} kişiye SMS</strong>,
         <strong>{{ formatNumber(audience.email) }} kişiye email</strong> gönderilecek. Kesin sayı onay anında belirlenir.
       </p>
+      <RecipientTable :groups="recipients" />
+      <div v-for="language in missingLanguages" :key="language" class="notice notice-warning gaps">
+        <p>{{ nameLanguage(language) }} metin yok. Yukarıdan yazdırabilirsiniz.</p>
+        <label v-if="!mainMissing">
+          <input v-model="fallbacksAccepted" type="checkbox" :value="language" />
+          Bu kişilere {{ nameLanguage(mainLanguage) }} metnin gitmesini kabul ediyorum.
+        </label>
+      </div>
       <div v-if="gaps.length > 0" class="notice notice-warning gaps">
         <p>Brief’in şu kısmı kurala tam çevrilemedi:</p>
         <GapList :gaps="gaps" :rule="rule" />
@@ -80,7 +111,7 @@ const status = computed(() => explanations[props.readiness])
       <StartPicker v-model="start" />
       <p v-if="startProblem" class="notice notice-danger" role="alert">{{ startProblem }}</p>
       <p class="status" role="status">{{ status }}</p>
-      <button type="button" :disabled="readiness !== 'ready' || mustAccept" @click="approve">
+      <button type="button" :disabled="readiness !== 'ready' || mustDecide" @click="approve">
         {{ start === undefined ? 'Onayla ve gönder' : 'Onayla ve zamanla' }}
       </button>
     </template>

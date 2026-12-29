@@ -3,19 +3,22 @@ import type { Rule } from '../segment/rule.ts'
 import { readEvents } from './events.ts'
 import { ApiError, post, postJSON } from './http.ts'
 
-/** What the texts are written for. */
-export interface Campaign {
+/** What a text is written for. */
+export interface TextTask {
   brief: string
   rule: Rule
+  language: string
+  /** The language of the brief. Customers without a text of their own get it. */
+  main_language: string
 }
 
-/** Reports the texts while they are being written, then returns the checked draft. */
+/** Reports the text while it is being written, then returns the checked draft. */
 export async function composeContent(
-  campaign: Campaign,
+  task: TextTask,
   onProgress: (progress: ContentProgress) => void,
   signal: AbortSignal,
 ): Promise<ContentDraft> {
-  const response = await post('/content/compose', campaign, signal)
+  const response = await post('/content/compose', task, signal)
   if (response.body === null) {
     throw new ApiError('unreachable')
   }
@@ -34,6 +37,6 @@ export async function composeContent(
   throw new ApiError('interrupted')
 }
 
-export function checkContent(campaign: Campaign, content: Content, signal: AbortSignal): Promise<ContentDraft> {
-  return postJSON('/content/check', { ...campaign, content }, signal)
+export function checkContent(task: TextTask, content: Content, signal: AbortSignal): Promise<ContentDraft> {
+  return postJSON('/content/check', { ...task, content }, signal)
 }

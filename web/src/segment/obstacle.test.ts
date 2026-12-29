@@ -8,8 +8,8 @@ const city: Condition = { type: 'city', cities: ['Ankara'] }
 
 const gap: Gap = { quote: 'kadın', reason: 'not_selectable', replaced_by: null, effect: 'wider' }
 
-function proposal(conditions: Condition[], unsupported: Gap[], total: number) {
-  return { rule: { conditions }, unsupported, audience: { total, sms: total, email: total } }
+function proposal(conditions: Condition[], unsupported: Gap[], total: number, consents = total) {
+  return { language: 'tr', rule: { conditions }, unsupported, audience: { total, sms: consents, email: 0, languages: [] } }
 }
 
 test('a segment that was understood may continue', () => {
@@ -24,4 +24,5 @@ test('everyone is never selected by accident', () => {
 
 test('an empty audience needs no message', () => {
   assert.match(findObstacle(proposal([city], [], 0)) ?? '', /kimse yok/)
+  assert.match(findObstacle(proposal([city], [], 5, 0)) ?? '', /izni olan kimse yok/)
 })

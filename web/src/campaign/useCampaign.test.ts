@@ -5,10 +5,10 @@ import { effectScope, type EffectScope } from 'vue'
 import type { Campaign, Draft } from './campaign.ts'
 import { useCampaign } from './useCampaign.ts'
 
-const origin = { brief: 'brief', unsupported: [] }
+const origin = { brief: 'brief', language: 'tr', unsupported: [] }
 
 function draft(sms: string): Draft {
-  return { rule: { conditions: [] }, content: { sms, email_subject: '', email_body: '' } }
+  return { rule: { conditions: [] }, texts: [{ language: 'tr', sms, email_subject: '', email_body: '' }] }
 }
 
 /** Behaves like the api: it checks the version and raises it. */
@@ -32,7 +32,7 @@ class FakeServer {
       return Response.json({ code: 'version_conflict' }, { status: 409 })
     }
     if (path.endsWith('/approve')) {
-      this.campaign = { ...campaign, approved_at: '2026-12-28T10:00:00Z', gaps_accepted: body.gaps_accepted, scheduled_at: body.scheduled_at }
+      this.campaign = { ...campaign, approved_at: '2026-12-28T10:00:00Z', gaps_accepted: body.gaps_accepted, fallbacks_accepted: body.fallbacks_accepted, scheduled_at: body.scheduled_at }
     } else if (options.method === 'PUT') {
       this.campaign = { ...campaign, ...body, version: campaign.version + 1 }
     }
@@ -68,7 +68,7 @@ test('edits made during a save are saved after it', async () => {
   assert.equal(campaign.upToDate.value, false)
   await saving
 
-  assert.equal(server.campaign?.content.sms, 'c')
+  assert.equal(server.campaign?.texts[0]?.sms, 'c')
   assert.equal(campaign.saved.value?.version, 3)
   assert.equal(campaign.upToDate.value, true)
 })
@@ -116,7 +116,7 @@ test('a failed save keeps the edit for another attempt', async () => {
 
   server.offline = false
   await campaign.save()
-  assert.equal(server.campaign?.content.sms, 'b')
+  assert.equal(server.campaign?.texts[0]?.sms, 'b')
   assert.equal(campaign.error.value, '')
 })
 
@@ -129,7 +129,7 @@ test('a campaign that could not be created is created by a retry', async () => {
   server.offline = false
   campaign.saveSoon(draft('b'))
   await campaign.retry({ mayApprove: true })
-  assert.equal(server.campaign?.content.sms, 'b')
+  assert.equal(server.campaign?.texts[0]?.sms, 'b')
   assert.equal(campaign.upToDate.value, true)
 })
 
@@ -137,7 +137,7 @@ test('a failed approval can be repeated', async () => {
   const campaign = newCampaign()
   await campaign.create(origin, draft('a'))
   server.offline = true
-  await campaign.approve({ gapsAccepted: true, scheduledAt: '2027-01-02T07:00:00.000Z' })
+  await campaign.approve({ gapsAccepted: true, fallbacksAccepted: ['en'], scheduledAt: '2027-01-02T07:00:00.000Z' })
   assert.equal(campaign.approved.value, false)
 
   server.offline = false
@@ -147,6 +147,7 @@ test('a failed approval can be repeated', async () => {
   await campaign.retry({ mayApprove: true })
   assert.equal(campaign.approved.value, true)
   assert.equal(server.campaign?.gaps_accepted, true, 'the retry keeps the decision')
+  assert.deepEqual(server.campaign?.fallbacks_accepted, ['en'])
   assert.equal(server.campaign?.scheduled_at, '2027-01-02T07:00:00.000Z')
 })
 
@@ -176,5 +177,5 @@ test('an edit is still saved after the page was left', async () => {
   campaign.saveSoon(draft('b'))
   scope.stop()
   await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(server.campaign?.content.sms, 'b')
+  assert.equal(server.campaign?.texts[0]?.sms, 'b')
 })

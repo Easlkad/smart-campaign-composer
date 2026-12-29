@@ -3,6 +3,12 @@
   gap: var(--space-3);
 }
 
+.missing {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
 .status,
 .hint {
   color: var(--color-text-muted);

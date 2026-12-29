@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import type { SegmentProposal } from '../api/segments.ts'
 import { formatNumber } from '../format.ts'
+import { nameLanguage, planLanguages } from '../segment/languages.ts'
 import { describeCondition } from '../segment/describeCondition.ts'
 import type { Rule } from '../segment/rule.ts'
 import GapList from './GapList.vue'
@@ -18,6 +19,7 @@ const props = defineProps<{
 defineEmits<{ edit: []; apply: [rule: Rule]; cancel: [] }>()
 
 const conditions = computed(() => props.proposal.rule.conditions.map(describeCondition))
+const textLanguages = computed(() => planLanguages(props.proposal.audience, props.proposal.language).map(nameLanguage).join(', '))
 const selectsEveryone = computed(() => conditions.value.length === 0)
 </script>
 
@@ -64,6 +66,9 @@ const selectsEveryone = computed(() => conditions.value.length === 0)
         <dd>{{ formatNumber(proposal.audience.email) }}</dd>
       </div>
     </dl>
+    <p v-if="!editing && textLanguages" class="languages">
+      Bu kitle için metin dilleri: {{ textLanguages }}. Ana dil, brief’in dilidir ({{ nameLanguage(proposal.language) }}).
+    </p>
   </section>
 </template>
 

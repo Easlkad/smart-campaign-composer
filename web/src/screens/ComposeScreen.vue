@@ -12,8 +12,9 @@ import ProgressPanel from '../components/ProgressPanel.vue'
 import SaveError from '../components/SaveError.vue'
 import SegmentSummary from '../components/SegmentSummary.vue'
 import type { FieldName } from '../content/content.ts'
-import { useContentDraft } from '../content/useContentDraft.ts'
+import { useTexts } from '../content/useTexts.ts'
 import { guardLeaving, openRoute, replaceRoute } from '../navigation/navigation.ts'
+import { planLanguages } from '../segment/languages.ts'
 import { findObstacle } from '../segment/obstacle.ts'
 import type { Rule } from '../segment/rule.ts'
 import { useSegmentProposal } from '../segment/useSegmentProposal.ts'
@@ -22,10 +23,10 @@ import { useSegmentProposal } from '../segment/useSegmentProposal.ts'
 const props = defineProps<{ id?: string }>()
 
 const segment = useSegmentProposal()
-const content = useContentDraft()
+const texts = useTexts()
 const campaign = useCampaign()
 const { proposal } = segment
-const { phase } = content
+const { states, current, writing, finished } = texts
 const { saved, approved } = campaign
 
 const brief = ref('')
@@ -36,9 +37,10 @@ const briefChanged = computed(
 )
 const readiness = computed(() =>
   findReadiness({
-    review: content.review.value,
+    reviews: finished.value.map((state) => state.review),
+    writing: writing.value,
     upToDate: campaign.upToDate.value,
-    failed: campaign.error.value !== '' || content.error.value !== '',
+    failed: campaign.error.value !== '' || finished.value.some((state) => state.error !== ''),
     editing: segment.editing.value,
     briefChanged: briefChanged.value,
   }),
@@ -66,7 +68,7 @@ function hasUnfinishedWork(): boolean {
   }
   const neverSaved = saved.value === undefined && brief.value.trim() !== ''
   const saveFailed = campaign.unsaved.value !== undefined && campaign.error.value !== ''
-  return neverSaved || saveFailed || briefChanged.value || segment.editing.value || phase.value === 'writing'
+  return neverSaved || saveFailed || briefChanged.value || segment.editing.value || writing.value
 }
 
 async function loadInfo() {
@@ -85,33 +87,41 @@ async function openCampaign(id: string) {
   brief.value = opened.brief
   await segment.restore(opened)
   if (proposal.value) {
-    await content.restore({ brief: opened.brief, rule: opened.rule }, opened.content)
+    // An approved campaign gets no more texts, whoever its customers are by now.
+    const languages = approved.value ? [] : planLanguages(proposal.value.audience, opened.language)
+    await texts.restore({ brief: opened.brief, rule: opened.rule, main_language: opened.language }, opened.texts, languages)
   }
 }
 
 function composeSegment() {
   if (mayDiscardEdits()) {
-    content.clear()
+    texts.clear()
     campaign.clear()
     replaceRoute({ screen: 'compose' })
     segment.compose(brief.value)
   }
 }
 
-async function writeContent() {
-  if (!proposal.value || !mayDiscardEdits()) {
+function writeTexts() {
+  if (proposal.value && mayDiscardEdits()) {
+    const { rule, language, audience } = proposal.value
+    const task = { brief: segment.brief.value, rule, main_language: language }
+    saveAfter(texts.writeAll(task, planLanguages(audience, language)))
+  }
+}
+
+/** Saves what was written. Without a single text there is nothing to save. */
+async function saveAfter(writingTexts: Promise<void>) {
+  const before = proposal.value
+  await writingTexts
+  if (!before || proposal.value !== before || finished.value.length === 0) {
     return
   }
-  const { rule, unsupported } = proposal.value
-  const origin = { brief: segment.brief.value, unsupported }
-  if (!(await content.write({ brief: origin.brief, rule }))) {
-    return
-  }
-  const draft = { rule, content: { ...content.texts.value } }
+  const draft = { rule: before.rule, texts: texts.copyTexts() }
   if (saved.value) {
     campaign.saveSoon(draft)
   } else {
-    campaign.create(origin, draft)
+    campaign.create({ brief: segment.brief.value, language: before.language, unsupported: before.unsupported }, draft)
   }
 }
 
@@ -119,22 +129,23 @@ async function applyRule(rule: Rule) {
   if (!(await segment.applyRule(rule)) || !proposal.value) {
     return
   }
-  if (phase.value === 'editing') {
-    campaign.changeOrigin({ brief: segment.brief.value, unsupported: proposal.value.unsupported })
-    campaign.saveSoon({ rule, content: { ...content.texts.value } })
-    content.changeRule(rule)
+  const { language, unsupported, audience } = proposal.value
+  if (finished.value.length > 0) {
+    campaign.changeOrigin({ brief: segment.brief.value, language, unsupported })
+    campaign.saveSoon({ rule, texts: texts.copyTexts() })
   }
+  texts.changeRule(rule, planLanguages(audience, language))
 }
 
 function editContent(field: FieldName, text: string) {
   if (proposal.value) {
-    content.edit(field, text)
-    campaign.saveSoon({ rule: proposal.value.rule, content: { ...content.texts.value } })
+    texts.edit(field, text)
+    campaign.saveSoon({ rule: proposal.value.rule, texts: texts.copyTexts() })
   }
 }
 
 function retry() {
-  if (phase.value === 'empty' && props.id !== undefined) {
+  if (states.value.length === 0 && props.id !== undefined) {
     openCampaign(props.id)
   } else {
     campaign.retry({ mayApprove: !briefChanged.value })
@@ -142,7 +153,7 @@ function retry() {
 }
 
 function mayDiscardEdits(): boolean {
-  return !content.edited.value || window.confirm('Yaptığınız düzenlemeler silinecek. Devam edilsin mi?')
+  return !states.value.some((state) => state.edited) || window.confirm('Yaptığınız düzenlemeler silinecek. Devam edilsin mi?')
 }
 </script>
 
@@ -154,7 +165,7 @@ function mayDiscardEdits(): boolean {
     </header>
 
     <p v-if="info?.llm === 'mock'" class="notice notice-warning">
-      Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe kalıp anlaşılıyor. Brief kutusunun altındaki örneklerle başlayabilirsiniz.
+      Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe ve İngilizce kalıp anlaşılıyor. Brief kutusunun altındaki örneklerle başlayabilirsiniz.
     </p>
 
     <BriefForm v-model="brief" :examples="info?.examples ?? []" :busy="segment.loading.value" :locked="approved" @submit="composeSegment" />
@@ -168,7 +179,7 @@ function mayDiscardEdits(): boolean {
     <template v-if="proposal">
       <SegmentSummary
         :proposal="proposal"
-        :editable="!approved && phase !== 'writing'"
+        :editable="!approved && !writing"
         :editing="segment.editing.value"
         :applying="segment.applying.value"
         :editError="segment.editError.value"
@@ -177,29 +188,30 @@ function mayDiscardEdits(): boolean {
         @cancel="segment.stopEditing"
       />
       <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
-      <button v-else-if="!approved" class="write" type="button" :disabled="phase === 'writing' || segment.editing.value || briefChanged" @click="writeContent">
-        {{ phase === 'empty' ? 'Kitle doğru, mesajları yaz' : 'Mesajları baştan yaz' }}
+      <button v-else-if="!approved" class="write" type="button" :disabled="writing || segment.editing.value || briefChanged" @click="writeTexts">
+        {{ states.length === 0 ? 'Kitle doğru, mesajları yaz' : 'Mesajları baştan yaz' }}
       </button>
     </template>
 
-    <p v-if="content.forOldRule.value && !approved" class="notice notice-warning" role="status">
-      Bu metinler önceki hedef kitleye göre yazıldı. Kontrol edin veya mesajları baştan yazdırın.
+    <p v-if="current?.forOldRule && !approved" class="notice notice-warning" role="status">
+      Bu metin önceki hedef kitleye göre yazıldı. Kontrol edin veya mesajları baştan yazdırın.
     </p>
     <ContentEditor
-      v-if="phase !== 'empty'"
-      :texts="content.texts.value"
-      :sizes="content.sizes.value"
-      :review="content.review.value"
-      :writing="phase === 'writing'"
+      v-if="current"
+      :states="states"
+      :current="current"
+      :writing="writing"
       :locked="approved"
       @edit="editContent"
+      @select="(language) => (texts.selected.value = language)"
+      @write="(language) => saveAfter(texts.write(language))"
     />
     <MessagePreview
-      v-if="content.previews.value.length > 0"
-      :previews="content.previews.value"
-      :outdated="content.review.value === undefined"
+      v-if="current && current.previews.length > 0"
+      :key="current.language"
+      :previews="current.previews"
+      :outdated="current.review === undefined"
     />
-    <p v-if="content.error.value" class="notice notice-danger" role="alert">{{ content.error.value }}</p>
 
     <SaveError
       v-if="campaign.error.value"
@@ -209,9 +221,11 @@ function mayDiscardEdits(): boolean {
       @reload="saved && openCampaign(saved.id)"
     />
     <ApprovalPanel
-      v-if="proposal && phase === 'editing' && !obstacle"
+      v-if="proposal && finished.length > 0 && !obstacle"
       :audience="proposal.audience"
       :rule="proposal.rule"
+      :mainLanguage="proposal.language"
+      :textLanguages="finished.map((state) => state.language)"
       :gaps="proposal.unsupported"
       :approved="approved ? saved : undefined"
       :readiness="readiness"

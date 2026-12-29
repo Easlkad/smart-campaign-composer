@@ -1,0 +1,37 @@
+import type { Audience, LanguageAudience } from './rule.ts'
+
+const names = new Intl.DisplayNames('tr', { type: 'language' })
+
+export function nameLanguage(code: string): string {
+  return code === '' ? 'Dili bilinmeyen' : (names.of(code) ?? code)
+}
+
+/** The languages that the recipients need a text in, the main one first. */
+export function planLanguages(audience: Audience, mainLanguage: string): string[] {
+  const needed = new Set(findRecipients(audience).map((group) => group.text_language))
+  return [...needed].sort((a, b) => Number(b === mainLanguage) - Number(a === mainLanguage))
+}
+
+export interface RecipientGroup extends LanguageAudience {
+  /** The language of the text that they get, undefined while it is missing. */
+  gets?: string
+}
+
+/**
+ * Says which text every group of recipients gets. Without a text in their
+ * language they get the main one, if the marketer has accepted that.
+ */
+export function assignTexts(
+  audience: Audience, mainLanguage: string, available: string[], accepted: string[],
+): RecipientGroup[] {
+  return findRecipients(audience).map((group) => {
+    const wanted = accepted.includes(group.text_language) && !available.includes(group.text_language)
+      ? mainLanguage
+      : group.text_language
+    return { ...group, gets: available.includes(wanted) ? wanted : undefined }
+  })
+}
+
+function findRecipients(audience: Audience): LanguageAudience[] {
+  return audience.languages.filter((group) => group.sms + group.email > 0)
+}

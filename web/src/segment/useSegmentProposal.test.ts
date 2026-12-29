@@ -8,7 +8,7 @@ const everyone: Rule = { conditions: [] }
 const ankara: Rule = { conditions: [{ type: 'city', cities: ['Ankara'] }] }
 
 function answer(rule: Rule) {
-  return Response.json({ rule, unsupported: [], audience: { total: 1, sms: 1, email: 1 } })
+  return Response.json({ language: 'tr', rule, unsupported: [], audience: { total: 1, sms: 1, email: 1, languages: [] } })
 }
 
 afterEach(() => mock.restoreAll())

@@ -24,6 +24,7 @@ export function approveCampaign(id: string, version: number, decision: Decision)
   return postJSON(`${campaignPath(id)}/approve`, {
     version,
     gaps_accepted: decision.gapsAccepted,
+    fallbacks_accepted: decision.fallbacksAccepted,
     scheduled_at: decision.scheduledAt,
   })
 }

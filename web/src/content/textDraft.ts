@@ -1,0 +1,136 @@
+import { reactive } from 'vue'
+
+import { checkContent, composeContent, type TextTask } from '../api/content.ts'
+import { errorMessage } from '../api/errorMessage.ts'
+import type { Rule } from '../segment/rule.ts'
+import type { Content, ContentDraft, ContentProgress, FieldName, FieldSize, Preview } from './content.ts'
+
+const checkDelayMs = 300
+
+/** The content in one language, while it is written, edited and checked. */
+export interface TextState {
+  readonly language: string
+  /** Empty also means that writing has failed, see the error. */
+  phase: 'empty' | 'writing' | 'editing'
+  content: Content
+  sizes: Partial<Record<FieldName, FieldSize>>
+  /** The backend's review of the current content, undefined until it arrives. */
+  review?: ContentDraft
+  /** Stays on the screen while an edited text is being checked. */
+  previews: Preview[]
+  error: string
+  /** Whether the marketer has changed the content of the model. */
+  edited: boolean
+  /** Whether the segment has changed since the content was written. */
+  forOldRule: boolean
+}
+
+export type TextDraft = ReturnType<typeof createTextDraft>
+
+/** What all texts of a campaign have in common. */
+export type SharedTask = Omit<TextTask, 'language'>
+
+export function createTextDraft(language: string, shared: SharedTask) {
+  const state: TextState = reactive({ language, ...emptyState() })
+  let task: TextTask = { ...shared, language }
+  // Only the newest request may change the state.
+  let request = new AbortController()
+  let checkTimer: ReturnType<typeof setTimeout> | undefined
+
+  function startRequest(): AbortSignal {
+    stop()
+    request = new AbortController()
+    return request.signal
+  }
+
+  function stop() {
+    clearTimeout(checkTimer)
+    request.abort()
+  }
+
+  async function write(): Promise<void> {
+    const signal = startRequest()
+    Object.assign(state, emptyState(), { phase: 'writing' })
+    try {
+      const draft = await composeContent(task, (progress) => {
+        if (!signal.aborted) {
+          addProgress(progress)
+        }
+      }, signal)
+      if (!signal.aborted) {
+        state.content = draft.content
+        state.phase = 'editing'
+        showReview(draft)
+      }
+    } catch (reason) {
+      if (!signal.aborted) {
+        // Half a text looks finished, so nothing of it is kept.
+        Object.assign(state, emptyState(), { error: errorMessage(reason) })
+      }
+    }
+  }
+
+  /** Shows the content of a saved campaign. */
+  function restore(content: Content): Promise<void> {
+    Object.assign(state, emptyState(), { content: { ...content }, phase: 'editing' })
+    return check(startRequest())
+  }
+
+  function addProgress({ field, text, length, limit }: ContentProgress) {
+    state.content[field] += text
+    state.sizes[field] = { length, limit }
+  }
+
+  function edit(field: FieldName, text: string) {
+    state.content[field] = text
+    state.edited = true
+    state.review = undefined
+    const signal = startRequest()
+    checkTimer = setTimeout(() => check(signal), checkDelayMs)
+  }
+
+  /** Keeps the content for an edited rule and checks it with its customers. */
+  async function changeRule(rule: Rule): Promise<void> {
+    task = { ...task, rule }
+    if (state.phase === 'editing') {
+      state.forOldRule = true
+      state.review = undefined
+      await check(startRequest())
+    }
+  }
+
+  async function check(signal: AbortSignal) {
+    state.error = ''
+    try {
+      const draft = await checkContent(task, state.content, signal)
+      if (!signal.aborted) {
+        showReview(draft)
+      }
+    } catch (reason) {
+      if (!signal.aborted) {
+        state.error = errorMessage(reason)
+      }
+    }
+  }
+
+  function showReview(draft: ContentDraft) {
+    state.review = draft
+    state.sizes = draft.sizes
+    state.previews = draft.previews
+  }
+
+  return { state, write, restore, edit, changeRule, stop }
+}
+
+function emptyState(): Omit<TextState, 'language'> {
+  return {
+    phase: 'empty',
+    content: { sms: '', email_subject: '', email_body: '' },
+    sizes: {},
+    review: undefined,
+    previews: [],
+    error: '',
+    edited: false,
+    forOldRule: false,
+  }
+}

@@ -8,5 +8,8 @@ export function findObstacle({ rule, unsupported, audience }: SegmentProposal): 
   if (audience.total === 0) {
     return 'Bu kitlede kimse yok. Mesaj yazdırmak için brief’i değiştirin veya kuralı düzenleyin.'
   }
+  if (audience.sms + audience.email === 0) {
+    return 'Bu kitlede SMS veya email izni olan kimse yok. Brief’i değiştirin veya kuralı düzenleyin.'
+  }
   return undefined
 }

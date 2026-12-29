@@ -1,23 +1,27 @@
 // The JSON shapes of backend/internal/campaign.
 
-import type { Content } from '../content/content.ts'
+import type { Text } from '../content/content.ts'
 import type { Gap, Rule } from '../segment/rule.ts'
 
 /** Where a campaign came from. It never changes. */
 export interface Origin {
   brief: string
+  /** The language of the brief. Customers without a text of their own get it. */
+  language: string
   unsupported: Gap[]
 }
 
 /** The part that can change until the approval. */
 export interface Draft {
   rule: Rule
-  content: Content
+  texts: Text[]
 }
 
 /** What the marketer decides at the approval. */
 export interface Decision {
   gapsAccepted: boolean
+  /** Languages whose missing text may be replaced by the main one. */
+  fallbacksAccepted: string[]
   scheduledAt: string | null
 }
 
@@ -30,5 +34,6 @@ export interface Campaign extends Origin, Draft {
   stopped_at: string | null
   /** Whether the approval has accepted the unsupported parts. */
   gaps_accepted: boolean
+  fallbacks_accepted: string[]
   messages: { sms: number; email: number }
 }

@@ -4,8 +4,10 @@ import type { ContentDraft } from '../content/content.ts'
 export type Readiness = 'ready' | 'brief_changed' | 'editing' | 'busy' | 'invalid' | 'failed'
 
 export function findReadiness(state: {
-  /** Undefined while the texts are being checked. */
-  review: ContentDraft | undefined
+  /** One for each text, undefined while it is being checked. */
+  reviews: (ContentDraft | undefined)[]
+  /** A text is being written. */
+  writing: boolean
   upToDate: boolean
   failed: boolean
   /** The rule is open for editing. */
@@ -16,7 +18,7 @@ export function findReadiness(state: {
   if (state.failed) return 'failed'
   if (state.briefChanged) return 'brief_changed'
   if (state.editing) return 'editing'
-  if (state.review === undefined) return 'busy'
-  if (state.review.problems.length > 0) return 'invalid'
+  if (state.reviews.some((review) => review && review.problems.length > 0)) return 'invalid'
+  if (state.writing || state.reviews.includes(undefined)) return 'busy'
   return state.upToDate ? 'ready' : 'busy'
 }

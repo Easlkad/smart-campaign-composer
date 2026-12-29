@@ -6,6 +6,11 @@ export interface Content {
   email_body: string
 }
 
+/** The content in one language, a two-letter code such as "tr". */
+export interface Text extends Content {
+  language: string
+}
+
 export type FieldName = keyof Content
 
 /** The length counts the longest customer values instead of the variables. */

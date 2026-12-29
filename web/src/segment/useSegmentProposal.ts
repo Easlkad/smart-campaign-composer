@@ -22,8 +22,8 @@ export function useSegmentProposal() {
   }
 
   /** Shows the segment of a saved campaign with its current audience. */
-  function restore({ brief: savedBrief, rule, unsupported }: Origin & Draft) {
-    return show(savedBrief, async () => ({ rule, unsupported, audience: await countAudience(rule) }))
+  function restore({ brief: savedBrief, language, rule, unsupported }: Origin & Draft) {
+    return show(savedBrief, async () => ({ language, rule, unsupported, audience: await countAudience(rule, language) }))
   }
 
   function clear() {
@@ -52,7 +52,7 @@ export function useSegmentProposal() {
     applying.value = true
     editError.value = ''
     try {
-      const edited = await editSegment(rule, before.unsupported)
+      const edited = await editSegment(rule, before)
       if (proposal.value !== before) {
         return false // Another brief was sent in the meantime.
       }
