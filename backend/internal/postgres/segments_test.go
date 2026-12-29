@@ -76,6 +76,15 @@ func TestSegmentFilterSelectsTheRightCustomers(t *testing.T) {
 		{"no recent order", []segment.Condition{
 			segment.Orders{Count: segment.AtMost(0), WithinDays: 30},
 		}, []string{"Ada", "Cem"}},
+		{"no order in a category", []segment.Condition{
+			segment.Orders{Count: segment.AtMost(0), WithinDays: 60, Category: "Kitap"},
+		}, []string{"Ada", "Bora", "Cem"}},
+		{"exactly one order", []segment.Condition{
+			segment.Orders{Count: between(1, 1), WithinDays: 60},
+		}, []string{"Bora"}},
+		{"at least zero orders", []segment.Condition{
+			segment.Orders{Count: segment.AtLeast(0), WithinDays: 60},
+		}, []string{"Ada", "Bora", "Cem", "Derya"}},
 		{"repeat buyer", []segment.Condition{
 			segment.Orders{Count: segment.AtLeast(2), WithinDays: 60},
 		}, []string{"Derya"}},
@@ -136,7 +145,7 @@ func TestSegmentFilterKeepsValuesOutOfTheSQL(t *testing.T) {
 	const attack = "x'); DROP TABLE customers; --"
 	filter, args, err := buildSegmentFilter(segment.Rule{Conditions: []segment.Condition{
 		segment.City{Cities: []string{attack}},
-		segment.Orders{Count: segment.AtLeast(1), WithinDays: 30, Category: attack},
+		segment.Orders{Count: segment.AtLeast(2), WithinDays: 30, Category: attack},
 	}}, time.Now())
 	if err != nil {
 		t.Fatalf("build filter: %v", err)
