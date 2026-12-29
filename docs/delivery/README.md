@@ -27,3 +27,12 @@ Tekrarlamak için: `docs/delivery/trial.sh true 28080`. Ortamı silmek için: `d
 - **Sonuç:** 1.061 mesajın 1.050'si gönderildi, 11'ini mock provider kalıcı olarak reddetti. İki kez giden 0. Provider yeniden başladığı için onun sayacı ilk 68 mesajı içermez (982 + 68 = 1.050).
 - **Boştaki 5 worker**, 68 mesajlık onayın 62'sini 0,7 saniyede göndermişti; kalan 6'sı mock'un geçici hatalarını bekliyordu.
 - Bütün servisler gönderim sırasında toplam 18 veritabanı bağlantısı kullandı. nginx 20 isteği iki API'ye 10 / 10 dağıttı.
+
+## Kampanyayı durdurmak
+[Çıktı](stop.txt), 2 worker ile bir kez koştu ([stop.sh](stop.sh)). 1.000.068 mesajlık kampanya 5 saniye gönderildikten sonra durduruldu. API hemen ardından, bir worker da iptalin ortasında `SIGKILL` ile öldürüldü.
+
+- **Durdurma isteği** 0,14 saniye sürdü. API kapalıyken kalan worker iptali tamamladı; durdurmadan 13 saniye sonra bekleyen mesaj kalmamıştı.
+- **Sonuç:** 999.131 mesaj iptal edildi, 927'si gönderildi, 10'unu provider reddetti. Durdurmadan hemen önce 858 mesaj gönderilmişti; aradaki 69'u o sırada yoldaydı veya sayımla durdurma arasında gönderildi.
+- **Diğer kampanya:** Arkada bekleyen 568 mesajlık kampanyanın ilk mesajı, 900 binden fazla iptal beklerken, durdurmadan en geç 0,8 saniye sonra gitti.
+- **Provider ile fark yok:** Bizde 1.492 gönderildi, provider'da 1.492 teslim; iki kez giden 0.
+- Durdurma isteği ikinci kez gelince zamanlar değişmedi.

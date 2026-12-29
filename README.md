@@ -74,7 +74,9 @@ GitHub Actions, `main`'e her push'ta ve her pull request'te aynı testleri koşa
 ## Gönderim
 Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sınırıyla gönderir. Mock provider bilerek hata üretir; ne gördüğünü `curl http://localhost:18082/stats` gösterir. `.env` içindeki `PROVIDER_IDEMPOTENT` ve `PROVIDER_FAILURES` davranışını değiştirir.
 
-Worker öldürülürken, provider donarken veya anahtarı reddederken, Redis ve Postgres takılırken yapılan denemelerin sonuçları [docs/delivery](docs/delivery/README.md) altında.
+Gönderilen bir kampanya, durum panelinden kalıcı olarak durdurulabilir. Bekleyen mesajlar iptal edilir, o anda yolda olanlar tamamlanır ([#28](DECISIONS.md)).
+
+Worker öldürülürken, kampanya durdurulurken, provider donarken veya anahtarı reddederken, Redis ve Postgres takılırken yapılan denemelerin sonuçları [docs/delivery](docs/delivery/README.md) altında.
 
 ## Health ve metrikler
 
@@ -118,6 +120,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Kampanyalar aynı kuyruğu paylaşır; büyük bir kampanya, sonra onaylananı bekletir.
 - Provider tekrar anahtarını desteklemiyorsa cevabı kaybolan mesaj yeniden gönderilmez, "belirsiz" sayılır ([#16](DECISIONS.md)).
 - Provider anahtarı uzun süre reddederse, o sırada denenmiş bir mesaj sonraki ilk geçici hatada başarısız sayılabilir.
+- Durdurulan kampanya yeniden başlatılamaz. Aynı kitleye yeni kampanya açılırsa, mesajı almış olanlara tekrar gider.
 - Kampanya listesi en yeni 50 kaydı gösterir; arama ve sayfalama yok.
 
-**Henüz yapılmayan bonuslar:** onaylanmış kampanyayı durdurmak, zamanlanmış gönderim, alıcının diline göre içerik ve A/B testi.
+**Henüz yapılmayan bonuslar:** zamanlanmış gönderim, alıcının diline göre içerik ve A/B testi.

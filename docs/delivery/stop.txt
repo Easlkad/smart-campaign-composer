@@ -1,0 +1,22 @@
+up exit 0
+INSERT 0 1000000
+approved big in 22.230810s, status 200
+approved small in 0.071914s, status 200
+sent before the stop: big 858, small 0
+stopped in 0.144410s, status 200
+718 ms: killed the api
+844 ms: the small campaign is being sent
+1558 ms: killed a worker, still waiting: 932131
+7284 ms: waiting big/small: 524131 2
+13216 ms: the stop is completed
+stopped again, status 200
+the second stop changed nothing
+big:
+failed rejected 10
+sent - 927
+skipped campaign_stopped 999131
+small:
+failed rejected 3
+sent - 565
+sent by both: 1492, provider: {"delivered":1492,"delivered_twice":0,"repeated":14,"over_limit":0,"throttled":32,"failed":85,"rejected":13}
+      1 {"level":"WARN","msg":"recovered abandoned messages","count":23,"sent_again":true}

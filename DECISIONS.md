@@ -247,6 +247,7 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 | Provider süresi ve cevapları | `provider_request_duration_seconds` | worker |
 | Circuit breaker'ın kanalı durdurması | `channel_stops_total` | worker |
 | Çöken worker'dan kalan mesajlar | `messages_recovered_total` | worker |
+| Durdurulan kampanyaların toplu iptal edilen mesajları | `messages_cancelled_total` | worker |
 | LLM süresi, ilk metin, token | `llm_*` | API |
 | HTTP istekleri | `http_*` | API |
 
@@ -375,3 +376,35 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 **Güvenlik:** İşlerin yalnızca okuma yetkisi var. Kullanılan tek hazır adım (`actions/checkout`) etikete değil commit'e sabitlendi, çünkü etiket sonradan başka koda taşınabilir.
 
 **Sınır:** Docker katmanları CI'da saklanmaz, her koşu imajları baştan derler.
+
+## 28. Kampanyayı durdurmak: önce işaret, sonra parça parça iptal
+
+**Karar:** Durdurma kalıcıdır ve iki adımdır:
+1. API yalnızca `campaigns.stopped_at` yazar. O andan sonra başlayan hiçbir `Claim` bu kampanyanın mesajını almaz.
+2. Worker'lar bekleyen mesajları 1.000'lik kısa transaction'larla `skipped / campaign_stopped` yapar. Bekleyen ve gönderilmekte olan mesaj kalmayınca `stop_completed_at` yazılır.
+
+**Neden tek transaction değil:** Bir milyon satırı tek seferde değiştirmek satırları uzun süre kilitler, bu sırada kampanyadan mesaj çıkmaya devam ederdi.
+
+**Yarıda kalırsa:** İptali API değil worker'lar yapar, ilerleme yalnızca veritabanındadır. API veya bir worker kapanırsa kalan worker'lar sürdürür. İkinci durdurma isteği ilk zamanı değiştirmez.
+
+**Diğer kampanyalar:** İptal, hız limitinden yer ayırmaz. Durdurulan mesajlar kuyruğun başında olsa bile `Claim` ve `HasDue` onları atlar.
+
+**Yoldaki mesajlar:** Worker'ın durdurmadan önce aldığı mesaj gönderilir. Durdurmadan sonra yeniden `pending` olmaz:
+
+| Sonuç | Yazılan durum |
+|---|---|
+| Gönderildi veya reddedildi | olduğu gibi |
+| Kesin işlenmedi (429, 503) | iptal |
+| Cevap gelmedi veya worker kayboldu | belirsiz |
+
+Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanlış olurdu. Bu yüzden daha önceki bir denemesi cevapsız kalan ve tekrar sırasını bekleyen mesaj da belirsiz sayılır.
+
+**Sayılar:** Onay penceresindeki sayı tahmindir, çünkü gönderim sürer. Kesin iptal ve gönderim sayıları, bekleyen mesaj kalmayınca gösterilir.
+
+**Zamanlanmış gönderim için hazırlık:** Durdurma, onaylanmış olmaya bakar; gönderimin başlamış olmasına veya mesajların zaten oluşturulmasına değil. İleri tarihli ve hiç mesajı olmayan kampanya testlerde durduruldu. Mesajlar sonradan oluşturulacaksa, o adım da `stopped_at`'e bakmalı.
+
+**Alternatif:** Duraklat ve devam ettir. Duraklatılan mesajların kuyrukta beklemesi ve günler sonra eskimiş teklif gönderme riski vardı. Asıl ihtiyaç hatalı kampanyayı kesmek.
+
+**Bedeli:** Açık mesajlar için bir indeks daha (`messages_open_idx`). Olmasaydı her adım, kampanyanın bitmiş mesajlarını baştan okurdu.
+
+**Kanıt:** 1 milyon mesajlık denemede durdurma isteği 0,14 saniye, iptalin tamamı 13 saniye sürdü ([docs/delivery](docs/delivery/README.md#kampanyayı-durdurmak)).
