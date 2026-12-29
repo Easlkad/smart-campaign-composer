@@ -1,0 +1,158 @@
+package delivery
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"smart-campaign-composer/internal/content"
+)
+
+// fakeQueue holds the sms messages of a test.
+type fakeQueue struct {
+	mutex   sync.Mutex
+	waiting []Message
+	results map[string]Result
+}
+
+func (q *fakeQueue) Claim(_ context.Context, channel Channel, limit int) ([]Message, error) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+	if channel != SMS {
+		return nil, nil
+	}
+	taken := q.waiting[:min(limit, len(q.waiting))]
+	q.waiting = q.waiting[len(taken):]
+	return taken, nil
+}
+
+func (q *fakeQueue) Finish(ctx context.Context, message Message, result Result) error {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+	q.results[message.ID] = result
+	return ctx.Err()
+}
+
+func (q *fakeQueue) Recover(context.Context, bool) (int, error) { return 0, nil }
+
+// fakeProvider needs a second for each message.
+type fakeProvider struct {
+	mutex   sync.Mutex
+	letters []Letter
+	outcome Outcome
+}
+
+func (p *fakeProvider) Send(ctx context.Context, letter Letter) Outcome {
+	p.mutex.Lock()
+	p.letters = append(p.letters, letter)
+	p.mutex.Unlock()
+	sleep(ctx, time.Second)
+	return p.outcome
+}
+
+func (p *fakeProvider) sent() int {
+	p.mutex.Lock()
+	defer p.mutex.Unlock()
+	return len(p.letters)
+}
+
+type fakeGate struct {
+	permit     Permit
+	limiterErr error
+}
+
+func (g fakeGate) Allow(context.Context, Channel) (Permit, error) { return g.permit, nil }
+
+func (g fakeGate) Report(context.Context, Channel, bool, time.Duration) (time.Duration, error) {
+	return 0, nil
+}
+
+func (g fakeGate) Reserve(context.Context, Channel, int) (time.Duration, error) {
+	return 100 * time.Millisecond, g.limiterErr
+}
+
+func messagesWithSMS(texts ...string) []Message {
+	var messages []Message
+	for i, text := range texts {
+		messages = append(messages, Message{
+			ID: string(rune('a' + i)), Channel: SMS, To: "1", Claims: 1,
+			Content: content.Content{SMS: text}, Recipient: content.Recipient{FirstName: "Ada"},
+		})
+	}
+	return messages
+}
+
+// runWorker stops the worker after the given time and waits for its end.
+func runWorker(t *testing.T, messages []Message, gate fakeGate, runFor time.Duration) (*fakeQueue, *fakeProvider) {
+	queue := &fakeQueue{waiting: messages, results: map[string]Result{}}
+	provider := &fakeProvider{outcome: Outcome{Kind: Delivered}}
+	worker := NewWorker(queue, provider, gate, gate, Options{MessagesPerSecond: 100}, slog.New(slog.DiscardHandler))
+	ctx, cancel := context.WithTimeout(t.Context(), runFor)
+	defer cancel()
+	worker.Run(ctx)
+	return queue, provider
+}
+
+func TestWorkerSendsPersonalizedMessages(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue, provider := runWorker(t, messagesWithSMS("Selam {{first_name}}"), fakeGate{}, 5*time.Second)
+
+		if len(provider.letters) != 1 || provider.letters[0].Text != "Selam Ada" {
+			t.Errorf("got %+v", provider.letters)
+		}
+		if got := queue.results["a"].Status; got != Sent {
+			t.Errorf("got status %q, want %q", got, Sent)
+		}
+	})
+}
+
+// The provider needs a second, but the worker is stopped after 0.2 seconds.
+func TestWorkerFinishesWhatItHasTaken(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue, _ := runWorker(t, messagesWithSMS("a", "b", "c"), fakeGate{}, 200*time.Millisecond)
+
+		if len(queue.results) != 3 {
+			t.Errorf("got %d results, want 3", len(queue.results))
+		}
+	})
+}
+
+func TestWorkerSendsNothingWithoutPermission(t *testing.T) {
+	for name, gate := range map[string]fakeGate{
+		"the channel is stopped":    {permit: Permit{Wait: time.Minute}},
+		"the limit cannot be asked": {limiterErr: errors.New("redis is down")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				queue, provider := runWorker(t, messagesWithSMS("a"), gate, 5*time.Second)
+				if provider.sent() != 0 || len(queue.waiting) != 1 {
+					t.Errorf("sent %d messages, %d are waiting", provider.sent(), len(queue.waiting))
+				}
+			})
+		})
+	}
+}
+
+func TestAProbeIsASingleMessage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, provider := runWorker(t, messagesWithSMS("a", "b", "c"), fakeGate{permit: Permit{Probe: true}}, 150*time.Millisecond)
+		if provider.sent() != 1 {
+			t.Errorf("sent %d messages, want 1", provider.sent())
+		}
+	})
+}
+
+func TestATextThatGrewTooLongIsNotSent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tooLong := strings.Repeat("a", content.MaxSMSLength) + "{{first_name}}"
+		queue, provider := runWorker(t, messagesWithSMS(tooLong), fakeGate{}, time.Second)
+		if want := (Result{Status: Failed, Reason: ReasonUnfitContent}); queue.results["a"] != want || provider.sent() != 0 {
+			t.Errorf("got %+v after %d requests", queue.results["a"], provider.sent())
+		}
+	})
+}

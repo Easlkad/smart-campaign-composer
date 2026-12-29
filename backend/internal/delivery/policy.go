@@ -1,0 +1,125 @@
+package delivery
+
+import (
+	"math/rand/v2"
+	"time"
+)
+
+// OutcomeKind is what the provider's answer means for the message.
+type OutcomeKind int
+
+const (
+	// NoAnswer means the message may or may not have been delivered. It is
+	// the zero value, because it is the careful assumption.
+	NoAnswer OutcomeKind = iota
+	Delivered
+	// Rejected is final: the provider will never accept this message.
+	Rejected
+	// Throttled and Unavailable messages were certainly not processed.
+	Throttled
+	Unavailable
+)
+
+type Outcome struct {
+	Kind OutcomeKind
+	// RetryAfter is the pause that the provider asked for, or zero.
+	RetryAfter time.Duration
+}
+
+// healthy tells whether the provider did its job, whatever it decided.
+func (o Outcome) healthy() bool {
+	return o.Kind == Delivered || o.Kind == Rejected
+}
+
+type Status string
+
+const (
+	Pending Status = "pending"
+	Sent    Status = "sent"
+	Failed  Status = "failed"
+	Unknown Status = "unknown"
+)
+
+// Reasons that are stored with a message.
+const (
+	ReasonThrottled       = "throttled"
+	ReasonUnavailable     = "unavailable"
+	ReasonNoAnswer        = "no_answer"
+	ReasonRejected        = "rejected"
+	ReasonUnfitContent    = "unfit_content"
+	ReasonTooManyAttempts = "too_many_attempts"
+	ReasonRetriedTooLong  = "retried_too_long"
+	ReasonNoConsent       = "no_consent"
+	ReasonLeftSegment     = "left_segment"
+	ReasonWorkerLost      = "worker_lost"
+)
+
+// Result is what happens to the message next.
+type Result struct {
+	Status Status
+	Reason string
+	// UsedAttempt is true when the failure costs the message a chance.
+	UsedAttempt bool
+	// RetryIn is set for a pending message.
+	RetryIn time.Duration
+}
+
+const (
+	maxAttempts  = 5
+	maxRetryTime = time.Hour
+	firstRetry   = time.Second
+	longestRetry = time.Minute
+	// retryJitter spreads retries by 20% in both directions, so messages
+	// that failed together do not come back together.
+	retryJitter = 0.2
+)
+
+// decide turns an outcome into the next step. The provider's idempotency
+// decides whether a message without an answer may be sent again.
+func decide(message Message, outcome Outcome, idempotent bool) Result {
+	switch outcome.Kind {
+	case Delivered:
+		return Result{Status: Sent}
+	case Rejected:
+		return Result{Status: Failed, Reason: ReasonRejected}
+	case Throttled:
+		// The speed was wrong, not the message, so it keeps its chances.
+		return retry(message, outcome, Result{Reason: ReasonThrottled})
+	case Unavailable:
+		return retry(message, outcome, Result{Reason: ReasonUnavailable, UsedAttempt: true})
+	default:
+		if !idempotent {
+			return Result{Status: Unknown, Reason: ReasonNoAnswer}
+		}
+		return retry(message, outcome, Result{Reason: ReasonNoAnswer, UsedAttempt: true})
+	}
+}
+
+func retry(message Message, outcome Outcome, result Result) Result {
+	if result.UsedAttempt && message.Attempts+1 >= maxAttempts {
+		return Result{Status: Failed, Reason: ReasonTooManyAttempts, UsedAttempt: true}
+	}
+	if message.RetryingFor >= maxRetryTime {
+		return Result{Status: Failed, Reason: ReasonRetriedTooLong, UsedAttempt: result.UsedAttempt}
+	}
+	result.Status = Pending
+	result.RetryIn = max(withJitter(backoff(message.Claims)), outcome.RetryAfter)
+	return result
+}
+
+// backoff doubles the pause with every claim: 1s, 2s, 4s and so on.
+func backoff(claims int) time.Duration {
+	pause := firstRetry
+	for range claims - 1 {
+		pause *= 2
+		if pause >= longestRetry {
+			return longestRetry
+		}
+	}
+	return pause
+}
+
+func withJitter(pause time.Duration) time.Duration {
+	factor := 1 - retryJitter + 2*retryJitter*rand.Float64()
+	return time.Duration(float64(pause) * factor)
+}

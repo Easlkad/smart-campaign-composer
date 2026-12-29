@@ -1,0 +1,223 @@
+package delivery
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"time"
+)
+
+// Queue holds the messages of approved campaigns.
+type Queue interface {
+	// Claim takes messages that are due. It leaves out and closes those whose
+	// customer has withdrawn the consent or left the segment.
+	Claim(ctx context.Context, channel Channel, limit int) ([]Message, error)
+	// Finish saves the result of a message that this worker has taken.
+	Finish(ctx context.Context, message Message, result Result) error
+	// Recover deals with messages whose worker has disappeared. They are sent
+	// again only when that cannot deliver them twice.
+	Recover(ctx context.Context, sendAgain bool) (int, error)
+}
+
+type Provider interface {
+	Send(ctx context.Context, letter Letter) Outcome
+}
+
+// Limiter shares the rate limit of a channel between all workers.
+type Limiter interface {
+	// Reserve books the next free places and returns the time until the first.
+	Reserve(ctx context.Context, channel Channel, places int) (time.Duration, error)
+}
+
+// Permit says whether a channel may be used right now.
+type Permit struct {
+	// Wait is zero when sending is allowed.
+	Wait time.Duration
+	// Probe allows a single message, to test a channel that had failed.
+	Probe bool
+}
+
+// Breaker stops a channel for all workers while the provider is in trouble.
+type Breaker interface {
+	Allow(ctx context.Context, channel Channel) (Permit, error)
+	// Report returns the pause when this result has stopped the channel.
+	Report(ctx context.Context, channel Channel, healthy bool, retryAfter time.Duration) (time.Duration, error)
+}
+
+const (
+	batchSize = 10
+	// maxInFlight allows for a slow provider: at full speed, requests that
+	// take half a second need 50 places.
+	maxInFlight     = 60
+	idlePause       = 500 * time.Millisecond
+	errorPause      = time.Second
+	longestWait     = time.Second
+	recoverInterval = 10 * time.Second
+)
+
+// Options describe the provider.
+type Options struct {
+	Idempotent        bool
+	MessagesPerSecond int
+}
+
+type Worker struct {
+	queue    Queue
+	provider Provider
+	limiter  Limiter
+	breaker  Breaker
+	options  Options
+	logger   *slog.Logger
+}
+
+func NewWorker(queue Queue, provider Provider, limiter Limiter, breaker Breaker, options Options, logger *slog.Logger) *Worker {
+	return &Worker{queue: queue, provider: provider, limiter: limiter, breaker: breaker, options: options, logger: logger}
+}
+
+// Run works until ctx is cancelled and then finishes the messages that it
+// has already taken.
+func (w *Worker) Run(ctx context.Context) {
+	var loops sync.WaitGroup
+	for _, channel := range channels {
+		loops.Go(func() { w.serve(ctx, channel) })
+	}
+	loops.Go(func() { w.recoverRegularly(ctx) })
+	loops.Wait()
+}
+
+func (w *Worker) serve(ctx context.Context, channel Channel) {
+	var sending sync.WaitGroup
+	places := make(chan struct{}, maxInFlight)
+	for ctx.Err() == nil {
+		pause, err := w.sendBatch(ctx, channel, places, &sending)
+		if err != nil && ctx.Err() == nil {
+			w.logger.ErrorContext(ctx, "cannot send messages", "channel", channel, "error", err)
+			pause = errorPause
+		}
+		sleep(ctx, pause)
+	}
+	sending.Wait()
+}
+
+// sendBatch waits for its turn before it takes messages. This way the last
+// check of the consent happens just before the message is sent.
+func (w *Worker) sendBatch(ctx context.Context, channel Channel, places chan struct{}, sending *sync.WaitGroup) (time.Duration, error) {
+	permit, err := w.breaker.Allow(ctx, channel)
+	if err != nil {
+		return 0, err
+	}
+	if permit.Wait > 0 {
+		return min(permit.Wait, longestWait), nil
+	}
+	size := batchSize
+	if permit.Probe {
+		size = 1
+	}
+
+	if !take(ctx, places, size) {
+		return 0, nil
+	}
+	messages, err := w.claimInTurn(ctx, channel, size)
+	release(places, size-len(messages))
+	if err != nil {
+		return 0, err
+	}
+	if len(messages) == 0 {
+		return idlePause, nil
+	}
+
+	// Taken messages are sent even when the worker is asked to stop.
+	sendCtx := context.WithoutCancel(ctx)
+	for i, message := range messages {
+		sending.Go(func() {
+			defer release(places, 1)
+			sleep(sendCtx, time.Duration(i)*w.interval())
+			w.deliver(sendCtx, message)
+		})
+	}
+	return 0, nil
+}
+
+func (w *Worker) claimInTurn(ctx context.Context, channel Channel, size int) ([]Message, error) {
+	wait, err := w.limiter.Reserve(ctx, channel, size)
+	if err != nil {
+		return nil, err
+	}
+	sleep(ctx, wait)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	// Once started, taking messages must not be interrupted: they could be
+	// taken in the database without this worker knowing it.
+	return w.queue.Claim(context.WithoutCancel(ctx), channel, size)
+}
+
+// interval is the distance between two messages at full speed.
+func (w *Worker) interval() time.Duration {
+	return time.Second / time.Duration(w.options.MessagesPerSecond)
+}
+
+func (w *Worker) deliver(ctx context.Context, message Message) {
+	result := Result{Status: Failed, Reason: ReasonUnfitContent}
+	if letter, err := message.personalize(); err == nil {
+		outcome := w.provider.Send(ctx, letter)
+		w.report(ctx, message.Channel, outcome)
+		result = decide(message, outcome, w.options.Idempotent)
+	}
+	if err := w.queue.Finish(ctx, message, result); err != nil {
+		// The lease of the message will end, and Recover takes care of it.
+		w.logger.ErrorContext(ctx, "cannot save the result", "message_id", message.ID, "status", result.Status, "error", err)
+	}
+}
+
+func (w *Worker) report(ctx context.Context, channel Channel, outcome Outcome) {
+	pause, err := w.breaker.Report(ctx, channel, outcome.healthy(), outcome.RetryAfter)
+	if err != nil {
+		w.logger.ErrorContext(ctx, "cannot report the provider's health", "channel", channel, "error", err)
+	}
+	if pause > 0 {
+		w.logger.WarnContext(ctx, "channel stopped, the provider keeps failing", "channel", channel, "pause_ms", pause.Milliseconds())
+	}
+}
+
+func (w *Worker) recoverRegularly(ctx context.Context) {
+	for ctx.Err() == nil {
+		recovered, err := w.queue.Recover(ctx, w.options.Idempotent)
+		if err != nil && ctx.Err() == nil {
+			w.logger.ErrorContext(ctx, "cannot recover abandoned messages", "error", err)
+		}
+		if recovered > 0 {
+			w.logger.WarnContext(ctx, "recovered abandoned messages", "count", recovered, "sent_again", w.options.Idempotent)
+		}
+		sleep(ctx, recoverInterval)
+	}
+}
+
+// take reports false when ctx ended before every place was free.
+func take(ctx context.Context, places chan struct{}, count int) bool {
+	for taken := range count {
+		select {
+		case places <- struct{}{}:
+		case <-ctx.Done():
+			release(places, taken)
+			return false
+		}
+	}
+	return true
+}
+
+func release(places chan struct{}, count int) {
+	for range count {
+		<-places
+	}
+}
+
+func sleep(ctx context.Context, pause time.Duration) {
+	if pause <= 0 {
+		return
+	}
+	select {
+	case <-ctx.Done():
+	case <-time.After(pause):
+	}
+}
