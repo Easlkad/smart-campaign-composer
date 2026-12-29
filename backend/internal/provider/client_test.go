@@ -16,6 +16,8 @@ func TestAnswersAreExplained(t *testing.T) {
 	for status, want := range map[int]delivery.OutcomeKind{
 		http.StatusAccepted:            delivery.Delivered,
 		http.StatusUnprocessableEntity: delivery.Rejected,
+		http.StatusUnauthorized:        delivery.Unauthorized,
+		http.StatusForbidden:           delivery.Unauthorized,
 		http.StatusTooManyRequests:     delivery.Throttled,
 		http.StatusServiceUnavailable:  delivery.Unavailable,
 		http.StatusInternalServerError: delivery.NoAnswer,

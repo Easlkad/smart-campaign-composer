@@ -97,6 +97,8 @@ func explainStatus(status int) delivery.OutcomeKind {
 		return delivery.Throttled
 	case status == http.StatusServiceUnavailable:
 		return delivery.Unavailable
+	case status == http.StatusUnauthorized, status == http.StatusForbidden:
+		return delivery.Unauthorized
 	case status >= 400 && status < 500:
 		return delivery.Rejected
 	default:

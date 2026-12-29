@@ -176,7 +176,7 @@ func (w *Worker) report(ctx context.Context, channel Channel, outcome Outcome) {
 		w.logger.ErrorContext(ctx, "cannot report the provider's health", "channel", channel, "error", err)
 	}
 	if pause > 0 {
-		w.logger.WarnContext(ctx, "channel stopped, the provider keeps failing", "channel", channel, "pause_ms", pause.Milliseconds())
+		w.logger.WarnContext(ctx, "channel stopped, the provider keeps failing", "channel", channel, "outcome", outcome.Kind.String(), "pause_ms", pause.Milliseconds())
 	}
 }
 

@@ -22,6 +22,8 @@ func TestDecide(t *testing.T) {
 		{"throttled", fresh, Throttled, true, Result{Status: Pending, Reason: ReasonThrottled}},
 		{"throttling costs no chance", lastChance, Throttled, true, Result{Status: Pending, Reason: ReasonThrottled}},
 		{"throttled for too long", old, Throttled, true, Result{Status: Failed, Reason: ReasonRetriedTooLong}},
+		{"a wrong key does not harm the message", old, Unauthorized, false, Result{Status: Pending, Reason: ReasonUnauthorized}},
+		{"a wrong key for too long", Message{Claims: 99, RetryingFor: 25 * time.Hour}, Unauthorized, true, Result{Status: Failed, Reason: ReasonRetriedTooLong}},
 		{"unavailable", fresh, Unavailable, false, Result{Status: Pending, Reason: ReasonUnavailable, UsedAttempt: true}},
 		{"unavailable at the last chance", lastChance, Unavailable, true, Result{Status: Failed, Reason: ReasonTooManyAttempts, UsedAttempt: true}},
 		{"no answer, safe to repeat", fresh, NoAnswer, true, Result{Status: Pending, Reason: ReasonNoAnswer, UsedAttempt: true}},

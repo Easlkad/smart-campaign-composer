@@ -6,7 +6,7 @@ const explanations: Record<string, string> = {
   left_segment: 'artık hedef kitlede değil',
   rejected: 'sağlayıcı tarafından reddedildi',
   too_many_attempts: 'bütün denemelerde hata aldı',
-  retried_too_long: 'bir saat boyunca gönderilemedi',
+  retried_too_long: 'denemeler çok uzun sürdüğü için gönderilemedi',
   unfit_content: 'kişiye özel metni sınırı aştığı için gönderilmedi',
   no_answer: 'için sağlayıcı cevap vermedi, ulaşıp ulaşmadığı belirsiz',
   worker_lost: 'gönderilirken sistem kesildi, ulaşıp ulaşmadığı belirsiz',

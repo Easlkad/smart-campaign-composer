@@ -18,6 +18,9 @@ const (
 	// Throttled and Unavailable messages were certainly not processed.
 	Throttled
 	Unavailable
+	// Unauthorized means that the provider refuses us, not the message: a key
+	// is wrong or was withdrawn. Nothing was processed.
+	Unauthorized
 )
 
 func (k OutcomeKind) String() string {
@@ -30,6 +33,8 @@ func (k OutcomeKind) String() string {
 		return "throttled"
 	case Unavailable:
 		return "unavailable"
+	case Unauthorized:
+		return "unauthorized"
 	default:
 		return "no_answer"
 	}
@@ -61,6 +66,7 @@ const (
 const (
 	ReasonThrottled       = "throttled"
 	ReasonUnavailable     = "unavailable"
+	ReasonUnauthorized    = "unauthorized"
 	ReasonNoAnswer        = "no_answer"
 	ReasonRejected        = "rejected"
 	ReasonUnfitContent    = "unfit_content"
@@ -84,8 +90,11 @@ type Result struct {
 const (
 	maxAttempts  = 5
 	maxRetryTime = time.Hour
-	firstRetry   = time.Second
-	longestRetry = time.Minute
+	// maxRepairTime leaves a night for people to replace a key. It still ends,
+	// because some providers may answer the same way about a single recipient.
+	maxRepairTime = 24 * time.Hour
+	firstRetry    = time.Second
+	longestRetry  = time.Minute
 	// retryJitter spreads retries by 20% in both directions, so messages
 	// that failed together do not come back together.
 	retryJitter = 0.2
@@ -101,22 +110,24 @@ func decide(message Message, outcome Outcome, idempotent bool) Result {
 		return Result{Status: Failed, Reason: ReasonRejected}
 	case Throttled:
 		// The speed was wrong, not the message, so it keeps its chances.
-		return retry(message, outcome, Result{Reason: ReasonThrottled})
+		return retry(message, outcome, Result{Reason: ReasonThrottled}, maxRetryTime)
 	case Unavailable:
-		return retry(message, outcome, Result{Reason: ReasonUnavailable, UsedAttempt: true})
+		return retry(message, outcome, Result{Reason: ReasonUnavailable, UsedAttempt: true}, maxRetryTime)
+	case Unauthorized:
+		return retry(message, outcome, Result{Reason: ReasonUnauthorized}, maxRepairTime)
 	default:
 		if !idempotent {
 			return Result{Status: Unknown, Reason: ReasonNoAnswer}
 		}
-		return retry(message, outcome, Result{Reason: ReasonNoAnswer, UsedAttempt: true})
+		return retry(message, outcome, Result{Reason: ReasonNoAnswer, UsedAttempt: true}, maxRetryTime)
 	}
 }
 
-func retry(message Message, outcome Outcome, result Result) Result {
+func retry(message Message, outcome Outcome, result Result, maxTime time.Duration) Result {
 	if result.UsedAttempt && message.Attempts+1 >= maxAttempts {
 		return Result{Status: Failed, Reason: ReasonTooManyAttempts, UsedAttempt: true}
 	}
-	if message.RetryingFor >= maxRetryTime {
+	if message.RetryingFor >= maxTime {
 		return Result{Status: Failed, Reason: ReasonRetriedTooLong, UsedAttempt: result.UsedAttempt}
 	}
 	result.Status = Pending
