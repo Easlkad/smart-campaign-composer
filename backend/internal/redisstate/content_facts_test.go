@@ -28,6 +28,11 @@ func (c *fakeCustomers) LongestValues(_ context.Context, rule segment.Rule) (con
 	return content.Recipient{FirstName: "Ada", City: rule.Conditions[0].(segment.City).Cities[0]}, c.err
 }
 
+func (c *fakeCustomers) SampleRecipients(_ context.Context, rule segment.Rule, _ int) ([]content.Recipient, error) {
+	c.calls++
+	return []content.Recipient{{FirstName: "Can", City: rule.Conditions[0].(segment.City).Cities[0]}}, c.err
+}
+
 func livingIn(city string) segment.Rule {
 	return segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{city}}}}
 }
@@ -49,10 +54,14 @@ func TestContentFactsAreLoadedOnce(t *testing.T) {
 			if want := (content.Recipient{FirstName: "Ada", City: city}); err != nil || longest != want {
 				t.Errorf("got %+v, error %v, want %+v", longest, err, want)
 			}
+			samples, err := facts.SampleRecipients(t.Context(), livingIn(city), 3)
+			if want := []content.Recipient{{FirstName: "Can", City: city}}; err != nil || !reflect.DeepEqual(samples, want) {
+				t.Errorf("got %+v, error %v, want %+v", samples, err, want)
+			}
 		}
 	}
-	if source.calls != 3 {
-		t.Errorf("asked the database %d times, want once for the vocabulary and each rule", source.calls)
+	if source.calls != 5 {
+		t.Errorf("asked the database %d times, want once for the vocabulary and twice for each rule", source.calls)
 	}
 }
 

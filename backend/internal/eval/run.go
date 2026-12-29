@@ -36,6 +36,11 @@ func (c Customers) LongestValues(context.Context, segment.Rule) (content.Recipie
 	return c.Longest, nil
 }
 
+// SampleRecipients is empty, because an eval shows no previews.
+func (c Customers) SampleRecipients(context.Context, segment.Rule, int) ([]content.Recipient, error) {
+	return nil, nil
+}
+
 // Options say how much is asked.
 type Options struct {
 	// Repeats shows whether an answer is stable. One right answer proves little.

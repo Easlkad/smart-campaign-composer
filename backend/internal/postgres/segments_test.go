@@ -196,6 +196,34 @@ func TestLongestValuesComeFromTheAudience(t *testing.T) {
 	}
 }
 
+func TestSampleRecipientsComeFromTheAudience(t *testing.T) {
+	segments := NewSegments(newSegmentTestPool(t))
+	sample := func(limit int, conditions ...segment.Condition) []string {
+		t.Helper()
+		samples, err := segments.SampleRecipients(t.Context(), segment.Rule{Conditions: conditions}, limit)
+		if err != nil {
+			t.Fatalf("find samples: %v", err)
+		}
+		var names []string
+		for _, customer := range samples {
+			names = append(names, customer.FirstName+" "+customer.City)
+		}
+		return names
+	}
+
+	// Bora has the longest values of İstanbul.
+	istanbul := segment.City{Cities: []string{"İstanbul"}}
+	if got, want := sample(3, istanbul), []string{"Bora İstanbul", "Ada İstanbul", "Cem İstanbul"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if got := sample(2); len(got) != 2 {
+		t.Errorf("got %v, want 2 customers", got)
+	}
+	if got := sample(3, segment.City{Cities: []string{"Atlantis"}}); len(got) != 0 {
+		t.Errorf("got %v for an empty audience", got)
+	}
+}
+
 func TestVocabularyListsExistingValues(t *testing.T) {
 	segments := NewSegments(newSegmentTestPool(t))
 

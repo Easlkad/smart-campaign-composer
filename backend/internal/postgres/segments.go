@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"smart-campaign-composer/internal/content"
@@ -67,6 +68,42 @@ func (s *Segments) LongestValues(ctx context.Context, rule segment.Rule) (conten
 		return content.Recipient{}, fmt.Errorf("find longest values: %w", err)
 	}
 	return longest, nil
+}
+
+// SampleRecipients returns customers of the audience: first the one with the
+// longest values, then the oldest ones. It expects a validated rule.
+func (s *Segments) SampleRecipients(ctx context.Context, rule segment.Rule, limit int) ([]content.Recipient, error) {
+	filter, args, err := buildSegmentFilter(rule, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	args = append(args, limit-1)
+
+	query := fmt.Sprintf(`
+		WITH longest AS (
+			SELECT id, first_name, last_name, city FROM customers c
+			WHERE %[1]s
+			ORDER BY char_length(first_name) + char_length(last_name) + char_length(city) DESC, id
+			LIMIT 1
+		), others AS (
+			SELECT id, first_name, last_name, city FROM customers c
+			WHERE %[1]s AND id <> (SELECT id FROM longest)
+			ORDER BY id
+			LIMIT $%[2]d
+		)
+		SELECT first_name, last_name, city FROM longest
+		UNION ALL
+		SELECT first_name, last_name, city FROM others`, filter, len(args))
+
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("find sample recipients: %w", err)
+	}
+	samples, err := pgx.CollectRows(rows, pgx.RowToStructByPos[content.Recipient])
+	if err != nil {
+		return nil, fmt.Errorf("read sample recipients: %w", err)
+	}
+	return samples, nil
 }
 
 // Vocabulary returns the cities and product categories that exist in the data.

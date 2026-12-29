@@ -36,6 +36,7 @@ func (f fakeWriter) Compose(
 		Content:  content.Content{SMS: "Selam"},
 		Problems: []validation.Problem{},
 		Warnings: []validation.Problem{},
+		Previews: []compose.Preview{},
 	}, f.err
 }
 
@@ -60,7 +61,7 @@ func TestComposeContentStreamsProgressAndDraft(t *testing.T) {
 	response := postContent(fakeWriter{progress: firstPiece}, "/content/compose", contentRequest)
 
 	want := firstEvent + "event: draft\ndata: " +
-		`{"content":{"sms":"Selam","email_subject":"","email_body":""},"sizes":null,"sms_size":{"encoding":"","parts":0},"problems":[],"warnings":[]}` + "\n\n"
+		`{"content":{"sms":"Selam","email_subject":"","email_body":""},"sizes":null,"sms_size":{"encoding":"","parts":0},"problems":[],"warnings":[],"previews":[]}` + "\n\n"
 	if got := response.Body.String(); got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}

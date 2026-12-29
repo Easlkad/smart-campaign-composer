@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -39,14 +40,32 @@ func (f *ContentFacts) Vocabulary(ctx context.Context) (segment.Vocabulary, erro
 }
 
 func (f *ContentFacts) LongestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error) {
-	encoded, err := json.Marshal(rule)
+	key, err := ruleKey("longest", rule)
 	if err != nil {
-		return content.Recipient{}, fmt.Errorf("encode rule: %w", err)
+		return content.Recipient{}, err
 	}
-	hash := sha256.Sum256(encoded)
-	return remember(ctx, f, "longest:"+hex.EncodeToString(hash[:]), func() (content.Recipient, error) {
+	return remember(ctx, f, key, func() (content.Recipient, error) {
 		return f.source.LongestValues(ctx, rule)
 	})
+}
+
+func (f *ContentFacts) SampleRecipients(ctx context.Context, rule segment.Rule, limit int) ([]content.Recipient, error) {
+	key, err := ruleKey("samples:"+strconv.Itoa(limit), rule)
+	if err != nil {
+		return nil, err
+	}
+	return remember(ctx, f, key, func() ([]content.Recipient, error) {
+		return f.source.SampleRecipients(ctx, rule, limit)
+	})
+}
+
+func ruleKey(kind string, rule segment.Rule) (string, error) {
+	encoded, err := json.Marshal(rule)
+	if err != nil {
+		return "", fmt.Errorf("encode rule: %w", err)
+	}
+	hash := sha256.Sum256(encoded)
+	return kind + ":" + hex.EncodeToString(hash[:]), nil
 }
 
 // remember works without Redis too, it is only slower then.

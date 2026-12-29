@@ -27,10 +27,24 @@ type ContentModel interface {
 	WriteContent(ctx context.Context, request ContentRequest, onPiece func(string) error) error
 }
 
+// maxPreviews is enough to see names and cities of different lengths.
+const maxPreviews = 3
+
 // ContentStore knows the customers that will receive the content.
 type ContentStore interface {
 	VocabularySource
 	LongestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error)
+	// SampleRecipients returns a few customers, the one with the longest
+	// values first.
+	SampleRecipients(ctx context.Context, rule segment.Rule, limit int) ([]content.Recipient, error)
+}
+
+// Preview is the content as one customer would receive it.
+type Preview struct {
+	FirstName string          `json:"first_name"`
+	LastName  string          `json:"last_name"`
+	City      string          `json:"city"`
+	Content   content.Content `json:"content"`
 }
 
 // ContentProgress is the next piece of one field.
@@ -56,6 +70,7 @@ type ContentDraft struct {
 	SMSSize  content.SMSSize      `json:"sms_size"`
 	Problems []validation.Problem `json:"problems"`
 	Warnings []validation.Problem `json:"warnings"`
+	Previews []Preview            `json:"previews"`
 }
 
 // ContentComposer writes the SMS and the email of a campaign.
@@ -77,12 +92,12 @@ func (c *ContentComposer) Compose(
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	longest, err := c.longestValues(ctx, rule)
+	customers, err := c.findCustomers(ctx, rule)
 	if err != nil {
 		return ContentDraft{}, err
 	}
 
-	answer := &partialAnswer{longest: longest}
+	answer := &partialAnswer{longest: customers.longest}
 	err = c.model.WriteContent(ctx, ContentRequest{Brief: brief, Rule: rule}, func(piece string) error {
 		for _, progress := range answer.add(piece) {
 			if err := onProgress(progress); err != nil {
@@ -98,29 +113,40 @@ func (c *ContentComposer) Compose(
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	return review(brief, written, longest), nil
+	return review(brief, written, customers), nil
 }
 
 // Check reviews a text that the marketer has edited.
 func (c *ContentComposer) Check(
 	ctx context.Context, brief string, rule segment.Rule, edited content.Content,
 ) (ContentDraft, error) {
-	longest, err := c.longestValues(ctx, rule)
+	customers, err := c.findCustomers(ctx, rule)
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	return review(brief, edited, longest), nil
+	return review(brief, edited, customers), nil
 }
 
-func (c *ContentComposer) longestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error) {
+// customers are the people whom a text is reviewed for.
+type customers struct {
+	longest content.Recipient
+	samples []content.Recipient
+}
+
+func (c *ContentComposer) findCustomers(ctx context.Context, rule segment.Rule) (customers, error) {
 	vocabulary, err := c.store.Vocabulary(ctx)
 	if err != nil {
-		return content.Recipient{}, err
+		return customers{}, err
 	}
 	if err := rule.Validate(vocabulary); err != nil {
-		return content.Recipient{}, err
+		return customers{}, err
 	}
-	return c.store.LongestValues(ctx, rule)
+	longest, err := c.store.LongestValues(ctx, rule)
+	if err != nil {
+		return customers{}, err
+	}
+	samples, err := c.store.SampleRecipients(ctx, rule, maxPreviews)
+	return customers{longest: longest, samples: samples}, err
 }
 
 func decodeContent(answer []byte) (content.Content, error) {
@@ -134,13 +160,15 @@ func decodeContent(answer []byte) (content.Content, error) {
 	return written, nil
 }
 
-func review(brief string, written content.Content, longest content.Recipient) ContentDraft {
+func review(brief string, written content.Content, customers customers) ContentDraft {
+	longest := customers.longest
 	draft := ContentDraft{
 		Content:  written,
 		Sizes:    map[string]FieldSize{},
 		SMSSize:  content.MeasureSMS(content.Render(written.SMS, longest)),
 		Problems: []validation.Problem{},
 		Warnings: findInventedDiscounts(brief, written),
+		Previews: preview(written, customers.samples),
 	}
 	for _, field := range written.Fields() {
 		draft.Sizes[field.Name] = FieldSize{Length: content.Length(field.Text, longest), Limit: field.Limit}
@@ -150,4 +178,17 @@ func review(brief string, written content.Content, longest content.Recipient) Co
 		draft.Problems = invalid.Problems
 	}
 	return draft
+}
+
+func preview(written content.Content, samples []content.Recipient) []Preview {
+	previews := make([]Preview, 0, len(samples))
+	for _, customer := range samples {
+		previews = append(previews, Preview{
+			FirstName: customer.FirstName,
+			LastName:  customer.LastName,
+			City:      customer.City,
+			Content:   written.For(customer),
+		})
+	}
+	return previews
 }

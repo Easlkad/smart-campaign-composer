@@ -41,6 +41,13 @@ func (contentStore) LongestValues(context.Context, segment.Rule) (content.Recipi
 	return content.Recipient{FirstName: "Abdurrahman", LastName: "Yılmaz", City: "İstanbul"}, nil
 }
 
+func (contentStore) SampleRecipients(context.Context, segment.Rule, int) ([]content.Recipient, error) {
+	return []content.Recipient{
+		{FirstName: "Abdurrahman", LastName: "Yılmaz", City: "İstanbul"},
+		{FirstName: "Can", LastName: "Ay", City: "Van"},
+	}, nil
+}
+
 func toJSON(t *testing.T, value any) string {
 	t.Helper()
 	encoded, err := json.Marshal(value)
@@ -140,6 +147,16 @@ func TestCheckReviewsAnEditedText(t *testing.T) {
 	}
 	if want := len("Merhaba Abdurrahman, %50 indirim"); draft.Sizes["sms"].Length != want {
 		t.Errorf("got sms length %d, want %d", draft.Sizes["sms"].Length, want)
+	}
+	if len(draft.Previews) != 2 {
+		t.Fatalf("got previews %+v, want 2", draft.Previews)
+	}
+	want := Preview{
+		FirstName: "Can", LastName: "Ay", City: "Van",
+		Content: content.Content{SMS: "Merhaba Can, %50 indirim", EmailSubject: "Konu", EmailBody: "{{link}}"},
+	}
+	if draft.Previews[1] != want {
+		t.Errorf("got preview %+v, want %+v", draft.Previews[1], want)
 	}
 	if len(draft.Problems) != 1 || draft.Problems[0].Path != "email_body" {
 		t.Errorf("got problems %+v, want one for email_body", draft.Problems)

@@ -14,6 +14,10 @@ import (
 
 type contentStore struct{ fixedVocabulary }
 
+func (contentStore) SampleRecipients(context.Context, segment.Rule, int) ([]content.Recipient, error) {
+	return nil, nil
+}
+
 func (contentStore) LongestValues(context.Context, segment.Rule) (content.Recipient, error) {
 	return content.Recipient{FirstName: "Muhammed Abdurrahman"}, nil
 }

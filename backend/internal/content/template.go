@@ -44,6 +44,15 @@ func Render(text string, recipient Recipient) string {
 	})
 }
 
+// For returns the texts that one customer receives.
+func (c Content) For(recipient Recipient) Content {
+	return Content{
+		SMS:          Render(c.SMS, recipient),
+		EmailSubject: Render(c.EmailSubject, recipient),
+		EmailBody:    Render(c.EmailBody, recipient),
+	}
+}
+
 func checkVariables(problems *validation.Problems, path, text string) {
 	for _, match := range variable.FindAllStringSubmatch(text, -1) {
 		if _, known := (Recipient{}).value(match[1]); !known {

@@ -70,13 +70,14 @@ var errUnfitContent = errors.New("the personalized text breaks a limit")
 // approval, but the customer's name may have changed since then.
 func (m Message) personalize() (Letter, error) {
 	letter := Letter{ID: m.ID, Channel: m.Channel, To: m.To}
+	texts := m.Content.For(m.Recipient)
 	if m.Channel == SMS {
-		letter.Text = content.Render(m.Content.SMS, m.Recipient)
+		letter.Text = texts.SMS
 		return letter, checkLength(letter.Text, content.MaxSMSLength)
 	}
 
-	letter.Subject = content.Render(m.Content.EmailSubject, m.Recipient)
-	letter.Text = content.Render(m.Content.EmailBody, m.Recipient)
+	letter.Subject = texts.EmailSubject
+	letter.Text = texts.EmailBody
 	if strings.ContainsFunc(letter.Subject, unicode.IsControl) {
 		return Letter{}, errUnfitContent
 	}
