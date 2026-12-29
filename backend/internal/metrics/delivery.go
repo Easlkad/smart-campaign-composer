@@ -1,0 +1,96 @@
+package metrics
+
+import (
+	"context"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+
+	"smart-campaign-composer/internal/delivery"
+)
+
+// providerBuckets end at the timeout of a request, which is 5 seconds.
+var providerBuckets = []float64{0.025, 0.05, 0.1, 0.2, 0.5, 1, 2.5, 5}
+
+// resultRetry replaces the status "pending", which would be unclear here.
+const resultRetry = "retry"
+
+// Queue counts what happens to the messages.
+type Queue struct {
+	delivery.Queue
+	results   *prometheus.CounterVec
+	recovered *prometheus.CounterVec
+}
+
+func NewQueue(registry prometheus.Registerer, queue delivery.Queue) *Queue {
+	return &Queue{
+		Queue: queue,
+		results: newCounter(registry, "message_results_total",
+			"Results of messages. A message that is tried again has several.", "channel", "result", "reason"),
+		recovered: newCounter(registry, "messages_recovered_total",
+			"Messages whose worker has disappeared."),
+	}
+}
+
+func (q *Queue) Claim(ctx context.Context, channel delivery.Channel, limit int) (delivery.Batch, error) {
+	batch, err := q.Queue.Claim(ctx, channel, limit)
+	for _, reason := range batch.Skipped {
+		q.results.WithLabelValues(string(channel), string(delivery.Skipped), reason).Inc()
+	}
+	return batch, err
+}
+
+func (q *Queue) Finish(ctx context.Context, message delivery.Message, result delivery.Result) error {
+	if err := q.Queue.Finish(ctx, message, result); err != nil {
+		return err
+	}
+	name := string(result.Status)
+	if result.Status == delivery.Pending {
+		name = resultRetry
+	}
+	q.results.WithLabelValues(string(message.Channel), name, result.Reason).Inc()
+	return nil
+}
+
+func (q *Queue) Recover(ctx context.Context, sendAgain bool) (int, error) {
+	count, err := q.Queue.Recover(ctx, sendAgain)
+	q.recovered.WithLabelValues().Add(float64(count))
+	return count, err
+}
+
+// Provider measures the requests to the provider.
+type Provider struct {
+	provider delivery.Provider
+	duration *prometheus.HistogramVec
+}
+
+func NewProvider(registry prometheus.Registerer, provider delivery.Provider) *Provider {
+	return &Provider{provider: provider, duration: newHistogram(registry, "provider_request_duration_seconds",
+		"Time until the provider has answered.", providerBuckets, "channel", "outcome")}
+}
+
+func (p *Provider) Send(ctx context.Context, letter delivery.Letter) delivery.Outcome {
+	startedAt := time.Now()
+	outcome := p.provider.Send(ctx, letter)
+	p.duration.WithLabelValues(string(letter.Channel), outcome.Kind.String()).Observe(time.Since(startedAt).Seconds())
+	return outcome
+}
+
+// Breaker counts how often a channel was stopped.
+type Breaker struct {
+	delivery.Breaker
+	stops *prometheus.CounterVec
+}
+
+func NewBreaker(registry prometheus.Registerer, breaker delivery.Breaker) *Breaker {
+	return &Breaker{Breaker: breaker, stops: newCounter(registry, "channel_stops_total",
+		"How often this worker has stopped a channel, because the provider kept failing.", "channel")}
+}
+
+func (b *Breaker) Report(ctx context.Context, channel delivery.Channel, healthy bool, retryAfter time.Duration) (time.Duration, error) {
+	pause, err := b.Breaker.Report(ctx, channel, healthy, retryAfter)
+	if pause > 0 {
+		b.stops.WithLabelValues(string(channel)).Inc()
+	}
+	return pause, err
+}

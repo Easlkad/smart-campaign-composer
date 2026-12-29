@@ -1,0 +1,96 @@
+package metrics
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+
+	"smart-campaign-composer/internal/compose"
+)
+
+var llmBuckets = []float64{0.5, 1, 2, 3, 5, 8, 13, 20, 30, 60, 90}
+
+const (
+	taskSegment = "segment"
+	taskContent = "content"
+)
+
+// Model is everything that the application asks a language model for.
+type Model interface {
+	compose.SegmentModel
+	compose.ContentModel
+}
+
+// LLM measures the calls to a language model.
+type LLM struct {
+	model     Model
+	duration  *prometheus.HistogramVec
+	firstText *prometheus.HistogramVec
+}
+
+func NewLLM(registry prometheus.Registerer, model Model) *LLM {
+	return &LLM{
+		model: model,
+		duration: newHistogram(registry, "llm_request_duration_seconds",
+			"Time until an answer of the language model was complete.", llmBuckets, "task", "result"),
+		firstText: newHistogram(registry, "llm_first_text_seconds",
+			"Time until the first text of a streamed answer.", llmBuckets),
+	}
+}
+
+func (l *LLM) ProposeSegment(ctx context.Context, request compose.SegmentRequest) ([]byte, error) {
+	startedAt := time.Now()
+	answer, err := l.model.ProposeSegment(ctx, request)
+	l.observe(ctx, taskSegment, startedAt, err)
+	return answer, err
+}
+
+func (l *LLM) WriteContent(ctx context.Context, brief string, onPiece func(string) error) error {
+	startedAt := time.Now()
+	started := false
+	err := l.model.WriteContent(ctx, brief, func(piece string) error {
+		if !started {
+			started = true
+			l.firstText.WithLabelValues().Observe(time.Since(startedAt).Seconds())
+		}
+		return onPiece(piece)
+	})
+	l.observe(ctx, taskContent, startedAt, err)
+	return err
+}
+
+func (l *LLM) observe(ctx context.Context, task string, startedAt time.Time, err error) {
+	l.duration.WithLabelValues(task, llmResult(ctx, err)).Observe(time.Since(startedAt).Seconds())
+}
+
+func llmResult(ctx context.Context, err error) string {
+	switch {
+	case err == nil:
+		return "answered"
+	case errors.Is(ctx.Err(), context.Canceled):
+		return "cancelled"
+	case errors.Is(err, compose.ErrRefused):
+		return "refused"
+	case errors.Is(err, compose.ErrUnusableAnswer):
+		return "unusable"
+	case errors.Is(err, compose.ErrModelUnavailable):
+		return "unavailable"
+	default:
+		return "error"
+	}
+}
+
+// Tokens counts what the calls to the language model cost.
+type Tokens struct{ count *prometheus.CounterVec }
+
+func NewTokens(registry prometheus.Registerer) *Tokens {
+	return &Tokens{count: newCounter(registry, "llm_tokens_total",
+		"Tokens of answered calls to the language model.", "direction")}
+}
+
+func (t *Tokens) AddTokens(input, output int64) {
+	t.count.WithLabelValues("input").Add(float64(input))
+	t.count.WithLabelValues("output").Add(float64(output))
+}

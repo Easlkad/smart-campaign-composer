@@ -1,0 +1,174 @@
+package metrics
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+
+	"smart-campaign-composer/internal/compose"
+	"smart-campaign-composer/internal/delivery"
+)
+
+// expectMetrics looks for lines in the text that Prometheus would read.
+func expectMetrics(t *testing.T, registry *prometheus.Registry, lines ...string) {
+	t.Helper()
+	response := httptest.NewRecorder()
+	Handler(registry, slog.New(slog.DiscardHandler)).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	for _, line := range lines {
+		if !strings.Contains(response.Body.String(), "\n"+line+"\n") {
+			t.Errorf("missing %s", line)
+		}
+	}
+	if t.Failed() {
+		for line := range strings.Lines(response.Body.String()) {
+			if strings.HasPrefix(line, namespace) {
+				t.Log(line)
+			}
+		}
+	}
+}
+
+type fakeQueue struct{ finishErr error }
+
+func (fakeQueue) Claim(context.Context, delivery.Channel, int) (delivery.Batch, error) {
+	return delivery.Batch{Skipped: []string{delivery.ReasonNoConsent, delivery.ReasonNoConsent}}, nil
+}
+
+func (q fakeQueue) Finish(context.Context, delivery.Message, delivery.Result) error {
+	return q.finishErr
+}
+
+func (fakeQueue) Recover(context.Context, bool) (int, error) { return 3, nil }
+
+func TestQueueMetrics(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	queue := NewQueue(registry, fakeQueue{})
+	sms := delivery.Message{Channel: delivery.SMS}
+
+	queue.Claim(t.Context(), delivery.Email, 10)
+	queue.Finish(t.Context(), sms, delivery.Result{Status: delivery.Sent})
+	queue.Finish(t.Context(), sms, delivery.Result{Status: delivery.Pending, Reason: delivery.ReasonThrottled})
+	queue.Recover(t.Context(), true)
+
+	expectMetrics(t, registry,
+		`campaign_message_results_total{channel="email",reason="no_consent",result="skipped"} 2`,
+		`campaign_message_results_total{channel="sms",reason="",result="sent"} 1`,
+		`campaign_message_results_total{channel="sms",reason="throttled",result="retry"} 1`,
+		`campaign_messages_recovered_total 3`)
+}
+
+func TestUnsavedResultsAreNotCounted(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	queue := NewQueue(registry, fakeQueue{finishErr: errors.New("no database")})
+	if err := queue.Finish(t.Context(), delivery.Message{}, delivery.Result{Status: delivery.Sent}); err == nil {
+		t.Error("the error was hidden")
+	}
+	if families, _ := registry.Gather(); len(families) != 0 {
+		t.Errorf("got %v", families)
+	}
+}
+
+type fakeProvider struct{}
+
+func (fakeProvider) Send(context.Context, delivery.Letter) delivery.Outcome {
+	return delivery.Outcome{Kind: delivery.Throttled}
+}
+
+type fakeBreaker struct{ delivery.Breaker }
+
+func (fakeBreaker) Report(_ context.Context, _ delivery.Channel, healthy bool, _ time.Duration) (time.Duration, error) {
+	if healthy {
+		return 0, nil
+	}
+	return time.Second, nil
+}
+
+func TestProviderMetrics(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	NewProvider(registry, fakeProvider{}).Send(t.Context(), delivery.Letter{Channel: delivery.SMS})
+	breaker := NewBreaker(registry, fakeBreaker{})
+	breaker.Report(t.Context(), delivery.SMS, true, 0)
+	breaker.Report(t.Context(), delivery.SMS, false, 0)
+
+	expectMetrics(t, registry,
+		`campaign_provider_request_duration_seconds_count{channel="sms",outcome="throttled"} 1`,
+		`campaign_channel_stops_total{channel="sms"} 1`)
+}
+
+type fakeBacklog struct{ err error }
+
+func (b fakeBacklog) Backlog(context.Context) (map[delivery.Channel]delivery.Backlog, error) {
+	return map[delivery.Channel]delivery.Backlog{delivery.SMS: {Waiting: 7, Delay: 90 * time.Second}}, b.err
+}
+
+func TestBacklogMetrics(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	RegisterBacklog(registry, fakeBacklog{})
+	expectMetrics(t, registry, `campaign_queue_messages{channel="sms"} 7`, `campaign_queue_delay_seconds{channel="sms"} 90`)
+}
+
+func TestOtherMetricsSurviveABrokenBacklog(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	RegisterBacklog(registry, fakeBacklog{err: errors.New("no database")})
+	NewTokens(registry).AddTokens(120, 30)
+	expectMetrics(t, registry,
+		`campaign_llm_tokens_total{direction="input"} 120`, `campaign_llm_tokens_total{direction="output"} 30`)
+}
+
+type fakeModel struct{ err error }
+
+func (m fakeModel) ProposeSegment(context.Context, compose.SegmentRequest) ([]byte, error) {
+	return nil, m.err
+}
+
+func (m fakeModel) WriteContent(_ context.Context, _ string, onPiece func(string) error) error {
+	return errors.Join(onPiece("a"), onPiece("b"), m.err)
+}
+
+func TestLLMMetrics(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	model := NewLLM(registry, fakeModel{err: compose.ErrRefused})
+	var text string
+	model.ProposeSegment(t.Context(), compose.SegmentRequest{})
+	model.WriteContent(t.Context(), "brief", func(piece string) error { text += piece; return nil })
+
+	if text != "ab" {
+		t.Errorf("got text %q, want ab", text)
+	}
+	expectMetrics(t, registry,
+		`campaign_llm_request_duration_seconds_count{result="refused",task="segment"} 1`,
+		`campaign_llm_request_duration_seconds_count{result="refused",task="content"} 1`,
+		`campaign_llm_first_text_seconds_count 1`)
+}
+
+func TestHTTPMetrics(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /campaigns/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
+	mux.HandleFunc("GET /stream", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Errorf("flush: %v", err)
+		}
+	})
+	registry := prometheus.NewRegistry()
+	handler := MeasureHTTP(registry, mux)
+	for _, path := range []string{"/campaigns/1", "/campaigns/2", "/stream", "/unknown/a", "/unknown/b"} {
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
+	}
+
+	expectMetrics(t, registry,
+		`campaign_http_requests_total{route="GET /campaigns/{id}",status="404"} 2`,
+		`campaign_http_requests_total{route="GET /stream",status="200"} 1`,
+		`campaign_http_requests_total{route="none",status="404"} 2`,
+		`campaign_http_request_duration_seconds_count{route="GET /campaigns/{id}"} 2`)
+	if families, _ := registry.Gather(); strings.Contains(families[0].String(), "/stream") {
+		t.Error("the duration of a stream was measured")
+	}
+}
