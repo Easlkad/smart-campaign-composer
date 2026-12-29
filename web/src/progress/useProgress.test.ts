@@ -61,6 +61,7 @@ beforeEach(() => {
 afterEach(() => {
   scope.stop()
   mock.timers.reset()
+  mock.restoreAll()
 })
 
 test('shows the latest numbers and stops at the end', () => {
@@ -81,15 +82,20 @@ test('shows the latest numbers and stops at the end', () => {
 
 test('connects again after an error', () => {
   const panel = scope.run(() => useProgress('7'))!
+  mock.method(Math, 'random', () => 0)
   FakeSource.all[0]!.fail(0)
-  mock.timers.tick(10_000)
   assert.equal(panel.connectionLost.value, true)
-  assert.equal(FakeSource.all.length, 1, 'the browser reconnects by itself')
-
-  FakeSource.all[0]!.fail(FakeSource.CLOSED)
-  mock.timers.tick(3000)
+  assert.equal(openConnections(), 0, 'the browser must not reconnect at its own pace')
+  mock.timers.tick(1500)
   assert.equal(FakeSource.all.length, 2)
-  FakeSource.all[1]!.receive(progress(1))
+
+  mock.method(Math, 'random', () => 0.99)
+  FakeSource.all[1]!.fail(FakeSource.CLOSED)
+  mock.timers.tick(4400)
+  assert.equal(FakeSource.all.length, 2)
+  mock.timers.tick(100)
+  assert.equal(FakeSource.all.length, 3)
+  FakeSource.all[2]!.receive(progress(1))
   assert.equal(panel.connectionLost.value, false)
 })
 

@@ -1,6 +1,8 @@
 import type { Progress } from '../progress/progress.ts'
 
 const retryDelayMs = 3000
+/** Spreads the panels over 1.5 to 4.5 seconds, so a restarted api is not met by all at once. */
+const retryJitter = 0.5
 
 export interface ProgressWatcher {
   onProgress: (progress: Progress) => void
@@ -24,11 +26,10 @@ export function watchProgress(campaignID: string, watcher: ProgressWatcher): () 
     })
     source.onerror = () => {
       watcher.onConnectionLost()
-      // The browser reconnects by itself, except after an error status such
-      // as the one that nginx sends while the api restarts.
-      if (source.readyState === EventSource.CLOSED) {
-        retryTimer = setTimeout(connect, retryDelayMs)
-      }
+      // The browser would reconnect by itself, but always after the same time.
+      source.close()
+      clearTimeout(retryTimer)
+      retryTimer = setTimeout(connect, withJitter(retryDelayMs))
     }
   }
 
@@ -39,4 +40,8 @@ export function watchProgress(campaignID: string, watcher: ProgressWatcher): () 
 
   connect()
   return stop
+}
+
+function withJitter(delayMs: number): number {
+  return delayMs * (1 - retryJitter + 2 * retryJitter * Math.random())
 }
