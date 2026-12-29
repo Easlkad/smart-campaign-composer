@@ -2,7 +2,7 @@
 
 Pazarlamacının doğal dille yazdığı brief'i Claude ile hedef kitleye ve SMS/email mesajlarına çeviren, onaydan sonra gönderip durumu canlı gösteren sistem. Go, Vue 3, Postgres ve Redis kullanır.
 
-> Geliştirme sürüyor. Şu an brief'ten segment kuralı, kişi sayısı ve SMS/email içeriği üretiliyor, metinler arayüzde düzenlenip onaylanıyor ve worker'lar mesajları mock provider'a gönderiyor ve durum canlı izleniyor; eval seti henüz yok.
+> Geliştirme sürüyor. Şu an brief'ten segment kuralı, kişi sayısı ve SMS/email içeriği üretiliyor, metinler arayüzde düzenlenip onaylanıyor ve worker'lar mesajları mock provider'a gönderiyor ve durum canlı izleniyor.
 
 ## Kurulum
 Yalnızca Docker gerekir:
@@ -62,6 +62,9 @@ cd web && npm install && npm run dev
 
 ## Gerçek Claude API denemesi
 Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar, Anthropic mesaj ID'lerini içeren log ve bulduğumuz hata [docs/claude-api](docs/claude-api/README.md) altında.
+
+## Eval seti
+`make eval`, 57 segment ve 14 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
 
 ## Kararlar
 Önemli kararlar ve nedenleri [DECISIONS.md](DECISIONS.md) dosyasında.

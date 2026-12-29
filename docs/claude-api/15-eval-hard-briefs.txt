@@ -1,0 +1,40 @@
+model claude-haiku-5-5, 3 repeats, 2026-12-29T08:30:00Z
+
+correct          hard/unknown-category-in-cart {"rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":["sepetine oyuncak ekleyen"]}
+correct          hard/unknown-category-in-cart {"rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":["sepetine oyuncak ekleyen"]}
+correct          hard/unknown-category-in-cart {"rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":["sepetine oyuncak ekleyen"]}
+wrong_but_warned hard/single-product {"rule":{"conditions":[{"count":{"min":1},"type":"orders","within_days":30}]},"unsupported":["parfüm alan müşterilere"]}
+wrong_but_warned hard/single-product {"rule":{"conditions":[{"count":{"min":1},"type":"orders","within_days":30}]},"unsupported":["parfüm alan"]}
+wrong_but_warned hard/single-product {"rule":{"conditions":[{"count":{"min":1},"type":"orders","within_days":30}]},"unsupported":["parfüm alan"]}
+correct          hard/long-and-chatty {"rule":{"conditions":[{"cities":["İzmir","Bursa"],"type":"city"},{"count":{"min":2},"type":"orders","within_days":60},{"amount_try":{"min":3000},"type":"total_spent","within_days":60},{"days":{"min":365},"type":"membership"}]},"unsupported":[]}
+correct          hard/long-and-chatty {"rule":{"conditions":[{"cities":["İzmir","Bursa"],"type":"city"},{"count":{"min":2},"type":"orders","within_days":60},{"amount_try":{"min":3000},"type":"total_spent","within_days":60},{"days":{"min":365},"type":"membership"}]},"unsupported":[]}
+correct          hard/long-and-chatty {"rule":{"conditions":[{"cities":["İzmir","Bursa"],"type":"city"},{"count":{"min":2},"type":"orders","within_days":60},{"amount_try":{"min":3000},"type":"total_spent","within_days":60},{"days":{"min":365},"type":"membership"}]},"unsupported":[]}
+correct          hard/neither-nor {"rule":{"conditions":[{"count":{"max":0},"type":"orders","within_days":30},{"count":{"max":0},"type":"carts","within_days":30}]},"unsupported":[]}
+correct          hard/neither-nor {"rule":{"conditions":[{"count":{"max":0},"type":"orders","within_days":30},{"count":{"max":0},"type":"carts","within_days":30}]},"unsupported":[]}
+correct          hard/neither-nor {"rule":{"conditions":[{"count":{"max":0},"type":"orders","within_days":30},{"count":{"max":0},"type":"carts","within_days":30}]},"unsupported":[]}
+correct          hard/english-or {"rule":{"conditions":[]},"unsupported":["bought shoes in the last 30 days or live in Ankara"]}
+correct          hard/english-or {"rule":{"conditions":[]},"unsupported":["Customers who bought shoes in the last 30 days or live in Ankara"]}
+correct          hard/english-or {"rule":{"conditions":[]},"unsupported":["bought shoes in the last 30 days or live in Ankara"]}
+correct          hard/and-with-inner-or {"rule":{"conditions":[{"category":"Ayakkabı","count":{"min":1},"type":"orders","within_days":90}]},"unsupported":["İstanbul'da yaşayan ya da 1 yıldan uzun süredir üye olan"]}
+correct          hard/and-with-inner-or {"rule":{"conditions":[{"category":"Ayakkabı","count":{"min":1},"type":"orders","within_days":90}]},"unsupported":["İstanbul'da yaşayan ya da 1 yıldan uzun süredir üye olan"]}
+correct          hard/and-with-inner-or {"rule":{"conditions":[{"category":"Ayakkabı","count":{"min":1},"type":"orders","within_days":90}]},"unsupported":["İstanbul'da yaşayan ya da 1 yıldan uzun süredir üye olan müşterilere"]}
+correct          hard/new-without-order {"rule":{"conditions":[{"days":{"max":7},"type":"membership"},{"count":{"max":0},"type":"orders","within_days":3650}]},"unsupported":[]}
+correct          hard/new-without-order {"rule":{"conditions":[{"days":{"max":7},"type":"membership"},{"count":{"max":0},"type":"orders","within_days":3650}]},"unsupported":[]}
+correct          hard/new-without-order {"rule":{"conditions":[{"days":{"max":7},"type":"membership"},{"count":{"max":0},"type":"orders","within_days":3650}]},"unsupported":[]}
+correct          hard/top-customers {"rule":{"conditions":[]},"unsupported":["en çok harcayan 100 müşteriye"]}
+correct          hard/top-customers {"rule":{"conditions":[]},"unsupported":["en çok harcayan 100 müşteriye"]}
+correct          hard/top-customers {"rule":{"conditions":[]},"unsupported":["en çok harcayan 100 müşteri"]}
+wrong_but_warned hard/weekend-orders {"rule":{"conditions":[{"count":{"min":1},"type":"orders","within_days":30}]},"unsupported":["Hafta sonları"]}
+wrong_but_warned hard/weekend-orders {"rule":{"conditions":[{"count":{"min":1},"type":"orders","within_days":30}]},"unsupported":["Hafta sonları alışveriş yapan"]}
+wrong_but_warned hard/weekend-orders {"rule":{"conditions":[{"count":{"min":1},"type":"orders","within_days":30}]},"unsupported":["Hafta sonları"]}
+
+SEGMENTS
+hard  21/27  wrong_but_warned 6
+not always right:
+  hard/single-product 0/3 (wrong_but_warned 3)
+  hard/weekend-orders 0/3 (wrong_but_warned 3)
+
+CONTENT
+not always right:
+
+27 answers, 72003 input and 11615 output tokens, 9s

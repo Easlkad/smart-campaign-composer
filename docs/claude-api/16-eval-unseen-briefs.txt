@@ -1,0 +1,22 @@
+model claude-haiku-5-5, 3 repeats, 2026-12-29T08:33:18Z
+
+wrong_but_warned hard/payment-method {"rule":{"conditions":[{"cities":["Ankara"],"type":"city"},{"count":{"min":1},"type":"orders","within_days":60}]},"unsupported":["kredi kartıyla"]}
+wrong_but_warned hard/payment-method {"rule":{"conditions":[{"cities":["Ankara"],"type":"city"},{"count":{"min":1},"type":"orders","within_days":60}]},"unsupported":["kredi kartıyla"]}
+wrong_but_warned hard/payment-method {"rule":{"conditions":[{"cities":["Ankara"],"type":"city"},{"count":{"min":1},"type":"orders","within_days":60}]},"unsupported":["kredi kartıyla"]}
+wrong_but_warned hard/brand-in-cart {"rule":{"conditions":[{"count":{"min":1},"type":"carts","within_days":30}]},"unsupported":["Nike ürünü"]}
+wrong_but_warned hard/brand-in-cart {"rule":{"conditions":[{"count":{"min":1},"type":"carts","within_days":30}]},"unsupported":["Nike ürünü"]}
+wrong_but_warned hard/brand-in-cart {"rule":{"conditions":[{"count":{"min":1},"type":"carts","within_days":30}]},"unsupported":["sepetine Nike ürünü ekleyen"]}
+correct          hard/order-size {"rule":{"conditions":[]},"unsupported":["tek seferde 3 veya daha fazla ürün almış"]}
+correct          hard/order-size {"rule":{"conditions":[]},"unsupported":["tek seferde 3 veya daha fazla ürün almış"]}
+correct          hard/order-size {"rule":{"conditions":[]},"unsupported":["tek seferde 3 veya daha fazla ürün almış"]}
+
+SEGMENTS
+hard  3/9  wrong_but_warned 6
+not always right:
+  hard/payment-method 0/3 (wrong_but_warned 3)
+  hard/brand-in-cart 0/3 (wrong_but_warned 3)
+
+CONTENT
+not always right:
+
+9 answers, 23895 input and 4005 output tokens, 4s

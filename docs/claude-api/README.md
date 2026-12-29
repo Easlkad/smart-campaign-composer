@@ -20,6 +20,11 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `11-content-language-after-prompt-fix.txt` | Aynısı, düzeltilmiş prompt | 36/36 |
 | `12-content-streaming-after-prompt-fix.txt` | 09'un tekrarı, düzeltilmiş prompt | sınır 0/32 aşıldı |
 | `13-content-api-log.jsonl` | 11 ve 12 sırasındaki `api` log'u | 68 çağrı |
+| `14-eval-first-run.txt` | Eval seti, 59 brief x 3 | segment 132/135, içerik 42/42 |
+| `15-eval-hard-briefs.txt` | Sonradan eklenen 9 zor brief x 3 | 21/27 |
+| `16-eval-unseen-briefs.txt` | 3 yeni brief x 3 | 3/9 |
+| `17-eval-stricter-prompt.txt` | Bütün set, denenen yeni prompt | segment 171/171, içerik 42/42 |
+| `18-eval-api-log.jsonl` | 14-17 sırasındaki log | 428 çağrı |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 
@@ -29,13 +34,30 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 
 11'deki ve 12'deki koşular aynı anda yapıldı. Dil, betikteki basit kelime sayımıyla belirlendi; metinler dosyalarda görülebilir.
 
+## Eval seti
+Beklenen cevaplar modele sorulmadan önce elle yazıldı: [`segment_cases.json`](../../backend/internal/eval/segment_cases.json) ve [`content_cases.json`](../../backend/internal/eval/content_cases.json). Brief'ler uygulamanın kendi kodundan geçer, yani backend doğrulaması ve ikinci deneme hakkı da ölçülür.
+
+- **Segment:** kural, beklenen kuralla birebir karşılaştırılır (koşul sırası önemsizdir). Karşılanamayan kısmın bildirilmesi de şarttır.
+- **İçerik:** uzunluk, dil, zorunlu bilgiler, uydurma sayı ve link kodla kontrol edilir. Metnin ne kadar etkileyici olduğu ölçülmez.
+
+**Bulgu:** Hiçbir brief sessizce yanlış kitleye çevrilmedi. Hatalı 5 brief'in hepsinde aynı kalıp var: "son 60 günde kitap alan" gibi bir ayrıntı ifade edilemeyince model bunu bildiriyor, ama kuralda "son 60 günde alışveriş yapan" koşulunu bırakıyor. "Koşulu tamamen çıkar" diyen prompt (17) beklenen cevapları verdi. Ama kuralda başka koşul varsa bu, kitleyi daha da genişletir; bu prompt kullanılmıyor.
+
+**Sınırlar:** Set küçük ve brief'leri bu projeyi yazan kişi/araç hazırladı; gerçek pazarlamacı brief'leri daha dağınık olabilir. 3 tekrar, nadir hataları göstermeye yetmez. "Aldı" ifadesinin sepete çevrilmesi (aşağıda) bu koşularda hiç görülmedi.
+
+428 çağrı 986.200 girdi ve 152.787 çıktı token'ı kullandı, liste fiyatıyla yaklaşık 0,17 dolar.
+
+```sh
+make eval                                                       # .env'deki anahtarla bütün set
+docker compose run --rm --build -T eval -only '^hard/' -repeats 5
+```
+
 ## İçerikte bulduğumuz hata
 "Remind customers who left something in their cart..." brief'ine 09 ve 10'daki toplam 10 denemenin 5'inde Türkçe metin yazıldı. Prompt brief'lerin "genellikle Türkçe" olduğunu söylüyordu; bunu kaldırıp dil kuralını açıkça yazdık. Sonraki 10 denemenin (11 ve 12) hepsi İngilizce çıktı.
 
 ## Segmentte bulduğumuz hata
 İlk koşuda "son 1 ayda kozmetik alanlara" ifadesi sipariş yerine sepet koşuluna çevrildi. Geçerli bir kural olduğu için backend doğrulaması bunu yakalayamaz. Prompt'a açık bir kural ekledik.
 
-**Bunun hatayı giderdiği kanıtlanmış değil:** eski prompt da ikinci denemede 12/12 yaptı, yani hata ara sıra çıkıyor. Oranını eval setiyle ölçeceğiz.
+**Bunun hatayı giderdiği kanıtlanmış değil:** eski prompt da ikinci denemede 12/12 yaptı, yani hata ara sıra çıkıyor. Eval setindeki 2 "aldı" brief'i 6'şar denemede hep doğru çıktı.
 
 01 ile 04 arasında seed verisi de değişti; kişi sayılarındaki fark bundandır.
 
