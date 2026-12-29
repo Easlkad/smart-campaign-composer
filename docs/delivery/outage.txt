@@ -1,0 +1,36 @@
+# docs/delivery/outage.sh, 5 workers and 2 api copies
+up 0
+      1 api 127.0.0.1:28081->8080/tcp
+      1 api 127.0.0.1:28082->8080/tcp
+      1 mock-provider 127.0.0.1:28085->8080/tcp
+      1 postgres 127.0.0.1:25432->5432/tcp
+      1 redis 6379/tcp
+      1 web 127.0.0.1:28080->8080/tcp
+      5 worker 
+connections: 17
+"messages":{"sms":36,"email":32}
+5 idle workers, 0.7s after a small approval: pending throttled 2;pending unavailable 4;sent - 62;
+== provider refuses the key
+"messages":{"sms":495,"email":498}
+after 8s: pending - 943;pending unauthorized 50;sent - 68;
+== key repaired
+after 6s: failed rejected 1;pending - 881;pending no_answer 1;pending throttled 3;pending unavailable 1;sending - 32;sent - 142;
+connections while sending: 18
+== database frozen for 12s
+end after 20s: failed rejected 11;sent - 1050;
+{"delivered":982,"delivered_twice":0,"repeated":34,"over_limit":0,"throttled":23,"failed":48,"rejected":11}
+     24 {"level":"ERROR","msg":"cannot save the result","status":"sent","error":"finish message: context deadline exceeded"}
+      9 {"level":"ERROR","msg":"cannot send messages","channel":"sms","error":"claim messages: context deadline exceeded"}
+      7 {"level":"ERROR","msg":"cannot send messages","channel":"email","error":"claim messages: context deadline exceeded"}
+      5 {"level":"WARN","msg":"dependency is not reachable","dependency":"postgres","error":"context deadline exceeded"}
+      5 {"level":"ERROR","msg":"cannot save the result","status":"sent","error":"finish message: timeout: context deadline exceeded"}
+      4 {"level":"ERROR","msg":"cannot save the result","status":"pending","error":"finish message: context deadline exceeded"}
+      3 {"level":"WARN","msg":"channel stopped, the provider keeps failing","channel":"sms","outcome":"unauthorized",}
+      3 {"level":"WARN","msg":"channel stopped, the provider keeps failing","channel":"email","outcome":"unauthorized",}
+      3 {"level":"ERROR","msg":"cannot send messages","channel":"email","error":"claim messages: timeout: context deadline exceeded"}
+      1 {"level":"WARN","msg":"recovered abandoned messages","count":28,"sent_again":true}
+      1 {"level":"ERROR","msg":"cannot send messages","channel":"sms","error":"claim messages: timeout: context deadline exceeded"}
+== 20 requests through nginx, answered by
+api on 28081: 10
+api on 28082: 10
+sent in total: 1050

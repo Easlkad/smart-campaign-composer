@@ -1,0 +1,20 @@
+## orders>=1 old => 70324|49126|49194 |  1119.046 930.734
+## orders>=1 count, no products => 70324|49126|49194 |  859.005 879.399
+## orders>=1 exists => 70324|49126|49194 |  228.464 165.943
+## orders=0 old => 429676|300779|300869 |  1039.895 1002.067
+## orders=0 not exists => 429676|300779|300869 |  239.447 221.681
+## orders>=1 category old => 28266|19818|19732 |  963.275 982.434
+## orders>=1 category exists => 28266|19818|19732 |  171.980 158.690
+## orders>=3 old => 61|43|46 |  876.636 892.945
+## orders>=3 no products => 61|43|46 |  923.880 883.406
+## carts>=1 old => 97142|68070|67892 |  1242.386 1237.964
+## carts>=1 exists => 97142|68070|67892 |  172.026 148.844
+## example brief old => 20827|14696|14488 |  719.116 706.709
+## example brief new => 20827|14696|14488 |  156.133 184.929
+## city Adana, no index => 41667|29121|29048 |  81.375 78.628
+## vocabulary => 9|5 |  31.648 32.650
+## longest everyone => Ad155|Soyad173|İstanbul |  384.181 375.740
+## longest example brief => Ad193|Soyad108|İstanbul |  133.982 118.821 221.854 104.278
+## city Adana, index => 41667|29121|29048 |  87.412 78.767
+## example brief new, city index => 20827|14696|14488 |  161.930 155.180
+## vocabulary, city index => 9 |  32.288 29.437 11.599

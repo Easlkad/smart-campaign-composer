@@ -18,3 +18,12 @@ Bir kampanya "herkese" onaylandı (3.515 SMS + 3.472 email) ve 2 worker gönderi
 - Çıktıdaki "in flight", worker öldürüldüğünde iki worker'ın elindeki toplam mesajdır; "recovered" satırı öldürülenden geri alınanlardır.
 
 Tekrarlamak için: `docs/delivery/trial.sh true 28080`. Ortamı silmek için: `docker compose -p scce2etrue down -v`.
+
+## Anahtar reddi ve takılan veritabanı
+[Çıktı](outage.txt), 5 worker ve 2 API kopyasıyla bir kez koştu ([outage.sh](outage.sh)).
+
+- **Provider her isteğe `401` döndü:** İki kanal da durdu. 8 saniye sonra 50 mesaj denenmişti, hiçbiri başarısız olmadı. Anahtar düzelince gönderim kendiliğinden sürdü.
+- **Postgres 12 saniye donduruldu:** Worker'lar 5 saniyede vazgeçip yeniden denedi, yarım kalan 28 mesaj geri alındı.
+- **Sonuç:** 1.061 mesajın 1.050'si gönderildi, 11'ini mock provider kalıcı olarak reddetti. İki kez giden 0. Provider yeniden başladığı için onun sayacı ilk 68 mesajı içermez (982 + 68 = 1.050).
+- **Boştaki 5 worker**, 68 mesajlık onayın 62'sini 0,7 saniyede göndermişti; kalan 6'sı mock'un geçici hatalarını bekliyordu.
+- Bütün servisler gönderim sırasında toplam 18 veritabanı bağlantısı kullandı. nginx 20 isteği iki API'ye 10 / 10 dağıttı.

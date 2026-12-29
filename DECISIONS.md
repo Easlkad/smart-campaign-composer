@@ -145,9 +145,13 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Eski metin:** Kampanya bu arada değiştiyse onay `409` ile reddedilir; kimse görmediği metni onaylamaz. Onaylanmış kampanya düzenlenemez.
 
+**Eski brief:** Mesajlar yazıldıktan sonra brief değişirse onay kapanır. Kullanıcı hedef kitleyi yeniden bulur ya da önceki brief'e döner.
+
 **Alternatif:** ID'yi tarayıcının üretip kampanyayı yalnızca onayda kaydetmek de çift tıklamayı çözerdi ve daha az kod isterdi. Ama taslak sayfa yenilenince kaybolur, iki sekmede hazırlanan aynı kampanya iki kez gidebilirdi.
 
 **Bedeli:** Sürüm çakışmasını arayüzün anlatması gerekir. Onaylanmayan taslaklar veritabanında birikir. Kullanıcı girişi olmadığı için onaylayan kişi kaydedilmez.
+
+**Sınır, çok büyük kampanya:** Bütün mesajlar tek HTTP isteğinde ve tek `INSERT` ile yazılır. 700 bin mesaj denemede yaklaşık 15 saniye sürdü ([ölçüm](docs/performance/README.md)); nginx 100 saniyede keser. Milyonlarca kişi için onay yalnızca durumu değiştirmeli, mesajları arka planda parça parça bir iş yazmalı.
 
 ## 16. Belirsiz gönderim: tekrar anahtarı, yoksa göndermemek
 
@@ -173,6 +177,10 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 
 **Pay:** 100 yerine saniyede 95 mesaj göndeririz. Tam 100'de ağdaki küçük gecikmeler istekleri sıkıştırıyordu: denemede provider 89 isteği limit üstü saydı, 95'te 0.
 
+**Worker eklemek toplam hızı artırmaz:** Tavan bütün worker'lar için ortaktır ve provider'ın limitinden gelir. Fazladan worker yalnızca biri çöktüğünde veya provider yavaşladığında işe yarar.
+
+**Boştaki worker** yer ayırmaz, yalnızca kuyruğa bakar. Eskiden her yarım saniyede 10 yer ayırıyordu ve bu, çalışan worker'ların hızını düşürürdü.
+
 **Kütüphane:** go-redis; resmi ve en yaygın istemci. rueidis yüksek hacimde daha hızlı ama yazımı alışılmadık. redigo sade ama tip desteği az.
 
 ## 18. Tekrar deneme ve circuit breaker
@@ -184,10 +192,19 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 | 2xx | gönderildi | biter |
 | `429` | işlenmedi, hız sorunu | tekrar denenir, hak düşmez, en fazla 1 saat |
 | `503`, bağlantı kurulamadı | işlenmedi | tekrar denenir, 5 hak |
+| `401`, `403` | provider bizi reddediyor (anahtar bozuk) | kanal durur, hak düşmez, en fazla 24 saat |
 | Diğer 4xx | kalıcı ret | başarısız |
 | Diğer 5xx, zaman aşımı, kopan bağlantı | belirsiz | #16'daki kural |
 
 **Kanal bazında:** Art arda 10 sorunlu cevapta kanal bütün worker'larda durur (2, 4... en fazla 60 sn). Süre dolunca tek mesajla yoklanır. Bu olmasa, provider çöktüğünde sağlam mesajlar 5 hakkını boşa harcardı.
+
+Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı aştı) geri verilir. Yoksa kanal 10 saniye boşuna beklerdi.
+
+**Sıra:** Bekleme süresi dolan tekrarlar yeni mesajlardan önce alınır. Yalnızca zamana göre sıralasaydık, "1 saniye sonra dene" denen mesaj onaydan beri bekleyen bütün kampanyanın arkasına düşerdi: 700 bin mesajlık denemede önünde yaklaşık 345 bin mesaj vardı, yani 95/sn hızla yaklaşık bir saat ([ölçüm](docs/performance/README.md)).
+
+**`401` / `403` neden 24 saatle sınırlı:** Anahtarı düzeltmek için bir geceye yeter. Bazı provider'lar tek bir alıcı için de `403` dönebilir; sınırsız olsaydı o mesaj hiç bitmezdi. Bedeli: böyle bir alıcı kanalı kısa süre durdurabilir.
+
+**Veritabanı takılırsa** worker'ın her kuyruk işlemi 5 saniyede vazgeçer. Kaydedilemeyen sonuç, aşağıdaki çöken worker yoluyla toparlanır.
 
 **Alternatif:** Her `429`'da bütün kanalı durdurmak. Limitten bağımsız, ara sıra gelen `429`'lar yüzünden hız yaklaşık üçte bire düşerdi.
 
@@ -212,6 +229,8 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 **Sınırlar:**
 - HTTP/1.1'de tarayıcı bir siteye yaklaşık 6 bağlantı açar. Arka plandaki sekmeler bu yüzden bağlantıyı bırakır; canlı ortamda HTTP/2 gerekir.
 - Çok sayıda izleyici için nginx'in bağlantı sınırı yükseltilmeli ve API çoğaltılmalı.
+
+**Yeniden bağlanma:** Kopan panel 1,5 ile 4,5 saniye arasında rastgele bekler. Tarayıcının kendi tekrarı hep aynı süreyi beklediği için kapattık; API yeniden başlayınca bütün paneller aynı anda gelmez.
 
 **Kanıt:** [docs/delivery/progress.txt](docs/delivery/progress.txt)
 
@@ -295,3 +314,32 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 - Kural değişince metinleri otomatik yeniden yazmak. Maliyeti sınırlamak için ancak uygulanan kuralda, elle düzenlenmemiş metinlerde ve bir çağrı sınırıyla.
 - Değişikliği anında geçerli kılmak. Geçici olarak geçersiz kuralları, sık gelen sayım isteklerini ve geri almayı ayrıca yönetmek gerekir.
 - Uyarıların tek tek kapatılabilmesi.
+
+## 24. Ölçekleme: önce ölçüm
+
+Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](docs/performance/README.md).
+
+| Konu | Karar | Neden |
+|---|---|---|
+| "En az 1" ve "hiç" koşulları | `EXISTS` / `NOT EXISTS` | İlk satırda durur, 4-8 kat hızlı. "En az 3" gibi koşullar saymaya devam eder |
+| `products` join'i | Yalnızca kategori seçiliyse | Ürün bilgisine başka durumda gerek yok; tek başına etkisi küçük |
+| Metin kontrolü | Şehirler ve en uzun değerler Redis'te 1 dakika | Kontrol her yazma molasında çalışır, kural ise nadiren değişir. Onay cache'e değil veritabanına bakar |
+| `customers(city)` indeksi | Eklenmedi | Hiçbir sorguyu anlamlı hızlandırmadı; her şehir müşterilerin büyük bir kısmı |
+| `messages(customer_id)` indeksi | Eklenmedi | Mesajları müşteriye göre arayan sorgu yok. Müşteri silme gelirse eklenir |
+| Veritabanı bağlantısı | Süreç başına en fazla 10 | pgx'in varsayılanı işlemci sayısına göre değişir. Postgres'in 100 sınırına 9 süreç sığar; daha fazlası için PgBouncer |
+
+**API'yi çoğaltmak:** `API_PORT=18081-18082 docker compose up --scale api=2`. Varsayılan sabit portu kaldırmadık: README'deki örnekler ve health kontrolü tek, bilinen bir adres ister. Arayüz bu porttan geçmez; nginx API'lere Docker ağından ulaşır ve istekleri paylaştırır.
+
+**Sınır:** nginx, API adreslerini açılışta öğrenir. Çalışırken eklenen kopya için `docker compose restart web` gerekir.
+
+## 25. Claude çağrılarına saatlik sınır
+
+**Karar:** Bütün kullanıcılar birlikte saatte en fazla 200 çağrı yapar (`LLM_CALLS_PER_HOUR`). Sayaç Redis'tedir, API kopyaları paylaşır. Sınır dolunca `429` döner ve arayüz bunu anlatır. Mock LLM sınırlanmaz.
+
+**Neden ortak:** Korunan şey bütçe. Kullanıcı girişi olmadığı için kişi başı sınır IP'ye dayanırdı; IP hem kolay değişir hem de aynı ofisi tek kişi sayar.
+
+**Bedeli:** Bir kişi herkesin payını bitirebilir. Kullanıcı girişi gelirse kişi başı sınır eklenmeli.
+
+**Redis kapalıysa** Claude çağrılmaz. Sayılamayan harcamaya izin vermektense beklemek doğru.
+
+**Sayılan:** Bizim yaptığımız çağrılar; geçersiz cevabın düzeltilmesi ayrı sayılır, SDK'nın kendi ağ tekrarları sayılmaz.

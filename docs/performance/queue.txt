@@ -1,0 +1,211 @@
+Timing is on.
+INSERT 0 1
+Time: 6.065 ms
+## approval insert, current indexes
+INSERT 0 700427
+Time: 14924.769 ms (00:14.925)
+## extra index on customer_id, price of building
+CREATE INDEX
+Time: 218.990 ms
+ pg_size_pretty 
+----------------
+ 18 MB
+(1 row)
+
+Time: 0.880 ms
+DROP INDEX
+Time: 3.524 ms
+UPDATE 50
+Time: 2.402 ms
+UPDATE 5000
+Time: 112.969 ms
+ANALYZE
+Time: 71.411 ms
+## OLD: position of the due retries
+ count  
+--------
+ 345253
+(1 row)
+
+Time: 25.828 ms
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.527..0.532 rows=10.00 loops=1)
+   Buffers: shared hit=195 read=32 dirtied=30 written=24
+   ->  LockRows (actual time=0.526..0.530 rows=10.00 loops=1)
+         Buffers: shared hit=195 read=32 dirtied=30 written=24
+         ->  Index Scan using messages_ready_idx on messages (actual time=0.518..0.520 rows=10.00 loops=1)
+               Index Cond: ((channel = 'sms'::text) AND (next_attempt_at <= now()))
+               Filter: (status = 'pending'::text)
+               Index Searches: 1
+               Buffers: shared hit=185 read=32 dirtied=30 written=24
+ Planning:
+   Buffers: shared hit=13 read=2 written=1
+ Planning Time: 0.245 ms
+ Execution Time: 0.557 ms
+(13 rows)
+
+Time: 2.120 ms
+## NEW index
+CREATE INDEX
+Time: 771.260 ms
+ANALYZE
+Time: 73.482 ms
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.048..0.055 rows=10.00 loops=1)
+   Buffers: shared hit=19 read=3
+   ->  LockRows (actual time=0.047..0.054 rows=10.00 loops=1)
+         Buffers: shared hit=19 read=3
+         ->  Index Scan using messages_queue_idx on messages (actual time=0.042..0.046 rows=10.00 loops=1)
+               Index Cond: ((channel = 'sms'::text) AND (next_attempt_at <= now()))
+               Filter: (status = 'pending'::text)
+               Index Searches: 1
+               Buffers: shared hit=9 read=3
+ Planning:
+   Buffers: shared hit=39 read=1
+ Planning Time: 0.259 ms
+ Execution Time: 0.073 ms
+(13 rows)
+
+Time: 1.486 ms
+UPDATE 5050
+Time: 88.693 ms
+## NEW, only fresh messages are due, 5050 retries wait
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.102..0.108 rows=10.00 loops=1)
+   Buffers: shared hit=36 dirtied=1
+   ->  LockRows (actual time=0.101..0.107 rows=10.00 loops=1)
+         Buffers: shared hit=36 dirtied=1
+         ->  Index Scan using messages_queue_idx on messages (actual time=0.090..0.093 rows=10.00 loops=1)
+               Index Cond: ((channel = 'sms'::text) AND (next_attempt_at <= now()))
+               Filter: (status = 'pending'::text)
+               Index Searches: 2
+               Buffers: shared hit=26 dirtied=1
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.250 ms
+ Execution Time: 0.143 ms
+(13 rows)
+
+Time: 2.075 ms
+## is anything due, with EXISTS
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Result (actual time=0.615..0.616 rows=1.00 loops=1)
+   Buffers: shared hit=154 read=1 written=1
+   InitPlan 1
+     ->  Seq Scan on messages (actual time=0.612..0.613 rows=1.00 loops=1)
+           Filter: ((channel = 'sms'::text) AND (status = 'pending'::text) AND (next_attempt_at <= now()))
+           Rows Removed by Filter: 4969
+           Buffers: shared hit=154 read=1 written=1
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.168 ms
+ Execution Time: 0.630 ms
+(11 rows)
+
+Time: 1.090 ms
+## is anything due, with an ordered subquery
+                                                QUERY PLAN                                                
+----------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.024..0.025 rows=1.00 loops=1)
+   Buffers: shared hit=7
+   ->  Limit (actual time=0.022..0.022 rows=1.00 loops=1)
+         Buffers: shared hit=7
+         ->  Index Scan using messages_queue_idx on messages (actual time=0.021..0.021 rows=1.00 loops=1)
+               Index Cond: ((channel = 'sms'::text) AND (next_attempt_at <= now()))
+               Index Searches: 2
+               Buffers: shared hit=7
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.098 ms
+ Execution Time: 0.043 ms
+(12 rows)
+
+Time: 0.387 ms
+## approval insert again, with the new index instead of the old one
+DROP INDEX
+Time: 5.776 ms
+INSERT 0 1
+Time: 1.202 ms
+INSERT 0 700427
+Time: 15459.083 ms (00:15.459)
+## everything was sent, statistics are still old
+SET
+Time: 0.188 ms
+ALTER TABLE
+Time: 0.441 ms
+UPDATE 1400854
+Time: 11569.043 ms (00:11.569)
+## nothing is due, with EXISTS
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Result (actual time=488.418..488.420 rows=1.00 loops=1)
+   Buffers: shared hit=701 read=42528 dirtied=42702 written=41146
+   InitPlan 1
+     ->  Seq Scan on messages (actual time=488.056..488.057 rows=0.00 loops=1)
+           Filter: ((channel = 'sms'::text) AND (status = 'pending'::text) AND (next_attempt_at <= now()))
+           Rows Removed by Filter: 1400854
+           Buffers: shared hit=701 read=42528 dirtied=42702 written=41146
+ Planning:
+   Buffers: shared read=1 written=1
+ Planning Time: 0.161 ms
+ Execution Time: 488.435 ms
+(11 rows)
+
+Time: 490.163 ms
+## nothing is due, with an ordered subquery
+                                                  QUERY PLAN                                                  
+--------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=271.363..271.365 rows=1.00 loops=1)
+   Buffers: shared hit=4193 read=25593 dirtied=4191 written=16609
+   ->  Limit (actual time=271.349..271.350 rows=0.00 loops=1)
+         Buffers: shared hit=4193 read=25593 dirtied=4191 written=16609
+         ->  Index Scan using messages_queue_idx on messages (actual time=271.346..271.347 rows=0.00 loops=1)
+               Index Cond: ((channel = 'sms'::text) AND (next_attempt_at <= now()))
+               Index Searches: 2
+               Buffers: shared hit=4193 read=25593 dirtied=4191 written=16609
+ Planning:
+   Buffers: shared read=1
+ Planning Time: 0.222 ms
+ Execution Time: 271.414 ms
+(12 rows)
+
+Time: 273.123 ms
+## the same again
+                                                QUERY PLAN                                                
+----------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=7.297..7.298 rows=1.00 loops=1)
+   Buffers: shared hit=3517 read=679 written=128
+   ->  Limit (actual time=7.292..7.293 rows=0.00 loops=1)
+         Buffers: shared hit=3517 read=679 written=128
+         ->  Index Scan using messages_queue_idx on messages (actual time=7.290..7.291 rows=0.00 loops=1)
+               Index Cond: ((channel = 'sms'::text) AND (next_attempt_at <= now()))
+               Index Searches: 2
+               Buffers: shared hit=3517 read=679 written=128
+ Planning:
+   Buffers: shared read=1
+ Planning Time: 0.204 ms
+ Execution Time: 7.347 ms
+(12 rows)
+
+Time: 8.529 ms
+## EXISTS again
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Result (actual time=113.496..113.498 rows=1.00 loops=1)
+   Buffers: shared hit=12092 read=31137
+   InitPlan 1
+     ->  Seq Scan on messages (actual time=113.494..113.495 rows=0.00 loops=1)
+           Filter: ((channel = 'sms'::text) AND (status = 'pending'::text) AND (next_attempt_at <= now()))
+           Rows Removed by Filter: 1400854
+           Buffers: shared hit=12092 read=31137
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.136 ms
+ Execution Time: 113.514 ms
+(11 rows)
+
+Time: 113.925 ms

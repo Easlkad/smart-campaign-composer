@@ -27,6 +27,7 @@ curl -N http://localhost:18081/content/compose \
 
 - `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe kalıbı tanır, gerçek dil anlama yeteneği yoktur.
 - Gerçek Claude için `cp .env.example .env` yapıp `ANTHROPIC_API_KEY` değerini doldurun. Hangi modelin çalıştığını `GET /info` gösterir.
+- Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir.
 - Portlar `.env` ile değiştirilebilir.
 - Seed tarihleri ilk kurulum anına göredir. Veritabanı uzun süre beklediyse "son 30 gün" kitleleri küçülür; `docker compose down -v` sıfırlar.
 
@@ -41,7 +42,7 @@ make test
 ## Gönderim
 Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sınırıyla gönderir. Mock provider bilerek hata üretir; ne gördüğünü `curl http://localhost:18082/stats` gösterir. `.env` içindeki `PROVIDER_IDEMPOTENT` ve `PROVIDER_FAILURES` davranışını değiştirir.
 
-Worker öldürülürken, provider donarken ve Redis kapanırken yapılan denemenin sonuçları [docs/delivery](docs/delivery/README.md) altında.
+Worker öldürülürken, provider donarken veya anahtarı reddederken, Redis ve Postgres takılırken yapılan denemelerin sonuçları [docs/delivery](docs/delivery/README.md) altında.
 
 ## Health ve metrikler
 
@@ -65,6 +66,9 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 
 ## Eval seti
 `make eval`, 59 segment ve 14 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
+
+## Ölçekleme
+İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).
 
 ## Kararlar
 Önemli kararlar ve nedenleri [DECISIONS.md](DECISIONS.md) dosyasında.
