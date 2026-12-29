@@ -173,6 +173,31 @@ func TestFinishedMessages(t *testing.T) {
 	expectStates(t, pool, delivery.SMS, "Ada sent 1")
 }
 
+func TestARetryDoesNotWaitBehindTheWholeCampaign(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	approveFor(t, pool)
+	messages := NewMessages(pool)
+	claimOne := func() delivery.Message {
+		t.Helper()
+		batch, err := messages.Claim(t.Context(), delivery.Email, 1)
+		if err != nil || len(batch.Messages) != 1 {
+			t.Fatalf("got %+v, error %v", batch, err)
+		}
+		return batch.Messages[0]
+	}
+
+	first := claimOne()
+	finish(t, messages, first, delivery.Result{Status: delivery.Pending, RetryIn: time.Hour})
+	if next := claimOne(); next.ID == first.ID {
+		t.Error("the message was taken before its pause was over")
+	}
+	// Due for a moment only, while the others are due since the approval.
+	execute(t, pool, `UPDATE messages SET next_attempt_at = now() WHERE claims = 1 AND status = 'pending'`)
+	if next := claimOne(); next.ID != first.ID {
+		t.Error("the retry was not taken first")
+	}
+}
+
 func TestRecoverMessagesOfALostWorker(t *testing.T) {
 	for name, tt := range map[string]struct {
 		sendAgain   bool

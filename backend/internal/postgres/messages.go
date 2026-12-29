@@ -80,13 +80,14 @@ func (m *Messages) Claim(ctx context.Context, channel delivery.Channel, limit in
 }
 
 // claimDue lets several workers take messages at the same time: SKIP LOCKED
-// passes over the rows that another worker is taking right now.
+// passes over the rows that another worker is taking right now. A message that
+// was taken before goes first, as soon as its pause is over.
 func claimDue(ctx context.Context, tx pgx.Tx, channel delivery.Channel, limit int) ([]claimedRow, error) {
 	const query = `
 		WITH due AS (
 			SELECT id FROM messages
 			WHERE channel = $1 AND status = 'pending' AND next_attempt_at <= now()
-			ORDER BY next_attempt_at, id
+			ORDER BY (claims = 0), next_attempt_at, id
 			LIMIT $2
 			FOR UPDATE SKIP LOCKED
 		)
