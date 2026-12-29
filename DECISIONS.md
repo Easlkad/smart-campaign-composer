@@ -252,3 +252,27 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 - Başka bir modele puanlatmak: esnektir, ama puanın kendisi de yanılabilir ve ek maliyet getirir.
 
 **Bedeli:** Doğru cevaplar elle bakım ister. İçeriğin etkileyiciliği ölçülmez.
+
+## 22. Karşılanamayan kısımlar: neden, etki ve açık onay
+
+**Karar:** Brief'in kurala çevrilemeyen her kısmı için pazarlamacı nedenini, yerine ne yapıldığını ve kitlenin genişlediğini mi daraldığını mı görür. Bunu kabul etmeden onaylayamaz. Backend de kabul bilgisi olmayan onayı reddeder ve kabulü kampanyayla saklar.
+
+**Etkiyi model değil backend söyler:** Model yalnızca ifadeyi, sabit listeden bir nedeni ve yerine geçen koşulu bildirir. Yön, koşulun şeklinden çıkar:
+
+| Durum | Kitle |
+|---|---|
+| Kısım tamamen çıkarıldı | genişler |
+| "Kitap alan" yerine "alışveriş yapan" (en az) | genişler |
+| "Kitap almayan" yerine "alışveriş yapmayan" (en fazla) | daralır |
+| "Veya"nın karşılanamaması, iki sınırlı aralık | belirsiz |
+
+**"Veya" neden belirsiz:** Kuralda iki taraftan biri kaldıysa kitle daralır, ikisi de çıktıysa genişler. İlk sürüm hep "genişledi" diyordu; hatayı eval seti gösterdi.
+
+**Alternatifler:**
+- Koşulu tamamen çıkaran prompt: başka koşul varsa kitleyi daha da genişletir.
+- Onayı tamamen engellemek: küçük bir ayrıntı için brief'i baştan yazdırır.
+- Yönü modele sordurmak: doğrulanamayan bir iddia olurdu.
+
+**Sınır:** Etki, modelin bildirdiği nedene ve koşula dayanır. Model bunları yanlış bildirirse açıklama da yanlış olur. Kaç kişinin fazladan seçildiği hesaplanamaz, çünkü eksik bilgi veride yoktur.
+
+**VE/VEYA ağacına geçilirse** yön hesabı ağaca göre yeniden yazılmalı; açık onay ve ekran aynı kalır.

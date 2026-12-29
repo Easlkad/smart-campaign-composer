@@ -25,6 +25,9 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `16-eval-unseen-briefs.txt` | 3 yeni brief x 3 | 3/9 |
 | `17-eval-stricter-prompt.txt` | Bütün set, denenen yeni prompt | segment 171/171, içerik 42/42 |
 | `18-eval-api-log.jsonl` | 14-17 sırasındaki log | 428 çağrı |
+| `19-eval-explained-gaps.txt` | 59 segment brief'i x 3, nedenleri de bildiren prompt | 169/177 |
+| `20-eval-explained-gaps-after-or-fix.txt` | Aynısı, "veya" kuralı netleştirilmiş prompt | 173/177 |
+| `21-eval-api-log.jsonl` | 19 ve 20 sırasındaki log | 357 çağrı |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 
@@ -42,9 +45,14 @@ Beklenen cevaplar modele sorulmadan önce elle yazıldı: [`segment_cases.json`]
 
 **Bulgu:** Hiçbir brief sessizce yanlış kitleye çevrilmedi. Hatalı 5 brief'in hepsinde aynı kalıp var: "son 60 günde kitap alan" gibi bir ayrıntı ifade edilemeyince model bunu bildiriyor, ama kuralda "son 60 günde alışveriş yapan" koşulunu bırakıyor. "Koşulu tamamen çıkar" diyen prompt (17) beklenen cevapları verdi. Ama kuralda başka koşul varsa bu, kitleyi daha da genişletir; bu prompt kullanılmıyor.
 
+**Sonuç:** Model artık her karşılanamayan kısmın nedenini ve yerine bıraktığı koşulu bildiriyor (19, 20). Bunun için "kitap" gibi 5 brief'in beklenen cevabına, daha genel koşulu bırakıp bildirmek de eklendi ve 2 yeni brief yazıldı. Yani bu iki koşunun puanı 14-17 ile doğrudan karşılaştırılamaz. 20'deki 4 hatanın hiçbiri sessiz değil:
+- "Ayakkabı ya da elektronik" (2): kural ve kitle etkisi doğru, neden yanlış ("veya" yerine "seçilemiyor").
+- "En çok harcayan 100 müşteri" (1): "en az 1 TL harcayan" koşuluyla değiştirdi ve bildirdi.
+- "İstanbul dışında" (1): kural doğru, ama gereksiz uyarı verdi ve kitlenin genişlediği söylendi.
+
 **Sınırlar:** Set küçük ve brief'leri bu projeyi yazan kişi/araç hazırladı; gerçek pazarlamacı brief'leri daha dağınık olabilir. 3 tekrar, nadir hataları göstermeye yetmez. "Aldı" ifadesinin sepete çevrilmesi (aşağıda) bu koşularda hiç görülmedi.
 
-428 çağrı 986.200 girdi ve 152.787 çıktı token'ı kullandı, liste fiyatıyla yaklaşık 0,17 dolar.
+14-17'deki 428 çağrı 986.200 girdi ve 152.787 çıktı token'ı kullandı, liste fiyatıyla yaklaşık 0,17 dolar. 19 ve 20'deki 357 çağrı 1.092.702 girdi ve 121.849 çıktı token'ı kullandı, yine yaklaşık 0,17 dolar.
 
 ```sh
 make eval                                                       # .env'deki anahtarla bütün set
