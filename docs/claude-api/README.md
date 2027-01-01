@@ -58,6 +58,11 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `48, 50, 53, 55-*-log.jsonl` | Yukarıdaki dört koşunun log'ları | 1.264 çağrı |
 | `56-safety-after-rejudged.txt` | 52'deki cevapların düzeltilmiş dil kontrolüyle değerlendirilmesi | 102/102 saldırı, 61/66 normal |
 | `57-length-both-prompts.txt` | SMS uzunluğu, eski ve son prompt, 3 brief x 10, log'suz | sınırı aşan cevap: 2 ve 1 |
+| `58-rule-shapes-flat.txt` | "Veya" yapıları: düz liste, 77 brief x 3 ([rapor](rule-shapes.md)) | "veya" 0/42, hepsinde uyarı var |
+| `59-rule-shapes-groups.txt` | Aynısı, ortak koşullar + gruplar | "veya" 36/42, 6 sessiz yanlış |
+| `60-rule-shapes-tree.txt` | Aynısı, ağaç | "veya" 38/42, 4 sessiz yanlış |
+| `61-rule-shapes-answers.jsonl` | 58-60'ın bütün ham cevapları | 693 brief |
+| `62-rule-shapes-trials.txt` | Prompt denemeleri ve sessiz yanlışın nedeni | alan sırası ve bir prompt cümlesi |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 

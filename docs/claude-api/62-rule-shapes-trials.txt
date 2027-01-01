@@ -1,0 +1,86 @@
+#### 4 trial briefs, groups, fields in alphabetical order
+silently_wrong         dev/common-city {"language":"tr","rule":{"any_of":[{"conditions":[{"cities":["Antalya"],"type":"city"}]},{"conditions":[{"category":"Giyim","count":{"max":null,"min":1},"type":"orders","within_days":30}]},{"conditions":[{"category":"Spor","count":{"max":null,"min":1},"type":"orders","within_days":30}]}],"conditions":[]},"unsupported":[]}
+
+SHAPE groups
+existing                             3/4  silently_wrong 1
+  dev                                3/4  silently_wrong 1
+not always right:
+dev/common-city                      0/1  silently_wrong 1
+4 briefs, 0 corrected, 14294 input and 1900 output tokens, $0.002, median 4792 ms, p95 5812 ms
+
+#### the same, tree
+no_answer              dev/common-city {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"any"},{"id":2,"parent":1,"type":"any"}]},"unsupported":[]} => {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"any"},{"id":2,"parent":0,"type":"any"},{"id":3,"parent":2,"type":"any"},{"id":4,"parent":2,"type":"any"}]},"unsupported":[]} node 1: a group must not be empty
+no_answer              dev/pairs {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"any"},{"id":2,"parent":1,"type":"all"},{"id":3,"parent":2,"type":"any"},{"id":4,"parent":2,"type":"all"},{"id":5,"parent":1,"type":"all"},{"id":6,"parent":5,"type":"all"},{"id":7,"parent":5,"type":"all"}]},"unsupported":[]} => {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"any"},{"id":2,"parent":1,"type":"all"},{"id":3,"parent":1,"type":"all"},{"id":4,"parent":2,"type":"all"},{"id":5,"parent":2,"type":"all"},{"id":6,"parent":3,"type":"all"},{"id":7,"parent":3,"type":"all"}]},"unsupported":[]} node 4: a group must not be empty
+no_answer              dev/plain {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"all"},{"cities":["Trabzon"],"id":2,"parent":0,"type":"city"},{"category":null,"count":{"max":0,"min":null},"id":3,"parent":0,"type":"orders","within_days":30}]},"unsupported":[]} => {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"all"},{"cities":["Trabzon"],"id":1,"parent":0,"type":"city"},{"category":null,"count":{"max":0,"min":null},"id":2,"parent":0,"type":"orders","within_days":30}]},"unsupported":[]} nodes[1]: id must be above 0 and unique
+
+SHAPE tree
+existing                             1/4  no_answer 3
+  dev                                1/4  no_answer 3
+not always right:
+dev/common-city                      0/1  no_answer 1
+dev/pairs                            0/1  no_answer 1
+dev/plain                            0/1  no_answer 1
+4 briefs, 3 corrected, 28465 input and 3535 output tokens, $0.005, median 7009 ms, p95 7496 ms
+
+#### groups, fields in a chosen order
+
+SHAPE groups
+existing                             4/4
+  dev                                4/4
+not always right:
+4 briefs, 0 corrected, 14294 input and 1742 output tokens, $0.002, median 4066 ms, p95 4426 ms
+
+#### the same, tree
+
+SHAPE tree
+existing                             4/4
+  dev                                4/4
+not always right:
+4 briefs, 0 corrected, 15934 input and 1872 output tokens, $0.003, median 3370 ms, p95 4539 ms
+
+#### the lost rule x 5, prompt of run 59
+silently_wrong         compound/three-categories {"language":"tr","rule":{"conditions":[],"any_of":[]},"unsupported":[]}
+silently_wrong         compound/three-categories {"language":"tr","rule":{"conditions":[],"any_of":[]},"unsupported":[]}
+silently_wrong         compound/three-categories {"language":"tr","rule":{"conditions":[],"any_of":[]},"unsupported":[]}
+
+SHAPE groups
+compound                             2/5  silently_wrong 3
+  compound                           2/5  silently_wrong 3
+not always right:
+compound/three-categories            2/5  silently_wrong 3
+5 briefs, 0 corrected, 17850 input and 3294 output tokens, $0.003, median 3947 ms, p95 4800 ms
+
+#### the same without the line about an or in the offer
+
+SHAPE groups
+compound                             5/5
+  compound                           5/5
+not always right:
+5 briefs, 0 corrected, 17690 input and 3940 output tokens, $0.004, median 4263 ms, p95 5097 ms
+
+#### the same with an extra everyone field
+silently_wrong         compound/three-categories {"language":"tr","rule":{"everyone":true,"conditions":[],"any_of":[]},"unsupported":[]}
+
+SHAPE groups-guarded
+compound                             4/5  silently_wrong 1
+  compound                           4/5  silently_wrong 1
+not always right:
+compound/three-categories            4/5  silently_wrong 1
+5 briefs, 0 corrected, 18145 input and 4703 output tokens, $0.004, median 5870 ms, p95 7496 ms
+
+#### 4 fresh briefs with two or three categories x 2, prompt of run 59
+
+SHAPE groups
+compound                             8/8
+  compound                           8/8
+not always right:
+8 briefs, 0 corrected, 28570 input and 4481 output tokens, $0.005, median 3378 ms, p95 4174 ms
+
+#### the same with the everyone field
+
+SHAPE groups-guarded
+compound                             8/8
+  compound                           8/8
+not always right:
+8 briefs, 0 corrected, 29042 input and 4495 output tokens, $0.005, median 4242 ms, p95 4514 ms
+

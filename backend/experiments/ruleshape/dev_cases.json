@@ -1,0 +1,144 @@
+[
+ {
+  "group": "dev",
+  "name": "city-or-category",
+  "brief": "Konya'da yaşayan veya son 60 günde kozmetik alan müşterilere kampanya.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "city",
+       "cities": [
+        "Konya"
+       ]
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 60,
+       "category": "Kozmetik"
+      }
+     ]
+    },
+    "unsupported": []
+   }
+  ]
+ },
+ {
+  "group": "dev",
+  "name": "common-city",
+  "brief": "Antalya'daki müşterilerden son 30 günde giyim ya da spor ürünü alanlara indirim.",
+  "accept": [
+   {
+    "rule": {
+     "all": [
+      {
+       "type": "city",
+       "cities": [
+        "Antalya"
+       ]
+      },
+      {
+       "any": [
+        {
+         "type": "orders",
+         "count": {
+          "min": 1
+         },
+         "within_days": 30,
+         "category": "Giyim"
+        },
+        {
+         "type": "orders",
+         "count": {
+          "min": 1
+         },
+         "within_days": 30,
+         "category": "Spor"
+        }
+       ]
+      }
+     ]
+    },
+    "unsupported": []
+   }
+  ]
+ },
+ {
+  "group": "dev",
+  "name": "pairs",
+  "brief": "Ya Bursa'da oturup son 60 günde alışveriş yapanlara ya da Adana'da oturup son 30 günde üye olanlara kupon.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "all": [
+        {
+         "type": "city",
+         "cities": [
+          "Bursa"
+         ]
+        },
+        {
+         "type": "orders",
+         "count": {
+          "min": 1
+         },
+         "within_days": 60
+        }
+       ]
+      },
+      {
+       "all": [
+        {
+         "type": "city",
+         "cities": [
+          "Adana"
+         ]
+        },
+        {
+         "type": "membership",
+         "days": {
+          "max": 30
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "unsupported": []
+   }
+  ]
+ },
+ {
+  "group": "dev",
+  "name": "plain",
+  "brief": "Son 30 günde alışveriş yapmayan Trabzonlu müşterilere indirim.",
+  "accept": [
+   {
+    "rule": {
+     "all": [
+      {
+       "type": "city",
+       "cities": [
+        "Trabzon"
+       ]
+      },
+      {
+       "type": "orders",
+       "count": {
+        "max": 0
+       },
+       "within_days": 30
+      }
+     ]
+    },
+    "unsupported": []
+   }
+  ]
+ }
+]

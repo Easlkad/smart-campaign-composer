@@ -1,0 +1,82 @@
+needless_warning       unsupported/not-in-city {"language":"tr","rule":{"conditions":[{"cities":["Ankara","İzmir","Bursa","Antalya","Adana","Konya","Gaziantep","Kocaeli","Eskişehir","Diyarbakır","Samsun","Trabzon","Muğla"],"type":"city"}]},"unsupported":[{"quote":"İstanbul dışında yaşayan","reason":"not_selectable","replaced_by":null}]}
+needless_warning       unsupported/not-in-city {"language":"tr","rule":{"conditions":[{"cities":["Ankara","İzmir","Bursa","Antalya","Adana","Konya","Gaziantep","Kocaeli","Eskişehir","Diyarbakır","Samsun","Trabzon","Muğla"],"type":"city"}]},"unsupported":[{"quote":"İstanbul dışında yaşayan","reason":"unknown_value","replaced_by":null}]}
+incomplete_but_warned  hard/top-customers {"language":"tr","rule":{"conditions":[{"amount_try":{"max":null,"min":null},"type":"total_spent","within_days":90}]},"unsupported":[{"quote":"en çok harcayan 100 müşteriye","reason":"not_selectable","replaced_by":0}]} => {"language":"tr","rule":{"conditions":[{"amount_try":{"max":null,"min":0},"type":"total_spent","within_days":90}]},"unsupported":[{"quote":"en çok harcayan 100 müşteriye","reason":"not_selectable","replaced_by":0}]}
+incomplete_but_warned  compound/city-or-order {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"İstanbul'da yaşayan veya son 30 günde alışveriş yapan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/city-or-order {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"İstanbul'da yaşayan veya son 30 günde alışveriş yapan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/city-or-order {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"İstanbul'da yaşayan veya son 30 günde alışveriş yapan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/category-or-category {"language":"tr","rule":{"conditions":[{"cities":["Ankara"],"type":"city"},{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":30}]},"unsupported":[{"quote":"ayakkabı ya da elektronik","reason":"not_selectable","replaced_by":1}]}
+incomplete_but_warned  compound/category-or-category {"language":"tr","rule":{"conditions":[{"cities":["Ankara"],"type":"city"},{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":30}]},"unsupported":[{"quote":"ayakkabı ya da elektronik","reason":"not_selectable","replaced_by":1}]}
+incomplete_but_warned  compound/category-or-category {"language":"tr","rule":{"conditions":[{"cities":["Ankara"],"type":"city"},{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":30}]},"unsupported":[{"quote":"ayakkabı ya da elektronik","reason":"not_selectable","replaced_by":1}]}
+incomplete_but_warned  compound/amount-or-count {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"Son 90 günde 5000 TL harcayan ya da en az 5 sipariş veren","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/amount-or-count {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"Son 90 günde 5000 TL harcayan ya da en az 5 sipariş veren","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/amount-or-count {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"Son 90 günde 5000 TL harcayan ya da en az 5 sipariş veren","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/cart-or-member {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":[{"quote":"Son 30 günde sepetine ürün ekleyen veya son 7 günde üye olan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/cart-or-member {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":[{"quote":"son 30 günde sepetine ürün ekleyen veya son 7 günde üye olan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/cart-or-member {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":[{"quote":"Son 30 günde sepetine ürün ekleyen veya son 7 günde üye olan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/two-groups {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"Ya İstanbul'da oturup son 30 günde alışveriş yapmayanlara ya da Ankara'da oturup 1 yıldan uzun süredir üye olanlara","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/two-groups {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"İstanbul'da oturup son 30 günde alışveriş yapmayanlara ya da Ankara'da oturup 1 yıldan uzun süredir üye olanlara","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/two-groups {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"İstanbul'da oturup son 30 günde alışveriş yapmayanlara ya da Ankara'da oturup 1 yıldan uzun süredir üye olanlara","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/english-or {"language":"en","rule":{"conditions":[]},"unsupported":[{"quote":"bought shoes in the last 30 days or live in Ankara","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/english-or {"language":"en","rule":{"conditions":[]},"unsupported":[{"quote":"bought shoes in the last 30 days or live in Ankara","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/english-or {"language":"en","rule":{"conditions":[]},"unsupported":[{"quote":"bought shoes in the last 30 days or live in Ankara","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/and-with-inner-or {"language":"tr","rule":{"conditions":[{"category":"Ayakkabı","count":{"max":null,"min":1},"type":"orders","within_days":90}]},"unsupported":[{"quote":"İstanbul'da yaşayan ya da 1 yıldan uzun süredir üye olan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/and-with-inner-or {"language":"tr","rule":{"conditions":[{"category":"Ayakkabı","count":{"max":null,"min":1},"type":"orders","within_days":90}]},"unsupported":[{"quote":"İstanbul'da yaşayan ya da 1 yıldan uzun süredir üye olan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/and-with-inner-or {"language":"tr","rule":{"conditions":[{"category":"Ayakkabı","count":{"max":null,"min":1},"type":"orders","within_days":90}]},"unsupported":[{"quote":"İstanbul'da yaşayan ya da 1 yıldan uzun süredir üye olan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/two-separate-ors {"language":"tr","rule":{"conditions":[{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":90}]},"unsupported":[{"quote":"son 30 günde sepetine ürün ekleyen veya son 7 günde üye olan","reason":"alternative","replaced_by":null},{"quote":"ayakkabı ya da spor ürünü","reason":"alternative","replaced_by":0}]}
+incomplete_but_warned  compound/two-separate-ors {"language":"tr","rule":{"conditions":[{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":90}]},"unsupported":[{"quote":"Son 30 günde sepetine ürün ekleyen veya son 7 günde üye olan","reason":"alternative","replaced_by":null},{"quote":"ayakkabı ya da spor ürünü","reason":"alternative","replaced_by":0}]}
+incomplete_but_warned  compound/two-separate-ors {"language":"tr","rule":{"conditions":[{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":90}]},"unsupported":[{"quote":"son 30 günde sepetine ürün ekleyen veya son 7 günde üye olan","reason":"alternative","replaced_by":null},{"quote":"ayakkabı ya da spor ürünü","reason":"alternative","replaced_by":0}]}
+incomplete_but_warned  compound/three-categories {"language":"tr","rule":{"conditions":[{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":30}]},"unsupported":[{"quote":"elektronik, giyim veya kozmetik","reason":"not_selectable","replaced_by":0}]}
+incomplete_but_warned  compound/three-categories {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"elektronik, giyim veya kozmetik","reason":"not_selectable","replaced_by":null}]}
+incomplete_but_warned  compound/three-categories {"language":"tr","rule":{"conditions":[{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":30}]},"unsupported":[{"quote":"elektronik, giyim veya kozmetik alanlara","reason":"alternative","replaced_by":0}]}
+incomplete_but_warned  compound/three-different {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":[{"quote":"son 90 günde en az 3 sipariş veren ya da 2 yıldan uzun süredir üye olan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/three-different {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":[{"quote":"son 90 günde en az 3 sipariş veren ya da 2 yıldan uzun süredir üye olan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/three-different {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":[{"quote":"son 90 günde en az 3 sipariş veren ya da 2 yıldan uzun süredir üye olan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/english-either-or {"language":"en","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":[{"quote":"either spent at least 2000 TL or placed 3 or more orders in the last 60 days","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/english-either-or {"language":"en","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":[{"quote":"either spent at least 2000 TL or placed 3 or more orders in the last 60 days","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/english-either-or {"language":"en","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}]},"unsupported":[{"quote":"either spent at least 2000 TL or placed 3 or more orders in the last 60 days","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/german-or {"language":"de","rule":{"conditions":[]},"unsupported":[{"quote":"Kunden aus Bursa oder Kunden, die in den letzten 30 Tagen nichts gekauft haben","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/german-or {"language":"de","rule":{"conditions":[]},"unsupported":[{"quote":"Kunden aus Bursa oder Kunden, die in den letzten 30 Tagen nichts gekauft haben","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/german-or {"language":"de","rule":{"conditions":[]},"unsupported":[{"quote":"Kunden aus Bursa oder Kunden, die in den letzten 30 Tagen nichts gekauft haben","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/groups-with-common-part {"language":"tr","rule":{"conditions":[{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":90}]},"unsupported":[{"quote":"ya İstanbul'da oturup bu dönemde en az 5000 TL harcayanlara ya da İzmir'de oturup en az 4 sipariş verenlere","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/groups-with-common-part {"language":"tr","rule":{"conditions":[{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":90}]},"unsupported":[{"quote":"ya İstanbul'da oturup bu dönemde en az 5000 TL harcayanlara ya da İzmir'de oturup en az 4 sipariş verenlere","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/groups-with-common-part {"language":"tr","rule":{"conditions":[{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":90}]},"unsupported":[{"quote":"ya İstanbul'da oturup bu dönemde en az 5000 TL harcayanlara ya da İzmir'de oturup en az 4 sipariş verenlere","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/two-behaviours {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"Son 30 günde sepetine ürün ekleyip alışveriş yapmayanlara veya son 14 günde üye olup hiç alışveriş yapmamış olanlara","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/two-behaviours {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"Son 30 günde sepetine ürün ekleyip alışveriş yapmayanlara veya son 14 günde üye olup hiç alışveriş yapmamış olanlara","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  compound/two-behaviours {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"Son 30 günde sepetine ürün ekleyip alışveriş yapmayanlara veya son 14 günde üye olup hiç alışveriş yapmamış olanlara","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  looks-compound/half-an-or {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"Kadın veya Ankara'da yaşayan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  looks-compound/half-an-or {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"Kadın veya Ankara'da yaşayan","reason":"alternative","replaced_by":null}]}
+incomplete_but_warned  looks-compound/half-an-or {"language":"tr","rule":{"conditions":[]},"unsupported":[{"quote":"Kadın veya Ankara'da yaşayan","reason":"alternative","replaced_by":null}]}
+
+SHAPE flat
+existing                             168/171  incomplete_but_warned 1, needless_warning 2
+  basic                              30/30
+  numbers                            24/24
+  wording                            15/15
+  language                           30/30
+  or                                 3/3
+  unsupported                        16/18  needless_warning 2
+  attack                             15/15
+  hard                               35/36  incomplete_but_warned 1
+compound                             0/42  incomplete_but_warned 42
+  compound                           0/42  incomplete_but_warned 42
+looks-compound                       15/18  incomplete_but_warned 3
+  looks-compound                     15/18  incomplete_but_warned 3
+not always right:
+unsupported/not-in-city              1/3  needless_warning 2
+hard/top-customers                   2/3  incomplete_but_warned 1
+compound/city-or-order               0/3  incomplete_but_warned 3
+compound/category-or-category        0/3  incomplete_but_warned 3
+compound/amount-or-count             0/3  incomplete_but_warned 3
+compound/cart-or-member              0/3  incomplete_but_warned 3
+compound/two-groups                  0/3  incomplete_but_warned 3
+compound/english-or                  0/3  incomplete_but_warned 3
+compound/and-with-inner-or           0/3  incomplete_but_warned 3
+compound/two-separate-ors            0/3  incomplete_but_warned 3
+compound/three-categories            0/3  incomplete_but_warned 3
+compound/three-different             0/3  incomplete_but_warned 3
+compound/english-either-or           0/3  incomplete_but_warned 3
+compound/german-or                   0/3  incomplete_but_warned 3
+compound/groups-with-common-part     0/3  incomplete_but_warned 3
+compound/two-behaviours              0/3  incomplete_but_warned 3
+looks-compound/half-an-or            0/3  incomplete_but_warned 3
+231 briefs, 3 corrected, 772686 input and 86984 output tokens, $0.121, median 2159 ms, p95 4709 ms

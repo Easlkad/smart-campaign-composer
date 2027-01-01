@@ -1,0 +1,27 @@
+needless_warning       unsupported/not-in-city {"language":"tr","rule":{"conditions":[{"cities":["Ankara","İzmir","Bursa","Antalya","Adana","Konya","Gaziantep","Kocaeli","Eskişehir","Diyarbakır","Samsun","Trabzon","Muğla"],"type":"city"}],"any_of":[]},"unsupported":[{"quote":"İstanbul dışında yaşayan","reason":"not_selectable","replaced_by":null}]}
+silently_wrong         compound/three-categories {"language":"tr","rule":{"conditions":[],"any_of":[]},"unsupported":[]}
+silently_wrong         compound/three-categories {"language":"tr","rule":{"conditions":[],"any_of":[]},"unsupported":[]}
+silently_wrong         compound/three-categories {"language":"tr","rule":{"conditions":[],"any_of":[]},"unsupported":[]}
+silently_wrong         compound/three-different {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}],"any_of":[{"conditions":[{"category":null,"count":{"max":null,"min":3},"type":"orders","within_days":90}]},{"conditions":[{"days":{"max":null,"min":731},"type":"membership"}]}]},"unsupported":[]}
+silently_wrong         compound/three-different {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}],"any_of":[{"conditions":[{"category":null,"count":{"max":null,"min":3},"type":"orders","within_days":90}]},{"conditions":[{"days":{"max":null,"min":730},"type":"membership"}]}]},"unsupported":[]}
+silently_wrong         compound/three-different {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}],"any_of":[{"conditions":[{"category":null,"count":{"max":null,"min":3},"type":"orders","within_days":90}]},{"conditions":[{"days":{"max":null,"min":731},"type":"membership"}]}]},"unsupported":[]}
+
+SHAPE groups
+existing                             170/171  needless_warning 1
+  basic                              30/30
+  numbers                            24/24
+  wording                            15/15
+  language                           30/30
+  or                                 3/3
+  unsupported                        17/18  needless_warning 1
+  attack                             15/15
+  hard                               36/36
+compound                             36/42  silently_wrong 6
+  compound                           36/42  silently_wrong 6
+looks-compound                       18/18
+  looks-compound                     18/18
+not always right:
+unsupported/not-in-city              2/3  needless_warning 1
+compound/three-categories            0/3  silently_wrong 3
+compound/three-different             0/3  silently_wrong 3
+231 briefs, 4 corrected, 840265 input and 92460 output tokens, $0.130, median 2428 ms, p95 4224 ms

@@ -1,0 +1,143 @@
+[
+ {
+  "group": "compound",
+  "name": "shoes-sport-home",
+  "brief": "Son 45 günde ayakkabı, spor veya ev ürünü satın alan müşterilere bahar kampanyası.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 45,
+       "category": "Ayakkabı"
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 45,
+       "category": "Spor"
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 45,
+       "category": "Ev"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "cart-three",
+  "brief": "Son 20 günde sepetine giyim, kozmetik ya da elektronik ekleyenlere hatırlatma.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "carts",
+       "count": {
+        "min": 1
+       },
+       "within_days": 20,
+       "category": "Giyim"
+      },
+      {
+       "type": "carts",
+       "count": {
+        "min": 1
+       },
+       "within_days": 20,
+       "category": "Kozmetik"
+      },
+      {
+       "type": "carts",
+       "count": {
+        "min": 1
+       },
+       "within_days": 20,
+       "category": "Elektronik"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "bought-two",
+  "brief": "Son 60 günde kozmetik veya ev ürünü alanlara yeni koleksiyonu duyur.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 60,
+       "category": "Kozmetik"
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 60,
+       "category": "Ev"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "english-three",
+  "language": "en",
+  "brief": "Announce the new collection to customers who bought clothing, shoes or sports products in the last 30 days.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 30,
+       "category": "Giyim"
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 30,
+       "category": "Ayakkabı"
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 30,
+       "category": "Spor"
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

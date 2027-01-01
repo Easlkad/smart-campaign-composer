@@ -17,6 +17,22 @@ Eski ve yeni sorgu her satırda aynı kişi sayısını verdi. Ham çıktı: [se
 - `customers(city)` indeksi: "Adana" 79 ms'den 79 ms'ye, şehir listesi 33 ms'den 29 ms'ye. Fark ölçüm oynaması kadar.
 - Metin kontrolünün her seferinde hesapladığı en uzun değerler: herkes için 376 ms. Artık 1 dakika saklanıyor.
 
+## "Veya" içeren kurallar
+Uygulamada henüz yok, ön ölçüm. Sorgular: [or-rules.sql](or-rules.sql), ham süreler: [or-rules.txt](or-rules.txt). Üç koşunun sonuncusu:
+
+| Kural | Süre |
+|---|---|
+| İzmir ve sepet dolu (düz) | 84 ms |
+| Son 30 günde sipariş (düz) | 150 ms |
+| Harcama ve en az 3 sipariş (düz) | 908 ms |
+| İstanbul veya sipariş | 450 ms |
+| İzmir ve (sepet dolu veya yeni üye) | 244 ms |
+| Ankara ve (ayakkabı veya elektronik) | 545 ms |
+| Harcama veya en az 3 sipariş | 1.764 ms |
+| (İstanbul ve siparişsiz) veya (Ankara ve eski üye) | 474 ms |
+| (Sepet veya yeni üye) ve (ayakkabı veya elektronik) | 872 ms |
+| Aynı kural, 4 gruba çarpılmış | 1.675 ms |
+
 ## Kuyruk
 Ham çıktı: [queue.txt](queue.txt).
 

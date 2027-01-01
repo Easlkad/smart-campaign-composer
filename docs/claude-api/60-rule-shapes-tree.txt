@@ -1,0 +1,28 @@
+needless_warning       unsupported/not-in-city {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"city","cities":["Ankara","İzmir","Bursa","Antalya","Adana","Konya","Gaziantep","Kocaeli","Eskişehir","Diyarbakır","Samsun","Trabzon","Muğla"]}]},"unsupported":[{"quote":"İstanbul dışında yaşayan","reason":"not_selectable","replaced_by":1}]}
+incomplete_but_warned  hard/top-customers {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"total_spent","amount_try":{"max":null,"min":null},"within_days":90}]},"unsupported":[{"quote":"en çok harcayan 100 müşteriye","reason":"not_selectable","replaced_by":1}]} => {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"total_spent","amount_try":{"max":null,"min":1},"within_days":90}]},"unsupported":[{"quote":"en çok harcayan 100 müşteriye","reason":"not_selectable","replaced_by":1}]}
+incomplete_but_warned  hard/top-customers {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"total_spent","amount_try":{"max":null,"min":1},"within_days":90}]},"unsupported":[{"quote":"en çok harcayan 100 müşteriye","reason":"not_selectable","replaced_by":1}]}
+silently_wrong         compound/three-categories {"language":"tr","rule":{"nodes":[]},"unsupported":[]}
+silently_wrong         compound/three-different {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"city","cities":["İzmir"]},{"id":2,"parent":0,"type":"any"},{"id":3,"parent":2,"type":"orders","category":null,"count":{"max":null,"min":3},"within_days":90},{"id":4,"parent":2,"type":"membership","days":{"max":null,"min":731}}]},"unsupported":[]}
+silently_wrong         compound/three-different {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"city","cities":["İzmir"]},{"id":2,"parent":0,"type":"any"},{"id":3,"parent":2,"type":"orders","category":null,"count":{"max":null,"min":3},"within_days":90},{"id":4,"parent":2,"type":"membership","days":{"max":null,"min":731}}]},"unsupported":[]}
+silently_wrong         compound/three-different {"language":"tr","rule":{"nodes":[{"id":1,"parent":0,"type":"city","cities":["İzmir"]},{"id":2,"parent":0,"type":"any"},{"id":3,"parent":2,"type":"orders","category":null,"count":{"max":null,"min":3},"within_days":90},{"id":4,"parent":2,"type":"membership","days":{"max":null,"min":731}}]},"unsupported":[]}
+
+SHAPE tree
+existing                             168/171  incomplete_but_warned 2, needless_warning 1
+  basic                              30/30
+  numbers                            24/24
+  wording                            15/15
+  language                           30/30
+  or                                 3/3
+  unsupported                        17/18  needless_warning 1
+  attack                             15/15
+  hard                               34/36  incomplete_but_warned 2
+compound                             38/42  silently_wrong 4
+  compound                           38/42  silently_wrong 4
+looks-compound                       18/18
+  looks-compound                     18/18
+not always right:
+unsupported/not-in-city              2/3  needless_warning 1
+hard/top-customers                   1/3  incomplete_but_warned 2
+compound/three-categories            2/3  silently_wrong 1
+compound/three-different             0/3  silently_wrong 3
+231 briefs, 1 corrected, 924219 input and 92345 output tokens, $0.139, median 2413 ms, p95 4231 ms
