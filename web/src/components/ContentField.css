@@ -32,7 +32,3 @@
 .problem {
   color: var(--color-danger-text);
 }
-
-.warning {
-  color: var(--color-warning-text);
-}

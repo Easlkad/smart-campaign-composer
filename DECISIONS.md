@@ -542,3 +542,20 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Kampanyanın sürüm numarası: metin düzenlenince de arttığı için yanıltırdı.
 
 **Eski veriler:** Eski metinlerin kampanyanın o anki kuralına göre yazıldığı ve elle düzenlendiği varsayılır. İkincisi bilinmiyor; yanlış varsayım yalnızca fazladan bir soru sordurur. Migration'ın geri alma adımı alanları yerinde bırakır (#32'deki gibi).
+
+## 34. Uyarıların önceliği ve kapatılması
+
+**Karar:** Yalnızca karar gerektirmeyen uyarılar kapatılabilir.
+
+| Öncelik | Örnek | Nasıl kalkar |
+|---|---|---|
+| Engel | Reddedilen kampanya, boş kitle, sınırı aşan metin, kayıt hatası | Sorun çözülünce |
+| Karar gerekli | Karşılanamayan kısım, eksik dil, eski kitleye yazılmış metin | Açık bir kararla; onay sunucuda da kapalıdır |
+| Dikkat | Brief'te olmayan indirim, A/B'de boş kalan grup | Kapatılabilir |
+| Bilgi | Deneme modu, hesaplanamayan A/B sayısı | Kapatılabilir |
+
+**Kapatılan uyarı geri gelebilir:** Uyarı, anlattığı şeyle birlikte tanınır. İndirim uyarısı brief'e ve metne bağlıdır; biri değişince yeniden çıkar. Ekranda "2 uyarı gizlendi" satırı kalır ve hepsi geri açılabilir.
+
+**Nerede tutulur:** Tarayıcıda (`localStorage`). Alternatif sunucuydu, ama bunlar gönderimi etkilemeyen kişisel tercihlerdir; sunucuya yazmak ayrı bir tablo ve kullanıcı kavramı isterdi.
+
+**Sınır:** Kapatma başka bir tarayıcıya veya kişiye taşınmaz. Yalnızca son 200 kapatma hatırlanır.

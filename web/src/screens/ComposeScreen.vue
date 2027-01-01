@@ -8,7 +8,9 @@ import { findReadiness } from '../campaign/readiness.ts'
 import { useCampaign } from '../campaign/useCampaign.ts'
 import ApprovalPanel from '../components/ApprovalPanel.vue'
 import BriefForm from '../components/BriefForm.vue'
+import ClosableNotice from '../components/ClosableNotice.vue'
 import ContentEditor from '../components/ContentEditor.vue'
+import HiddenNotices from '../components/HiddenNotices.vue'
 import MessagePreview from '../components/MessagePreview.vue'
 import ProgressPanel from '../components/ProgressPanel.vue'
 import SaveError from '../components/SaveError.vue'
@@ -233,9 +235,9 @@ function mayDiscardEdits(): boolean {
       <p class="intro">Kime ne söylemek istediğinizi yazın, hedef kitleyi birlikte kontrol edelim.</p>
     </header>
 
-    <p v-if="info?.llm === 'mock'" class="notice notice-warning">
+    <ClosableNotice v-if="info?.llm === 'mock'" id="mock" tone="info">
       Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe ve İngilizce kalıp anlaşılıyor. Brief kutusunun altındaki örneklerle başlayabilirsiniz.
-    </p>
+    </ClosableNotice>
 
     <BriefForm v-model="brief" :examples="info?.examples ?? []" :busy="segment.loading.value" :locked="approved" @submit="composeSegment" />
     <p v-if="segment.error.value" class="notice notice-danger" role="alert">{{ segment.error.value }}</p>
@@ -272,6 +274,7 @@ function mayDiscardEdits(): boolean {
       v-if="current"
       :states="states"
       :current="current"
+      :brief="segment.brief.value"
       :writing="writing"
       :mayWrite="mayWrite"
       :locked="locked"
@@ -289,6 +292,7 @@ function mayDiscardEdits(): boolean {
       :outdated="current.review === undefined"
     />
 
+    <HiddenNotices />
     <SaveError
       v-if="campaign.error.value"
       :message="campaign.error.value"

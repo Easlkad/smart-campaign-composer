@@ -9,6 +9,8 @@ import { assignTexts, nameLanguage, planLanguages } from '../segment/languages.t
 import type { Audience, Gap, Rule } from '../segment/rule.ts'
 import { useVariantCounts } from '../content/useVariantCounts.ts'
 import { nameAngle, type Angle } from '../content/variants.ts'
+import { noticeId } from '../notices/noticeId.ts'
+import ClosableNotice from './ClosableNotice.vue'
 import GapList from './GapList.vue'
 import RecipientTable from './RecipientTable.vue'
 import StartPicker from './StartPicker.vue'
@@ -117,15 +119,17 @@ const status = computed(() => explanations[props.readiness])
       </p>
       <RecipientTable :groups="recipients" />
       <template v-if="angle !== ''">
-        <p v-if="countFailed" class="notice notice-warning">A ve B metnini kaçar kişinin alacağı hesaplanamadı. Bu, gönderimi etkilemez.</p>
+        <ClosableNotice v-if="countFailed" :id="noticeId('count-failed', saved?.id ?? '')" tone="info">
+          A ve B metnini kaçar kişinin alacağı hesaplanamadı. Bu, gönderimi etkilemez.
+        </ClosableNotice>
         <VariantTable v-else caption="A/B testi: metinleri alacak kişiler" :angle="angle" :rows="variantRows" />
         <p class="status">
           Kimin hangi metni alacağı kampanyaya ve kişiye göre hesaplanır; aynı kişi SMS ve emailde aynı metni alır. Bölünme yaklaşık yarı
           yarıyadır, küçük kitlelerde belirgin biçimde kayabilir.
         </p>
-        <p v-if="emptyVariant" class="notice notice-warning">
+        <ClosableNotice v-if="emptyVariant" :id="noticeId('empty-variant', saved?.id ?? '', emptyVariant, JSON.stringify(rule))" tone="attention">
           Bu kitle çok küçük: {{ emptyVariant.toUpperCase() }} metnini alacak kimse yok. Karşılaştırma yapılamaz.
-        </p>
+        </ClosableNotice>
         <p v-if="missingVariants.length > 0" class="notice notice-warning">
           B metni ({{ nameAngle(angle) }}) şu dillerde eksik: {{ missingVariants.map(nameLanguage).join(', ') }}. Onaylamak için yukarıdan eksik
           metni yazdırın veya B’yi kaldırın.

@@ -100,6 +100,11 @@ button.secondary:hover:not(:disabled) {
   color: var(--color-warning-text);
 }
 
+.notice-info {
+  background: var(--color-info-surface);
+  color: var(--color-info-text);
+}
+
 .notice-danger {
   background: var(--color-danger-surface);
   color: var(--color-danger-text);

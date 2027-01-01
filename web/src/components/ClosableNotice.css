@@ -1,0 +1,18 @@
+.closable {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.close {
+  padding: 0 var(--space-2);
+  background: none;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.close:hover {
+  background: var(--color-surface);
+}

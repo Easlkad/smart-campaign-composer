@@ -21,6 +21,8 @@ const props = defineProps<{
   states: TextState[]
   /** The text on the screen. */
   current: TextState
+  /** What the texts were asked for, which decides what is worth a warning. */
+  brief: string
   /** Any of the texts is being written. */
   writing: boolean
   /** A new text needs a saved campaign, where a refusal can be recorded. */
@@ -97,6 +99,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
         v-for="field in fields"
         :key="field.name"
         :name="field.name"
+        :subject="[brief, current.language, current.variant]"
         :label="field.label"
         :rows="field.rows"
         :text="current.content[field.name]"

@@ -29,3 +29,10 @@
   color: var(--color-danger-text);
   font-weight: 600;
 }
+
+@media (max-width: 360px) {
+  .recipients th,
+  .recipients td {
+    padding-inline: var(--space-1);
+  }
+}

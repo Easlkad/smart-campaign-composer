@@ -4,10 +4,14 @@ import { computed } from 'vue'
 import type { FieldName, FieldSize, Problem } from '../content/content.ts'
 import { describeProblem } from '../content/describeProblem.ts'
 import { formatNumber } from '../format.ts'
+import { noticeId } from '../notices/noticeId.ts'
+import ClosableNotice from './ClosableNotice.vue'
 
 const props = defineProps<{
   name: FieldName
   label: string
+  /** What tells this text apart from others: its brief, language and variant. */
+  subject: string[]
   text: string
   size?: FieldSize
   problems: Problem[]
@@ -49,9 +53,14 @@ function onInput(event: Event) {
       <p v-for="problem in problems" :key="problem.code + problem.value" class="problem">
         {{ describeProblem(problem) }}
       </p>
-      <p v-for="warning in warnings" :key="warning.code + warning.value" class="warning">
+      <ClosableNotice
+        v-for="warning in warnings"
+        :id="noticeId(warning.code, ...subject, name, warning.value ?? '', text)"
+        :key="warning.code + warning.value"
+        tone="attention"
+      >
         {{ describeProblem(warning) }}
-      </p>
+      </ClosableNotice>
       <slot />
     </div>
   </div>
