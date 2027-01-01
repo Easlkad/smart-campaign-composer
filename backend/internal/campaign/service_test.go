@@ -185,7 +185,7 @@ func TestApprove(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.saved.Language = "tr"
 			store := &fakeStore{saved: tt.saved}
-			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 3, GapsAccepted: tt.gapsAccepted})
+			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 3, GapsAccepted: tt.gapsAccepted, EveryoneAccepted: true})
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("got error %v, want %v", err, tt.wantErr)
 			}
@@ -198,7 +198,7 @@ func TestApprove(t *testing.T) {
 
 func TestADeclinedCampaignIsNeverApproved(t *testing.T) {
 	store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}, Version: 1, Declined: "fraud"}}
-	everythingAccepted := Approval{Version: 1, GapsAccepted: true, FallbacksAccepted: []string{"en"}}
+	everythingAccepted := Approval{Version: 1, GapsAccepted: true, EveryoneAccepted: true, FallbacksAccepted: []string{"en"}}
 
 	_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", everythingAccepted)
 	var declined *compose.DeclinedError

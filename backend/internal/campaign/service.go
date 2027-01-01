@@ -139,6 +139,9 @@ func (s *Service) Approve(ctx context.Context, id string, approval Approval) (Ca
 	if len(saved.Unsupported) > 0 && !approval.GapsAccepted {
 		return Campaign{}, ErrGapsNotAccepted
 	}
+	if saved.Rule.SelectsEveryone() && !approval.EveryoneAccepted {
+		return Campaign{}, ErrEveryoneNotAccepted
+	}
 
 	audience, err := s.audience.CountAudience(ctx, saved.Rule)
 	if err != nil {

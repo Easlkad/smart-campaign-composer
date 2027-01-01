@@ -57,7 +57,7 @@ const (
 // SelectsEveryoneByAccident tells a rule without conditions that was meant from
 // one that remains when the audience of the brief was not understood.
 func SelectsEveryoneByAccident(rule Rule, gaps []Gap) bool {
-	return len(rule.Conditions) == 0 && slices.ContainsFunc(gaps, func(gap Gap) bool { return gap.Reason != MessageLanguage })
+	return rule.SelectsEveryone() && slices.ContainsFunc(gaps, func(gap Gap) bool { return gap.Reason != MessageLanguage })
 }
 
 // UncheckGaps keeps the gaps of a rule that the marketer has edited, without

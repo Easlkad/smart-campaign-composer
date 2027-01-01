@@ -16,6 +16,9 @@ type Approval struct {
 	Version int `json:"version"`
 	// GapsAccepted confirms that the marketer has seen the unsupported parts.
 	GapsAccepted bool `json:"gaps_accepted"`
+	// EveryoneAccepted confirms that a rule without conditions is meant. The
+	// model may have lost the conditions of the brief without noticing.
+	EveryoneAccepted bool `json:"everyone_accepted"`
 	// FallbacksAccepted lists the languages whose missing text may be replaced
 	// by the main one.
 	FallbacksAccepted []string `json:"fallbacks_accepted"`

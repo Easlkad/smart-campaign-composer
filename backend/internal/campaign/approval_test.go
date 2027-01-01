@@ -5,6 +5,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"smart-campaign-composer/internal/segment"
 )
 
 func TestTheStartMustBeInTheNextDays(t *testing.T) {
@@ -21,7 +23,7 @@ func TestTheStartMustBeInTheNextDays(t *testing.T) {
 			"over the limit": {now.Add(30*24*time.Hour + time.Second), ErrInvalidSchedule},
 		} {
 			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}}}
-			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, ScheduledAt: &tt.at})
+			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, ScheduledAt: &tt.at})
 			if !errors.Is(err, tt.wantErr) || (store.changes == 1) != (tt.wantErr == nil) {
 				t.Errorf("%s: got error %v and %d changes, want %v", name, err, store.changes, tt.wantErr)
 			}
@@ -45,9 +47,35 @@ func TestApprovingAgainNeedsTheSameTime(t *testing.T) {
 		"a time instead of at once": {nil, &at, ErrOtherSchedule},
 	} {
 		store := &fakeStore{saved: Campaign{Version: 1, ApprovedAt: &at, ScheduledAt: tt.saved}}
-		_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, ScheduledAt: tt.again})
+		_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, ScheduledAt: tt.again})
 		if !errors.Is(err, tt.wantErr) || store.changes != 0 {
 			t.Errorf("%s: got error %v and %d changes, want %v", name, err, store.changes, tt.wantErr)
 		}
+	}
+}
+
+func TestSendingToEveryoneMustBeAccepted(t *testing.T) {
+	ankara := segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}}
+	tests := []struct {
+		name     string
+		rule     segment.Rule
+		accepted bool
+		want     error
+	}{
+		{"everyone, not accepted", segment.Rule{}, false, ErrEveryoneNotAccepted},
+		{"everyone, accepted", segment.Rule{}, true, nil},
+		{"some customers", ankara, false, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: tt.rule, Texts: validTexts}}}
+			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: tt.accepted})
+			if !errors.Is(err, tt.want) {
+				t.Errorf("got error %v, want %v", err, tt.want)
+			}
+			if approved := store.changes > 0; approved != (tt.want == nil) {
+				t.Errorf("approved: %v", approved)
+			}
+		})
 	}
 }

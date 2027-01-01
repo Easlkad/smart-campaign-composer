@@ -105,6 +105,7 @@ func TestCampaignErrors(t *testing.T) {
 		{campaign.ErrOtherSchedule, http.StatusConflict, "other_schedule"},
 		{campaign.ErrInvalidSchedule, http.StatusUnprocessableEntity, "invalid_schedule"},
 		{campaign.ErrGapsNotAccepted, http.StatusUnprocessableEntity, "gaps_not_accepted"},
+		{campaign.ErrEveryoneNotAccepted, http.StatusUnprocessableEntity, "everyone_not_accepted"},
 		{&campaign.MissingTextsError{Languages: []string{"en"}}, http.StatusUnprocessableEntity, "missing_texts"},
 		{&campaign.OutdatedTextsError{Texts: []string{"tr.a"}}, http.StatusUnprocessableEntity, "outdated_texts"},
 		{&campaign.MissingVariantError{Languages: []string{"en"}}, http.StatusUnprocessableEntity, "missing_variant"},

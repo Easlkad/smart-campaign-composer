@@ -40,6 +40,10 @@ const gapsAccepted = ref(false)
 // What was accepted for the old rule says nothing about an edited one.
 watch(() => props.gaps, () => (gapsAccepted.value = false))
 
+const selectsEveryone = computed(() => props.rule.conditions.length === 0)
+const everyoneAccepted = ref(false)
+watch(selectsEveryone, () => (everyoneAccepted.value = false))
+
 const fallbacksAccepted = ref<string[]>([])
 const recipients = computed(() =>
   assignTexts(props.audience, props.mainLanguage, props.textLanguages, fallbacksAccepted.value),
@@ -55,6 +59,7 @@ watch(() => missingLanguages.value.join(), () => (fallbacksAccepted.value = []))
 const mustDecide = computed(
   () =>
     (props.gaps.length > 0 && !gapsAccepted.value) ||
+    (selectsEveryone.value && !everyoneAccepted.value) ||
     recipients.value.some((group) => group.gets === undefined) ||
     props.missingVariants.length > 0,
 )
@@ -81,7 +86,7 @@ function approve() {
   startProblem.value = start.value === undefined ? undefined : findStartProblem(start.value, Date.now())
   if (startProblem.value === undefined) {
     const scheduledAt = start.value === undefined ? null : new Date(fromTurkeyClock(start.value)).toISOString()
-    emit('approve', { gapsAccepted: gapsAccepted.value, fallbacksAccepted: fallbacksAccepted.value, scheduledAt })
+    emit('approve', { gapsAccepted: gapsAccepted.value, everyoneAccepted: everyoneAccepted.value, fallbacksAccepted: fallbacksAccepted.value, scheduledAt })
   }
 }
 
@@ -148,6 +153,16 @@ const status = computed(() => explanations[props.readiness])
         <label>
           <input v-model="gapsAccepted" type="checkbox" />
           Bunu gördüm, bu kitleye gönderilmesini kabul ediyorum.
+        </label>
+      </div>
+      <div v-if="selectsEveryone" class="notice notice-warning gaps">
+        <p>
+          Hedef kitlede hiç koşul yok: kampanya, izni olan <strong>bütün müşterilere</strong> gider. Brief’te bir koşul yazdıysanız hedef
+          kitleyi düzenleyin.
+        </p>
+        <label>
+          <input v-model="everyoneAccepted" type="checkbox" />
+          Evet, herkese gönderilsin.
         </label>
       </div>
       <StartPicker v-model="start" />

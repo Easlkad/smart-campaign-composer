@@ -137,7 +137,7 @@ test('a failed approval can be repeated', async () => {
   const campaign = newCampaign()
   await campaign.create(origin, draft('a'))
   server.offline = true
-  await campaign.approve({ gapsAccepted: true, fallbacksAccepted: ['en'], scheduledAt: '2027-01-02T07:00:00.000Z' })
+  await campaign.approve({ gapsAccepted: true, everyoneAccepted: true, fallbacksAccepted: ['en'], scheduledAt: '2027-01-02T07:00:00.000Z' })
   assert.equal(campaign.approved.value, false)
 
   server.offline = false

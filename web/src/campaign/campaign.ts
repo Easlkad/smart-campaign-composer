@@ -23,6 +23,8 @@ export interface Draft {
 /** What the marketer decides at the approval. */
 export interface Decision {
   gapsAccepted: boolean
+  /** Whether a rule without conditions is meant. */
+  everyoneAccepted: boolean
   /** Languages whose missing text may be replaced by the main one. */
   fallbacksAccepted: string[]
   scheduledAt: string | null

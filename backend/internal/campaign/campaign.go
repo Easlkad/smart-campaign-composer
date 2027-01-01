@@ -11,15 +11,16 @@ import (
 )
 
 var (
-	ErrNotFound        = errors.New("the campaign does not exist")
-	ErrVersionConflict = errors.New("the campaign has changed since it was read")
-	ErrAlreadyApproved = errors.New("the campaign is already approved")
-	ErrInvalidContent  = errors.New("the content has problems")
-	ErrNoRecipients    = errors.New("nobody in the segment may be contacted")
-	ErrGapsNotAccepted = errors.New("parts of the brief are not covered, which must be accepted first")
-	ErrInvalidSchedule = errors.New("the start must be in the future and at most 30 days away")
-	ErrOtherSchedule   = errors.New("the campaign is already approved for another time")
-	ErrUnclearSegment  = errors.New("the brief was not understood, so the rule selects everyone by accident")
+	ErrNotFound            = errors.New("the campaign does not exist")
+	ErrVersionConflict     = errors.New("the campaign has changed since it was read")
+	ErrAlreadyApproved     = errors.New("the campaign is already approved")
+	ErrInvalidContent      = errors.New("the content has problems")
+	ErrNoRecipients        = errors.New("nobody in the segment may be contacted")
+	ErrGapsNotAccepted     = errors.New("parts of the brief are not covered, which must be accepted first")
+	ErrEveryoneNotAccepted = errors.New("the rule selects every customer, which must be accepted first")
+	ErrInvalidSchedule     = errors.New("the start must be in the future and at most 30 days away")
+	ErrOtherSchedule       = errors.New("the campaign is already approved for another time")
+	ErrUnclearSegment      = errors.New("the brief was not understood, so the rule selects everyone by accident")
 )
 
 // Draft is the part of a campaign that can change until the approval.

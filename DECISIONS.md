@@ -299,6 +299,8 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 
 **Sınır:** Etki, modelin bildirdiği nedene ve koşula dayanır. Model bunları yanlış bildirirse açıklama da yanlış olur. Kaç kişinin fazladan seçildiği hesaplanamaz, çünkü eksik bilgi veride yoktur.
 
+**Herkese gönderim ayrıca onaylanır:** Kuralda hiç koşul yoksa pazarlamacı "Evet, herkese gönderilsin" demeden onaylayamaz; backend de `422 everyone_not_accepted` döner. "Tüm müşterilere" diyen brief için bu bir tık fazladır. Karşılığında modelin koşulları fark etmeden kaybettiği durum yakalanır: denenen bir prompt, "elektronik, giyim veya kozmetik alanlara" için uyarısız boş kural yazdı ([ölçüm](docs/claude-api/rule-shapes.md)). Modele "herkes mi?" diye sordurmak bunu her seferinde yakalamadı. Kabul ayrıca saklanmaz, çünkü koşulsuz ve onaylı bir kampanya ancak böyle oluşabilir. "En az 0 gündür üye" gibi herkesi seçen ama koşulu olan kurallar yakalanmaz; o koşulu ekranda görmek mümkündür.
+
 **VE/VEYA ağacına geçilirse** yön hesabı ağaca göre yeniden yazılmalı; açık onay ve ekran aynı kalır.
 
 ## 23. Hedef kitle kuralını elle düzenleme

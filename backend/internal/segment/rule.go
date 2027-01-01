@@ -12,6 +12,9 @@ type Rule struct {
 	Conditions []Condition
 }
 
+// SelectsEveryone reports whether the rule leaves nobody out.
+func (r Rule) SelectsEveryone() bool { return len(r.Conditions) == 0 }
+
 // Equal reports whether both rules say the same. The order does not matter,
 // because a customer has to meet every condition.
 func (r Rule) Equal(other Rule) bool { return slices.Equal(r.canonical(), other.canonical()) }
