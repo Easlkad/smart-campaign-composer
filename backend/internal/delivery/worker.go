@@ -13,7 +13,8 @@ import (
 // Queue holds the messages of approved campaigns.
 type Queue interface {
 	// Prepare writes the messages for some recipients of an approved campaign.
-	// No messages mean that nobody is left for now.
+	// No messages mean that nobody is left for now. A *PartError means that the
+	// next recipients can be tried right away.
 	Prepare(ctx context.Context) (Prepared, error)
 	// HasDue says whether there is anything to claim.
 	HasDue(ctx context.Context, channel Channel) (bool, error)
@@ -246,13 +247,28 @@ func (w *Worker) report(ctx context.Context, channel Channel, outcome Outcome) {
 func (w *Worker) prepareRegularly(ctx context.Context) {
 	for ctx.Err() == nil {
 		prepared, err := w.prepare(ctx)
-		if err != nil && ctx.Err() == nil {
+		broken, isBroken := errors.AsType[*PartError](err)
+		switch {
+		case isBroken:
+			w.logBrokenPart(ctx, broken)
+			// The short pause also limits the log when every part fails.
+			sleep(ctx, prepareInterval)
+		case err != nil && ctx.Err() == nil:
 			w.logger.ErrorContext(ctx, "cannot prepare messages", "error", err)
 			sleep(ctx, errorPause)
-		} else if prepared.Messages == 0 {
+		case prepared.Messages == 0:
 			sleep(ctx, prepareInterval)
 		}
 	}
+}
+
+func (w *Worker) logBrokenPart(ctx context.Context, broken *PartError) {
+	level, text := slog.LevelWarn, "some recipients are tried again later"
+	if broken.SetAside > 0 {
+		level, text = slog.LevelError, "some recipients were set aside"
+	}
+	w.logger.Log(ctx, level, text, "campaign_id", broken.CampaignID, "part_id", broken.PartID,
+		"failures", broken.Failures, "set_aside", broken.SetAside, "error", broken.Cause)
 }
 
 func (w *Worker) prepare(ctx context.Context) (Prepared, error) {

@@ -25,6 +25,12 @@ groups:
         annotations:
           summary: "Mesajlar hazırlanamıyor: {{ $value }} mesaj bekliyor, dakikalardır hiçbiri yazılmadı."
 
+      - alert: RecipientsSetAside
+        expr: sum(campaign_queue_messages{state="set_aside"}) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} mesaj hazırlanamadı ve ayrıldı. Nedeni recipient_parts.last_error sütununda."
+
       - alert: NoWorker
         # A stopped container disappears from the DNS, so it has no "up" at all.
         expr: absent(up{job="worker"} == 1)

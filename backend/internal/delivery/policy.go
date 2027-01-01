@@ -78,6 +78,8 @@ const (
 	ReasonLeftSegment     = "left_segment"
 	ReasonWorkerLost      = "worker_lost"
 	ReasonCampaignStopped = "campaign_stopped"
+	// ReasonNotPrepared belongs to recipients who have no message at all.
+	ReasonNotPrepared = "not_prepared"
 )
 
 // DoubtfulReasons mean that an attempt may have delivered the message.
@@ -137,14 +139,17 @@ func retry(message Message, outcome Outcome, result Result, maxTime time.Duratio
 		return Result{Status: Failed, Reason: ReasonRetriedTooLong, UsedAttempt: result.UsedAttempt}
 	}
 	result.Status = Pending
-	result.RetryIn = max(withJitter(backoff(message.Claims)), outcome.RetryAfter)
+	result.RetryIn = max(RetryPause(message.Claims), outcome.RetryAfter)
 	return result
 }
 
-// backoff doubles the pause with every claim: 1s, 2s, 4s and so on.
-func backoff(claims int) time.Duration {
+// RetryPause is the time to wait after the given number of attempts.
+func RetryPause(attempts int) time.Duration { return withJitter(backoff(attempts)) }
+
+// backoff doubles the pause with every attempt: 1s, 2s, 4s and so on.
+func backoff(attempts int) time.Duration {
 	pause := firstRetry
-	for range claims - 1 {
+	for range attempts - 1 {
 		pause *= 2
 		if pause >= longestRetry {
 			return longestRetry

@@ -79,7 +79,7 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, error) {
 	const query = `
 		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, c.declined, ` + hasStarted + `,
-			count.all_messages + unprepared.size, count.waiting + unprepared.size, count.sent
+			count.all_messages + unprepared.size, count.waiting + unprepared.open, count.sent
 		FROM (SELECT * FROM campaigns ORDER BY id DESC LIMIT $1) c
 		CROSS JOIN LATERAL (
 			SELECT
@@ -88,7 +88,10 @@ func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, er
 				count(*) FILTER (WHERE status = 'sent') AS sent
 			FROM messages WHERE campaign_id = c.id
 		) count
-		CROSS JOIN LATERAL (SELECT coalesce(sum(size), 0) AS size FROM recipient_parts WHERE campaign_id = c.id) unprepared
+		CROSS JOIN LATERAL (
+			SELECT coalesce(sum(size), 0) AS size, coalesce(sum(size) FILTER (WHERE set_aside_at IS NULL), 0) AS open
+			FROM recipient_parts WHERE campaign_id = c.id
+		) unprepared
 		ORDER BY c.id DESC`
 
 	rows, err := c.pool.Query(ctx, query, limit)

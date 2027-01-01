@@ -87,6 +87,8 @@ Eski sorgunun yavaşlığı her zaman görülmez: istatistikler güncelken 0,5 m
 
 Öldürülen worker hiçbir mesajı kaybettirmedi: her turda 500.000 mesajın hepsinin sonucu var. Eski sürümün 19,7 saniyesi, ölen worker'ın elindeki mesajların süresinin dolmasını beklemesidir; yeni sürümde worker'ın elinde mesaj yokken öldürüldü, yani bu satır bir kazanç göstermez.
 
+Bozuk parçaların ayrılması (#40) eklendikten sonra aynı deneme yeniden koştu: onay 1,1-1,2 saniye, hazırlık 7,7 / 7,6 / 14,3 saniye, iki kez giden 0. Hız değişmedi.
+
 Aynı değişiklik, aşağıdaki 1 milyon mesajlık denemede iki dilli onayı ortalama 23,4 saniyeden 2,5'e, A/B testli onayı 23,1'den 3,4'e indirdi.
 
 ## Onayın süresi

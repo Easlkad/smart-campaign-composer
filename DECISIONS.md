@@ -584,6 +584,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 |---|---|
 | `SendingStalled` | Bir kanalda zamanı gelmiş mesaj var, ama 2 dakikadır hiçbiri sonuçlanmıyor ve bu 1 dakika sürüyor |
 | `PreparationStalled` | Onaylanan kampanyada hazırlanacak mesaj var, ama 2 dakikadır hiçbiri yazılmıyor ve bu 1 dakika sürüyor |
+| `RecipientsSetAside` | Mesajı hazırlanamayıp ayrılan kişi var |
 | `NoWorker` | 1 dakikadır hiçbir worker metrik vermiyor |
 | `QueueUnreadable` | 1 dakikadır kuyruk okunamıyor: API kapalı veya veritabanına ulaşamıyor |
 | `ChannelKeepsStopping` | Circuit breaker bir kanalı 10 dakikada en az 5 kez durdurdu |
@@ -705,4 +706,30 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Toplam iş azalmadı, arka plana geçti: 500 bin mesajın hazırlanması 2 worker'la yaklaşık 8 saniye.
 - Çalışan worker yoksa onay yine hemen döner, ama mesajlar hazırlanmaz. `NoWorker` ve `PreparationStalled` alarmları bunun içindir.
 - Listedeki kişilerde yabancı anahtar yoktur. Hazırlıktan önce silinen müşteri atlanır ve toplam o kadar azalır.
-- Sürekli hata veren bir parça sıranın başında kalıp diğerlerini bekletir. Bilerek bozulan bir parçayla denendi: `PreparationStalled` 168 saniyede çaldı ([kanıt](docs/monitoring/README.md)), ama parça silinene kadar sonraki kampanya da bekledi.
+- Hata veren parça diğerlerini bekletmez (#40).
+
+## 40. Hazırlanamayan parça: bekle, ayıkla, ayır
+
+**Sorun:** Tek bozuk parça sıranın başında kalıyor ve hazırlığı **bütün kampanyalar** için durduruyordu. Denemede arkasındaki kampanyaya 5 dakika boyunca hiç mesaj yazılmadı.
+
+**Karar:** Hata veren parça geri çekilir, sıradaki parça hemen denenir. Bekleme her hatada ikiye katlanır (1, 2, 4... en fazla 60 sn, ±%20 rastgele). Deneme sayısı hatanın türüne göre sınırlıdır:
+
+| Hata | Kaç deneme | Sonra |
+|---|---|---|
+| Verinin kendisi (Postgres sınıf 22 ve 23: geçersiz değer, bozulan kural) | 3 | sorunlu kişiler ayıklanır |
+| Diğerleri (zaman aşımı, kilit, disk) | 65, yaklaşık 1 saat | parçanın tamamı ayrılır |
+
+**Ayıklama:** Bir kişi yüzünden 999 kişi mesajsız kalmasın diye parça ikiye bölünerek aranır. Sağlam kişilerin mesajları yazılır, yalnızca sorunlular ayrılır. Hepsi tek transaction'dır. Arama 100 adımla sınırlıdır: o kadar çok kişi hata veriyorsa sorun kişilerde değildir ve kalanlar denenmeden ayrılır.
+
+**Ayrılanlar görünür:** Panelde "Başarısız" altında nedeniyle yazar, kampanya onları beklemeden biter. `RecipientsSetAside` alarmı çalar. Hatanın metni `recipient_parts.last_error` sütunundadır; içinde değer bulunabilen ayrıntı kısmı saklanmaz.
+
+**Onarınca geri almak:** `UPDATE recipient_parts SET set_aside_at = NULL, failures = 0, retry_at = now()`. Ekranı yoktur, bilerek elle yapılır.
+
+**Sayılmayan hatalar:** Worker kapanırken yarım kalan iş ve veritabanına hiç ulaşılamaması parçanın suçu değildir, deneme hakkı düşmez.
+
+**Alternatifler:**
+- Yalnızca beklemek: diğerleri kurtulur, ama bozuk parça sonsuza kadar denenir ve kampanya hiç bitmez.
+- Bütün parçayı ayırmak: daha az kod, ama bir kişi için 999 kişi mesajsız kalır.
+- Her kampanyaya ayrı worker: kampanya sayısı kadar bağlantı ister, sorunlu kampanyanın kendisini yine kurtarmaz.
+
+**Bedeli:** Dört sütun ve ayıklama kodu. Migration geri alınacaksa ve bozuk parça varsa geri alma durur; kimse kaybolmaz, ama parça önce elle düzeltilmelidir.

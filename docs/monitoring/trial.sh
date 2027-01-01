@@ -9,7 +9,7 @@ export WEB_PORT=$base API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGR
 # The key is wrong on purpose: Claude refuses it, which costs nothing.
 export ANTHROPIC_API_KEY=; [ "$name" = provider ] && export ANTHROPIC_API_KEY=not-a-real-key
 api=http://127.0.0.1:$API_PORT; prom=http://127.0.0.1:$PROMETHEUS_PORT
-docker compose up -d --wait >"/tmp/$COMPOSE_PROJECT_NAME.log" 2>&1; echo "up exit $?"
+docker compose up -d --build --wait >"/tmp/$COMPOSE_PROJECT_NAME.log" 2>&1; echo "up exit $?"
 
 began=$(date +%s); at() { echo "$(( $(date +%s)-began ))s: $*"; }
 sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
@@ -59,16 +59,26 @@ services)
   docker compose pause postgres >/dev/null 2>&1; at "the database is frozen"; fires QueueUnreadable
   docker compose unpause postgres >/dev/null 2>&1; at "the database is back"; ends QueueUnreadable ;;
 prepare)
+  parts() { sql "SELECT count(*) || ' parts, set aside: ' || count(set_aside_at) || ', last error: ' || coalesce(max(last_error), '-') FROM recipient_parts"; }
   approve '{"type":"city","cities":["Ankara"]}'; sleep 15
-  at "a healthy campaign is prepared, left: $(sql "SELECT count(*) FROM recipient_parts") parts, alerts: $(alerts 'pending|firing')"
+  at "a healthy campaign is prepared: $(parts), alerts: $(alerts 'pending|firing')"
   # The same person twice breaks the unique key of the messages every time.
   sql "INSERT INTO recipient_parts (campaign_id, channel, language, variant, position, customer_ids)
     SELECT campaign_id, 'sms', 'tr', 'a', -1, ARRAY[customer_id, customer_id] FROM messages LIMIT 1" >/dev/null
   began=$(date +%s); at "a broken part is the first in the queue"
-  approve '{"type":"city","cities":["Bursa"]}'
-  fires PreparationStalled; at "all alerts: $(alerts firing)"
-  echo "worker: $(docker compose logs worker --no-log-prefix 2>/dev/null | grep 'cannot prepare' | tail -1 | grep -o '"msg".*')"
-  sql "DELETE FROM recipient_parts WHERE position = -1" >/dev/null; at "the broken part is removed"; ends PreparationStalled
-  for _ in $(seq 60); do [ "$(left)$(sql "SELECT count(*) FROM recipient_parts")" = 00 ] && break; sleep 2; done
-  at "left: $(left) messages, $(sql "SELECT count(*) FROM recipient_parts") parts" ;;
+  approve '{"type":"city","cities":["Bursa"]}'; sleep 2
+  at "the next campaign: $(sql "SELECT count(*) || ' messages written' FROM messages WHERE campaign_id = (SELECT max(id::text)::uuid FROM campaigns)")"
+  fires RecipientsSetAside; at "$(parts); all alerts: $(alerts firing)"
+  docker compose logs worker --no-log-prefix 2>/dev/null | grep 'recipients' | grep -o '"level".*' | sed 's/"time":"[^"]*",//; s/"\(campaign\|part\)_id":"[^"]*",//g' | cut -c1-230
+  sql "DELETE FROM recipient_parts" >/dev/null; at "the part is removed"; ends RecipientsSetAside
+
+  # A forgotten transaction holds the messages, so nobody can write any.
+  docker compose exec -T postgres psql -U campaign -d campaign -c "BEGIN; LOCK TABLE messages IN SHARE ROW EXCLUSIVE MODE; SELECT pg_sleep(900)" >/dev/null 2>&1 </dev/null &
+  sleep 2; began=$(date +%s); at "the messages are locked"
+  approve '{"type":"city","cities":["Adana"]}'
+  fires PreparationStalled; at "$(parts), most failures of a part: $(sql "SELECT max(failures) FROM recipient_parts")"
+  sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query LIKE '%pg_sleep(900)%' AND pid <> pg_backend_pid()" >/dev/null; at "the lock is gone"
+  ends PreparationStalled
+  for _ in $(seq 60); do [ "$(sql "SELECT (SELECT count(*) FROM recipient_parts) + (SELECT count(*) FROM messages WHERE status IN ('pending','sending'))")" = 0 ] && break; sleep 2; done
+  at "left: $(left) messages and $(parts)" ;;
 esac

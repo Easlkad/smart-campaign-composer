@@ -5,6 +5,7 @@ const explanations: Record<string, string> = {
   no_consent: 'onaydan sonra iznini geri çekti',
   campaign_stopped: 'kampanya durdurulduğu için gönderilmedi',
   left_segment: 'artık hedef kitlede değil',
+  not_prepared: 'mesajı teknik bir hata nedeniyle hazırlanamadığı için gönderilmedi',
   rejected: 'sağlayıcı tarafından reddedildi',
   too_many_attempts: 'bütün denemelerde hata aldı',
   retried_too_long: 'denemeler çok uzun sürdüğü için gönderilemedi',

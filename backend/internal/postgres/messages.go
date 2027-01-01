@@ -278,16 +278,17 @@ func (m *Messages) changeAndCancel(ctx context.Context, update string, args ...a
 // Backlog describes the waiting messages of every channel.
 func (m *Messages) Backlog(ctx context.Context) (map[delivery.Channel]delivery.Backlog, error) {
 	const query = `
-		SELECT channel, sum(preparing), sum(due), sum(later), max(delay)
+		SELECT channel, sum(preparing), sum(set_aside), sum(due), sum(later), max(delay)
 		FROM (
-			SELECT channel, 0 AS preparing,
+			SELECT channel, 0 AS preparing, 0 AS set_aside,
 				count(*) FILTER (WHERE next_attempt_at <= now()) AS due,
 				count(*) FILTER (WHERE next_attempt_at > now()) AS later,
 				greatest(extract(epoch FROM now() - min(next_attempt_at)), 0)::float8 AS delay
 			FROM messages WHERE status = 'pending'
 			GROUP BY channel
 			UNION ALL
-			SELECT channel, size, 0, 0, 0 FROM recipient_parts
+			SELECT channel, CASE WHEN set_aside_at IS NULL THEN size ELSE 0 END, CASE WHEN set_aside_at IS NULL THEN 0 ELSE size END, 0, 0, 0
+			FROM recipient_parts
 		) waiting
 		GROUP BY channel`
 
@@ -300,11 +301,11 @@ func (m *Messages) Backlog(ctx context.Context) (map[delivery.Channel]delivery.B
 		return nil, fmt.Errorf("read backlog: %w", err)
 	}
 	var channel delivery.Channel
-	var unprepared, due, later int
+	var unprepared, setAside, due, later int
 	var delaySeconds float64
-	_, err = pgx.ForEachRow(rows, []any{&channel, &unprepared, &due, &later, &delaySeconds}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&channel, &unprepared, &setAside, &due, &later, &delaySeconds}, func() error {
 		backlogs[channel] = delivery.Backlog{
-			Preparing: unprepared, Due: due, Later: later, Delay: time.Duration(delaySeconds * float64(time.Second)),
+			Preparing: unprepared, SetAside: setAside, Due: due, Later: later, Delay: time.Duration(delaySeconds * float64(time.Second)),
 		}
 		return nil
 	})

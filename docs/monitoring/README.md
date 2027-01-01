@@ -24,9 +24,10 @@ Her satır ayrı ve geçici bir Docker ortamında bir kez koştu ([trial.sh](tri
 | Provider her mesajı `400` ile reddetti ([çıktı](rejects.txt)) | `ManyMessagesFail` | 41 sn |
 | İki worker da durduruldu ([çıktı](services.txt)) | `NoWorker` | 80 sn; worker'lar dönünce 8 sn |
 | Postgres donduruldu ([çıktı](services.txt)) | `QueueUnreadable` | 81 sn; Postgres dönünce 10 sn |
-| Sıranın başına, hazırlanamayan bozuk bir parça kondu ([çıktı](prepare.txt)) | `PreparationStalled` | 168 sn; parça silinince 10 sn |
+| Sıranın başına, hazırlanamayan bozuk bir parça kondu ([çıktı](prepare.txt)) | `RecipientsSetAside` | 14 sn; parça silinince 10 sn |
+| `messages` tablosu kilitlendi, hiçbir mesaj yazılamadı ([çıktı](prepare.txt)) | `PreparationStalled` | 159 sn; kilit kalkınca 8 sn |
 
-Son denemede öncesinde hazırlanan sağlıklı kampanya alarm çıkarmadı. Bozuk parça, arkasından onaylanan kampanyayı da bekletti; silinince o kampanyanın bütün mesajları sonuçlandı.
+Son iki satır aynı koşudandır; öncesinde hazırlanan sağlıklı kampanya alarm çıkarmadı. Bozuk parçanın arkasından onaylanan kampanyanın 568 mesajının hepsi 2 saniyede yazıldı; bozuk parçalar ayrılmadan önceki sürümde 5 dakika boyunca hiçbiri yazılmamıştı. Kilit sürerken kimse ayrılmadı ve kilit kalkınca bütün mesajlar sonuçlandı.
 
 Provider denemesi, `ChannelKeepsStopping` eşiği 3'ten 5 duruşa çıkarıldıktan sonra yeniden koştu: ilk koşuda alarm, sistemin kendi toparlayacağı kısa bir kesinti kadar sürede (16 sn) çalmıştı. Sağlıklı koşu ve reddetme denemesi, sayaçlar sıfırdan başlatıldıktan sonra yenilendi. Worker ve Postgres denemesi ikisinden de öncedir ve etkilenmez.
 

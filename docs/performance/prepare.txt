@@ -91,3 +91,48 @@ big: stop completed after 6.4 s
   skipped | campaign_stopped | 498412
   unknown | no_answer | 3
 sent: 7639, provider: {"delivered":7647,"delivered_twice":0,"repeated":90,"over_limit":0,"throttled":141,"failed":432,"rejected":90}
+
+# after broken parts are set aside (18th migration): the same trial again
+up exit 0
+## round 1
+big approved in 1.186648s, status 200
+small approved in 0.058648s, status 200
+  panel {"started":true,"sms":{"preparing":250000,"waiting":0,"sent":0 email {"preparing":250000,"waiting":0,"sent":0
+  panel {"started":true,"sms":{"preparing":216000,"waiting":33976,"sent":24 email {"preparing":215000,"waiting":34980,"sent":20
+  panel {"started":true,"sms":{"preparing":175000,"waiting":74930,"sent":70 email {"preparing":175000,"waiting":74939,"sent":61
+  panel {"started":true,"sms":{"preparing":133000,"waiting":116884,"sent":115 email {"preparing":133000,"waiting":116892,"sent":108
+big: last message written after 7.7 s, first sent after 1.4 s
+small: first sent after 0.6 s, finished after 12.9 s
+big: stop completed after 4.0 s
+  failed | rejected | 12
+  sent | - | 1303
+  skipped | campaign_stopped | 498684
+  unknown | no_answer | 1
+## round 2
+big approved in 1.088370s, status 200
+small approved in 0.062064s, status 200
+  panel {"started":true,"sms":{"preparing":249000,"waiting":1000,"sent":0 email {"preparing":248000,"waiting":2000,"sent":0
+  panel {"started":true,"sms":{"preparing":213000,"waiting":36976,"sent":24 email {"preparing":213000,"waiting":36976,"sent":22
+  panel {"started":true,"sms":{"preparing":175000,"waiting":74927,"sent":73 email {"preparing":174000,"waiting":75929,"sent":69
+  panel {"started":true,"sms":{"preparing":133000,"waiting":116877,"sent":122 email {"preparing":132000,"waiting":117882,"sent":116
+big: last message written after 7.6 s, first sent after 1.3 s
+small: first sent after 0.4 s, finished after 18.0 s
+big: stop completed after 3.9 s
+  failed | rejected | 17
+  sent | - | 2341
+  skipped | campaign_stopped | 497642
+## round 3
+big approved in 1.073951s, status 200
+small approved in 0.076227s, status 200
+killed a worker
+  panel {"started":true,"sms":{"preparing":245000,"waiting":5000,"sent":0 email {"preparing":245000,"waiting":5000,"sent":0
+  panel {"started":true,"sms":{"preparing":226000,"waiting":23973,"sent":27 email {"preparing":226000,"waiting":23974,"sent":26
+  panel {"started":true,"sms":{"preparing":206000,"waiting":43933,"sent":67 email {"preparing":206000,"waiting":43928,"sent":72
+  panel {"started":true,"sms":{"preparing":186000,"waiting":63887,"sent":113 email {"preparing":186000,"waiting":63881,"sent":119
+big: last message written after 14.3 s, first sent after 1.6 s
+small: first sent after 0.7 s, finished after 15.3 s
+big: stop completed after 7.4 s
+  failed | rejected | 18
+  sent | - | 1896
+  skipped | campaign_stopped | 498086
+sent: 8496, provider: {"delivered":8497,"delivered_twice":0,"repeated":72,"over_limit":0,"throttled":179,"failed":472,"rejected":70}

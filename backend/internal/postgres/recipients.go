@@ -7,7 +7,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"smart-campaign-composer/internal/campaign"
-	"smart-campaign-composer/internal/delivery"
 )
 
 // partSize keeps the work on one part short: about 20 ms.
@@ -58,38 +57,4 @@ func saveRecipients(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) 
 		return &campaign.MissingTextsError{Languages: []string{approved.Language}}
 	}
 	return nil
-}
-
-// prepareQuery removes a part and writes its messages in a single statement, so
-// after a crash the part is either still there or completely done. Every
-// campaign's first part goes before anybody's second one, and a small campaign
-// does not wait for a big one. The messages of a stopped campaign are closed
-// from the beginning. A customer who was deleted meanwhile is left out.
-const prepareQuery = `
-	WITH part AS (
-		DELETE FROM recipient_parts WHERE id = (
-			SELECT id FROM recipient_parts ORDER BY position, id LIMIT 1 FOR UPDATE SKIP LOCKED
-		) RETURNING *
-	), prepared AS (
-		INSERT INTO messages (campaign_id, customer_id, channel, language, variant, next_attempt_at, status, reason, finished_at)
-		SELECT part.campaign_id, customer.id, part.channel, part.language, part.variant,
-			coalesce(campaign.scheduled_at, campaign.approved_at),
-			CASE WHEN campaign.stopped_at IS NULL THEN 'pending' ELSE 'skipped' END,
-			CASE WHEN campaign.stopped_at IS NOT NULL THEN $1 END,
-			CASE WHEN campaign.stopped_at IS NOT NULL THEN now() END
-		FROM part
-		JOIN campaigns campaign ON campaign.id = part.campaign_id
-		CROSS JOIN LATERAL unnest(part.customer_ids) AS recipient (id)
-		JOIN customers customer ON customer.id = recipient.id
-		RETURNING status
-	)
-	SELECT count(*), count(*) FILTER (WHERE status = 'skipped') FROM prepared`
-
-func (m *Messages) Prepare(ctx context.Context) (delivery.Prepared, error) {
-	var prepared delivery.Prepared
-	err := m.pool.QueryRow(ctx, prepareQuery, delivery.ReasonCampaignStopped).Scan(&prepared.Messages, &prepared.Cancelled)
-	if err != nil {
-		return delivery.Prepared{}, fmt.Errorf("prepare messages: %w", err)
-	}
-	return prepared, nil
 }

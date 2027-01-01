@@ -70,6 +70,12 @@ func (q *fakeQueue) Finish(ctx context.Context, message Message, result Result) 
 
 func (q *fakeQueue) Recover(ctx context.Context, _ bool) (int, error) { return 0, q.waitIfStuck(ctx) }
 
+// Steps of Prepare that fail.
+const (
+	noDatabase = -1
+	brokenPart = -2
+)
+
 func (q *fakeQueue) Prepare(ctx context.Context) (Prepared, error) {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
@@ -78,8 +84,11 @@ func (q *fakeQueue) Prepare(ctx context.Context) (Prepared, error) {
 	}
 	messages := q.toPrepare[0]
 	q.toPrepare = q.toPrepare[1:]
-	if messages < 0 {
+	switch messages {
+	case noDatabase:
 		return Prepared{}, errors.New("no database")
+	case brokenPart:
+		return Prepared{}, &PartError{Cause: errors.New("wrong data")}
 	}
 	return Prepared{Messages: messages}, ctx.Err()
 }
@@ -329,8 +338,7 @@ func TestStoppedCampaignsAreCancelledStepByStep(t *testing.T) {
 
 func TestMessagesArePreparedPartByPart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		const failure = -1
-		queue := &fakeQueue{results: map[string]Result{}, toPrepare: []int{1000, 1000, 0, 7, failure, 5}}
+		queue := &fakeQueue{results: map[string]Result{}, toPrepare: []int{1000, 1000, 0, 7, noDatabase, 5}}
 		gate := fakeGate{reserved: new(atomic.Int32)}
 		worker := NewWorker(queue, &fakeProvider{}, gate, gate, Options{MessagesPerSecond: 100}, slog.New(slog.DiscardHandler))
 		ctx, cancel := context.WithTimeout(t.Context(), prepareInterval+errorPause/2)
@@ -345,6 +353,20 @@ func TestMessagesArePreparedPartByPart(t *testing.T) {
 		worker.Run(again)
 		if len(queue.toPrepare) != 0 {
 			t.Error("the worker does not go on after a failure")
+		}
+	})
+}
+
+func TestABrokenPartDoesNotStopTheOthers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue := &fakeQueue{results: map[string]Result{}, toPrepare: []int{brokenPart, 1000, brokenPart, 1000}}
+		gate := fakeGate{reserved: new(atomic.Int32)}
+		worker := NewWorker(queue, &fakeProvider{}, gate, gate, Options{MessagesPerSecond: 100}, slog.New(slog.DiscardHandler))
+		ctx, cancel := context.WithTimeout(t.Context(), 2*prepareInterval+prepareInterval/2)
+		defer cancel()
+		worker.Run(ctx)
+		if len(queue.toPrepare) != 0 {
+			t.Errorf("%d steps are left, want only a short pause after each broken part", len(queue.toPrepare))
 		}
 	})
 }

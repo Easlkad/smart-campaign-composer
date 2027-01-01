@@ -133,9 +133,12 @@ func TestACrashWhilePreparingLosesNobody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var messages, cancelled int
-	if err := tx.QueryRow(t.Context(), prepareQuery, delivery.ReasonCampaignStopped).Scan(&messages, &cancelled); err != nil || messages != 30 {
-		t.Fatalf("got %d messages, error %v, want 30", messages, err)
+	part, err := takePart(t.Context(), tx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prepared, err := writePart(t.Context(), tx, part); err != nil || prepared.Messages != 30 {
+		t.Fatalf("got %+v, error %v, want 30", prepared, err)
 	}
 	// Another worker passes over the part, and then the first one disappears.
 	if other := prepare(t, pool); other.Messages != 0 {

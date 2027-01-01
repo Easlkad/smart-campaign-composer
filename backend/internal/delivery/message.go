@@ -55,11 +55,27 @@ type Prepared struct {
 	Cancelled int
 }
 
+// PartError says that some recipients could not be turned into messages. The
+// others are not affected.
+type PartError struct {
+	PartID, CampaignID string
+	// Failures counts the attempts so far.
+	Failures int
+	// SetAside is how many people were given up. Zero means another attempt.
+	SetAside int
+	Cause    error
+}
+
+func (e *PartError) Error() string { return "prepare messages: " + e.Cause.Error() }
+func (e *PartError) Unwrap() error { return e.Cause }
+
 // Backlog describes the waiting messages of a channel.
 type Backlog struct {
 	// Preparing counts recipients whose message is still to be written.
 	Preparing int
-	Due       int
+	// SetAside counts recipients whose message could not be written.
+	SetAside int
+	Due      int
 	// Later counts messages of scheduled campaigns and pauses between retries.
 	Later int
 	// Delay is how long the oldest message is overdue.

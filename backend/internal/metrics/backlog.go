@@ -29,7 +29,7 @@ func RegisterBacklog(registry prometheus.Registerer, source BacklogSource) {
 	registry.MustRegister(&backlogCollector{
 		source: source,
 		waiting: prometheus.NewDesc(namespace+"_queue_messages",
-			"Messages that are waiting, because they are still to be written (preparing), it is not their turn (due) or not their time (later).",
+			"Messages that are waiting, because they are still to be written (preparing), could not be written (set_aside), it is not their turn (due) or not their time (later).",
 			[]string{"channel", "state"}, nil),
 		delay: prometheus.NewDesc(namespace+"_queue_delay_seconds",
 			"How long the oldest message is overdue.", []string{"channel"}, nil),
@@ -52,6 +52,7 @@ func (c *backlogCollector) Collect(metrics chan<- prometheus.Metric) {
 	}
 	for channel, backlog := range backlogs {
 		metrics <- prometheus.MustNewConstMetric(c.waiting, prometheus.GaugeValue, float64(backlog.Preparing), string(channel), "preparing")
+		metrics <- prometheus.MustNewConstMetric(c.waiting, prometheus.GaugeValue, float64(backlog.SetAside), string(channel), "set_aside")
 		metrics <- prometheus.MustNewConstMetric(c.waiting, prometheus.GaugeValue, float64(backlog.Due), string(channel), "due")
 		metrics <- prometheus.MustNewConstMetric(c.waiting, prometheus.GaugeValue, float64(backlog.Later), string(channel), "later")
 		metrics <- prometheus.MustNewConstMetric(c.delay, prometheus.GaugeValue, backlog.Delay.Seconds(), string(channel))

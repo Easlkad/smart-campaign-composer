@@ -71,6 +71,20 @@ tests:
           - exp_labels: {severity: critical}
             exp_annotations: {summary: "Mesajlar hazırlanamıyor: 3000 mesaj bekliyor, dakikalardır hiçbiri yazılmadı."}
 
+  - name: one recipient was set aside, the others go on
+    interval: 1m
+    input_series:
+      - {series: 'campaign_queue_messages{channel="sms",state="set_aside"}', values: "0 0 1x6"}
+      - {series: 'campaign_queue_messages{channel="sms",state="preparing"}', values: "0x8"}
+    alert_rule_test:
+      - {eval_time: 1m, alertname: RecipientsSetAside, exp_alerts: []}
+      - {eval_time: 5m, alertname: PreparationStalled, exp_alerts: []}
+      - eval_time: 3m
+        alertname: RecipientsSetAside
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "1 mesaj hazırlanamadı ve ayrıldı. Nedeni recipient_parts.last_error sütununda."}
+
   - name: nothing to send, or only later
     interval: 1m
     input_series:

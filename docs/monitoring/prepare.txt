@@ -1,12 +1,21 @@
 up exit 0
-0s: collected from:  api=1 worker=1 worker=1
-0s: approved, status 200
-15s: a healthy campaign is prepared, left: 0 parts, alerts: 
+4s: collected from:  api=1 worker=1 worker=1
+4s: approved, status 200
+19s: a healthy campaign is prepared: 0 parts, set aside: 0, last error: -, alerts:
 0s: a broken part is the first in the queue
 0s: approved, status 200
-168s: PreparationStalled fires: "Mesajlar hazırlanamıyor: 570 mesaj bekliyor, dakikalardır hiçbiri yazılmadı." 
-168s: all alerts: PreparationStalled 
-worker: "msg":"cannot prepare messages","error":"prepare messages: ERROR: duplicate key value violates unique constraint \"messages_campaign_id_customer_id_channel_key\" (SQLSTATE 23505)"}
-168s: the broken part is removed
-178s: PreparationStalled has ended
-179s: left: 0 messages, 0 parts
+2s: the next campaign: 568 messages written
+14s: RecipientsSetAside fires: "2 mesaj hazırlanamadı ve ayrıldı. Nedeni recipient_parts.last_error sütununda."
+14s: 1 parts, set aside: 1, last error: 23505: duplicate key value violates unique constraint "messages_campaign_id_customer_id_channel_key"; all alerts: RecipientsSetAside
+"level":"WARN","msg":"some recipients are tried again later","failures":1,"set_aside":0,"error":"ERROR: duplicate key value violates unique constraint \"messages_campaign_id_customer_id_channel_key\" (SQLSTATE 23505)"}
+"level":"WARN","msg":"some recipients are tried again later","failures":2,"set_aside":0,"error":"ERROR: duplicate key value violates unique constraint \"messages_campaign_id_customer_id_channel_key\" (SQLSTATE 23505)"}
+"level":"ERROR","msg":"some recipients were set aside","failures":3,"set_aside":2,"error":"ERROR: duplicate key value violates unique constraint \"messages_campaign_id_customer_id_channel_key\" (SQLSTATE 23505)"}
+14s: the part is removed
+24s: RecipientsSetAside has ended
+0s: the messages are locked
+0s: approved, status 200
+159s: PreparationStalled fires: "Mesajlar hazırlanamıyor: 345 mesaj bekliyor, dakikalardır hiçbiri yazılmadı."
+159s: 4 parts, set aside: 0, last error: timeout: context deadline exceeded, most failures of a part: 7
+159s: the lock is gone
+167s: PreparationStalled has ended
+187s: left: 0 messages and 0 parts, set aside: 0, last error: -

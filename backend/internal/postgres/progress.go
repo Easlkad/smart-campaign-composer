@@ -37,9 +37,10 @@ func (c *Campaigns) Progress(ctx context.Context, id string) (campaign.Progress,
 		FROM messages WHERE campaign_id = $1
 		GROUP BY channel, variant, status, reason
 		UNION ALL
-		SELECT channel, variant, '` + preparing + `', '', sum(size)
+		SELECT channel, variant, CASE WHEN set_aside_at IS NULL THEN '` + preparing + `' ELSE 'failed' END,
+			CASE WHEN set_aside_at IS NULL THEN '' ELSE '` + delivery.ReasonNotPrepared + `' END, sum(size)
 		FROM recipient_parts WHERE campaign_id = $1
-		GROUP BY channel, variant`
+		GROUP BY channel, variant, set_aside_at IS NULL`
 	rows, err := c.pool.Query(ctx, query, campaignID)
 	if err != nil {
 		return campaign.Progress{}, fmt.Errorf("count progress: %w", err)
