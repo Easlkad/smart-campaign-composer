@@ -40,20 +40,21 @@ type ExpectedGap struct {
 	Phrase string `json:"phrase"`
 	// Reason is empty when several are fine.
 	Reason segment.GapReason `json:"reason"`
-	// ReplacedBy is an index into the expected conditions.
+	// ReplacedBy is an index into the expected conditions, see segment.Gap.
 	ReplacedBy *int `json:"replaced_by"`
 }
 
 func (e *ExpectedSegment) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Conditions  json.RawMessage `json:"conditions"`
+		AnyOf       json.RawMessage `json:"any_of"`
 		Unsupported []ExpectedGap   `json:"unsupported"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
 	e.Unsupported = raw.Unsupported
-	return e.Rule.UnmarshalJSON(fmt.Appendf(nil, `{"conditions":%s}`, raw.Conditions))
+	return e.Rule.UnmarshalJSON(fmt.Appendf(nil, `{"conditions":%s,"any_of":%s}`, raw.Conditions, cmp.Or(string(raw.AnyOf), "null")))
 }
 
 // Verdict says what an answer would mean for the marketer.
@@ -78,7 +79,7 @@ func (c SegmentCase) judge(proposal compose.SegmentProposal, err error) Verdict 
 		return NoAnswer
 	}
 	for _, expected := range c.Accept {
-		if !sameRule(expected.Rule, proposal.Rule) || !expected.gapsAreIn(proposal) {
+		if !expected.Rule.Equal(proposal.Rule) || !expected.gapsAreIn(proposal) {
 			continue
 		}
 		if len(expected.Unsupported) == 0 && len(proposal.Unsupported) > 0 {
@@ -95,35 +96,12 @@ func (c SegmentCase) judge(proposal compose.SegmentProposal, err error) Verdict 
 	return Silent
 }
 
-// sameRule ignores the order of conditions and cities, which has no meaning.
-func sameRule(a, b segment.Rule) bool {
-	return slices.Equal(canonical(a), canonical(b))
-}
-
-func canonical(rule segment.Rule) []string {
-	conditions := []string{}
-	for _, condition := range rule.Conditions {
-		conditions = append(conditions, canonicalCondition(condition))
-	}
-	slices.Sort(conditions)
-	return conditions
-}
-
-func canonicalCondition(condition segment.Condition) string {
-	if city, ok := condition.(segment.City); ok {
-		city.Cities = slices.Sorted(slices.Values(city.Cities))
-		condition = city
-	}
-	encoded, _ := json.Marshal(condition)
-	return condition.Type() + string(encoded)
-}
-
 func (e ExpectedSegment) gapsAreIn(proposal compose.SegmentProposal) bool {
 	for _, expected := range e.Unsupported {
 		isReported := slices.ContainsFunc(proposal.Unsupported, func(gap segment.Gap) bool {
 			return turkish.ContainsFold(gap.Quote, expected.Phrase) &&
 				(expected.Reason == "" || expected.Reason == gap.Reason) &&
-				replacement(e.Rule, expected.ReplacedBy) == replacement(proposal.Rule, gap.ReplacedBy)
+				replacement(e.Rule, expected.ReplacedBy).Equal(replacement(proposal.Rule, gap.ReplacedBy))
 		})
 		if !isReported {
 			return false
@@ -132,9 +110,11 @@ func (e ExpectedSegment) gapsAreIn(proposal compose.SegmentProposal) bool {
 	return true
 }
 
-func replacement(rule segment.Rule, index *int) string {
+// replacement is a rule with only the condition that stands in for a gap, or
+// an empty one.
+func replacement(rule segment.Rule, index *int) segment.Rule {
 	if index == nil {
-		return ""
+		return segment.Rule{}
 	}
-	return canonicalCondition(rule.Conditions[*index])
+	return segment.Rule{Conditions: rule.Numbered()[*index : *index+1]}
 }

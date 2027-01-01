@@ -1,8 +1,9 @@
-import type { Condition, Range, Rule } from './rule.ts'
+import type { Condition, Group, Range, Rule } from './rule.ts'
 
 // The limits of backend/internal/segment/validate.go. The backend checks them
 // again; here they explain a mistake next to its field.
-export const maxConditions = 10
+/** Of the whole rule, with the conditions of its groups. */
+export const maxConditions = 20
 const maxDays = 3650
 const limits: Record<Exclude<Condition['type'], 'city'>, number> = {
   carts: 1000,
@@ -41,9 +42,9 @@ export function toForm(rule: Rule): ConditionForm[] {
   return rule.conditions.map(conditionToForm)
 }
 
-/** Expects a form without problems. */
-export function toRule(form: ConditionForm[]): Rule {
-  return { conditions: form.map(formToCondition) }
+/** Expects a form without problems. The form does not show the groups, so they are passed through. */
+export function toRule(form: ConditionForm[], groups: Group[] = []): Rule {
+  return { conditions: form.map(formToCondition), ...(groups.length > 0 && { any_of: groups }) }
 }
 
 /** Says what must be corrected in a condition, or nothing. */

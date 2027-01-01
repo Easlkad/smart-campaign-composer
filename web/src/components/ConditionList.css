@@ -1,0 +1,18 @@
+.condition {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.condition dt {
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 480px) {
+  .condition {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

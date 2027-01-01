@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	maxConditions = 10
+	maxConditions = 20 // Of the whole rule. Two separate "or"s have to be multiplied out.
 	maxDays       = 3650
 	maxCount      = 1_000
 	maxAmountTRY  = 10_000_000
@@ -23,12 +23,18 @@ type Vocabulary struct {
 // Validate returns a *validation.Error when the rule must not be used.
 func (r Rule) Validate(vocabulary Vocabulary) error {
 	v := &validator{vocabulary: vocabulary, path: "conditions"}
-	if len(r.Conditions) > maxConditions {
-		v.report("", "must have at most %d items", maxConditions)
+	if len(r.Numbered()) > maxConditions {
+		v.report("", "must have at most %d items, with those of the groups", maxConditions)
 	}
-	for i, condition := range r.Conditions {
-		v.path = fmt.Sprintf("conditions[%d]", i)
-		condition.validate(v)
+	v.checkConditions("conditions", r.Conditions)
+	for i, group := range r.AnyOf {
+		path := fmt.Sprintf("any_of[%d].conditions", i)
+		if len(group.Conditions) == 0 {
+			// Every customer meets an empty group, and with it the whole "or".
+			v.path = path
+			v.report("", "must not be empty")
+		}
+		v.checkConditions(path, group.Conditions)
 	}
 	return v.problems.Err()
 }
@@ -64,6 +70,13 @@ type validator struct {
 	vocabulary Vocabulary
 	path       string
 	problems   validation.Problems
+}
+
+func (v *validator) checkConditions(path string, conditions []Condition) {
+	for i, condition := range conditions {
+		v.path = fmt.Sprintf("%s[%d]", path, i)
+		condition.validate(v)
+	}
 }
 
 func (v *validator) report(field, format string, args ...any) {

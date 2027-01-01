@@ -3,11 +3,12 @@ import { computed } from 'vue'
 
 import type { SegmentProposal } from '../api/segments.ts'
 import { nameLanguage, planLanguages } from '../segment/languages.ts'
-import { describeCondition } from '../segment/describeCondition.ts'
 import { selectsEveryoneByAccident } from '../segment/obstacle.ts'
-import type { Rule } from '../segment/rule.ts'
+import { groupsOf, selectsEveryone, type Rule } from '../segment/rule.ts'
 import AudienceNumbers from './AudienceNumbers.vue'
+import ConditionList from './ConditionList.vue'
 import GapList from './GapList.vue'
+import GroupList from './GroupList.vue'
 import RuleEditor from './RuleEditor.vue'
 
 const props = defineProps<{
@@ -19,9 +20,9 @@ const props = defineProps<{
 }>()
 defineEmits<{ edit: []; apply: [rule: Rule]; cancel: [] }>()
 
-const conditions = computed(() => props.proposal.rule.conditions.map(describeCondition))
+const rule = computed(() => props.proposal.rule)
+const groups = computed(() => groupsOf(rule.value))
 const textLanguages = computed(() => planLanguages(props.proposal.audience, props.proposal.language).map(nameLanguage).join(', '))
-const selectsEveryone = computed(() => conditions.value.length === 0)
 </script>
 
 <template>
@@ -47,13 +48,14 @@ const selectsEveryone = computed(() => conditions.value.length === 0)
       @apply="(rule) => $emit('apply', rule)"
       @cancel="$emit('cancel')"
     />
-    <p v-else-if="selectsEveryone">Tüm müşteriler</p>
-    <dl v-else class="conditions">
-      <div v-for="condition in conditions" :key="condition.label + condition.value" class="condition">
-        <dt>{{ condition.label }}</dt>
-        <dd>{{ condition.value }}</dd>
-      </div>
-    </dl>
+    <p v-else-if="selectsEveryone(rule)">Tüm müşteriler</p>
+    <template v-else>
+      <ConditionList v-if="rule.conditions.length > 0" :conditions="rule.conditions" />
+      <template v-if="groups.length > 0">
+        <p>{{ rule.conditions.length > 0 ? 've ayrıca şunlardan en az birine uyanlar:' : 'Şunlardan en az birine uyanlar:' }}</p>
+        <GroupList :groups="groups" />
+      </template>
+    </template>
 
     <AudienceNumbers v-if="!editing" :audience="proposal.audience" />
     <p v-if="!editing && textLanguages" class="languages">

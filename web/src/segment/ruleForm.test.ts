@@ -20,6 +20,11 @@ test('a rule survives the form unchanged', () => {
   assert.deepEqual(form.map(findProblem), rule.conditions.map(() => undefined))
 })
 
+test('groups are not lost when the other conditions are edited', () => {
+  const groups = [{ conditions: [{ type: 'membership' as const, days: { max: 7 } }] }, { conditions: [{ type: 'city' as const, cities: ['Ankara'] }] }]
+  assert.deepEqual(toRule([], groups), { conditions: [], any_of: groups })
+})
+
 test('a bound that is hidden has no effect', () => {
   const form = { ...newCondition('orders'), min: 5, max: 2 }
   assert.deepEqual(toRule([{ ...form, comparison: 'at_most' }]).conditions[0], { type: 'orders', count: { max: 2 }, within_days: 30 })

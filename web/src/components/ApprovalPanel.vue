@@ -6,7 +6,7 @@ import type { Campaign, Decision } from '../campaign/campaign.ts'
 import { findStartProblem, fromTurkeyClock } from '../campaign/schedule.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
 import { assignTexts, nameLanguage, planLanguages } from '../segment/languages.ts'
-import type { Audience, Gap, Rule } from '../segment/rule.ts'
+import { selectsEveryone as hasNoConditions, type Audience, type Gap, type Rule } from '../segment/rule.ts'
 import { useVariantCounts } from '../content/useVariantCounts.ts'
 import { nameAngle, type Angle } from '../content/variants.ts'
 import { noticeId } from '../notices/noticeId.ts'
@@ -40,7 +40,7 @@ const gapsAccepted = ref(false)
 // What was accepted for the old rule says nothing about an edited one.
 watch(() => props.gaps, () => (gapsAccepted.value = false))
 
-const selectsEveryone = computed(() => props.rule.conditions.length === 0)
+const selectsEveryone = computed(() => hasNoConditions(props.rule))
 const everyoneAccepted = ref(false)
 watch(selectsEveryone, () => (everyoneAccepted.value = false))
 

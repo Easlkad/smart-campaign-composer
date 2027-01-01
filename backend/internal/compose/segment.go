@@ -89,7 +89,7 @@ func (c *SegmentComposer) Compose(ctx context.Context, brief string) (SegmentPro
 		}
 
 		var proposal SegmentProposal
-		proposal, problem = verifySegment(answer, vocabulary)
+		proposal, problem = verifySegment(answer, brief, vocabulary)
 		if problem == nil {
 			return proposal, nil
 		}
@@ -98,7 +98,7 @@ func (c *SegmentComposer) Compose(ctx context.Context, brief string) (SegmentPro
 	return SegmentProposal{}, fmt.Errorf("%w: %w", ErrUnusableAnswer, problem)
 }
 
-func verifySegment(answer []byte, vocabulary segment.Vocabulary) (SegmentProposal, error) {
+func verifySegment(answer []byte, brief string, vocabulary segment.Vocabulary) (SegmentProposal, error) {
 	decoder := json.NewDecoder(bytes.NewReader(answer))
 	decoder.DisallowUnknownFields()
 
@@ -124,7 +124,7 @@ func verifySegment(answer []byte, vocabulary segment.Vocabulary) (SegmentProposa
 	if err := rule.Validate(vocabulary); err != nil {
 		return SegmentProposal{}, err
 	}
-	gaps, err := segment.ResolveGaps(decoded.Unsupported, rule)
+	gaps, err := segment.ResolveGaps(decoded.Unsupported, rule, brief)
 	if err != nil {
 		return SegmentProposal{}, err
 	}

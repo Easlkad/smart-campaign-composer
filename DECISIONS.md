@@ -55,15 +55,21 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Bedeli:** Segment sorguları daha çok join içerir ve seed daha karmaşıktır.
 
-## 7. Segment kuralı: şimdilik düz koşul listesi
+## 7. Segment kuralı: ortak koşullar ve "veya" grupları
 
-**Karar:** Kural, hepsi VE ile bağlanan bir koşul listesidir. Bir koşulun içindeki liste VEYA anlamına gelir ("İstanbul veya Ankara"). Boş liste tüm müşterilerdir; alanın hiç gelmemesi ise hatadır.
+**Karar:** Kuralın iki parçası var. Müşteri `conditions` içindeki bütün koşullara uyar; `any_of` varsa ayrıca içindeki gruplardan en az birinin bütün koşullarına da uyar. Bir koşulun içindeki liste yine VEYA anlamına gelir ("İstanbul veya Ankara"). İkisi de boşsa kural tüm müşterilerdir; `conditions` alanının hiç gelmemesi ise hatadır.
 
-**Neden:** Doğrulaması, ekranda göstermesi ve düzenlemesi kolaydır; modelin hata payı düşüktür.
+**Neden:** İlk sürüm düz listeydi ve "Ankara'da yaşayan veya sepeti dolu olan" yazılamıyordu. Üç yapıyı aynı brief'lerle ölçtük ([ölçüm](docs/claude-api/rule-shapes.md)): "veya" brief'lerinde düz liste 0/42, gruplar son prompt ile 75/78 doğru.
 
-**Bedeli:** Farklı koşullar arasında VEYA yazılamaz: "İstanbul'da olanlar veya 3 kez alanlar".
+**Alternatifler:**
+- **İç içe ağaç:** ölçümde gruplardan belirgin biçimde iyi çıkmadı, ekranda göstermesi ve düzenlemesi daha zor.
+- **Düz listede kalmak:** "veya"da sessiz yanlışı yoktu, ama bu brief'lerin hepsini pazarlamacıya bırakıyordu.
 
-**Yeniden bakılacak:** Bileşik cümleler için iç içe VE/VEYA ağacı istiyoruz. Eval setine bu tür brief'ler girecek, iki yapıyı aynı setle karşılaştırıp karar vereceğiz. Koşul tipleri ve SQL karşılıkları ağaçta da aynen kullanılabilir.
+**Bedeli:**
+- Ölçümden önce koyduğumuz eşik harfiyen geçilmedi: 3 sessiz yanlış var, hepsi iki türlü okunabilen tek bir brief'te. Bunu bilerek kabul ettik. Karşılığında ekran gruplamayı açıkça yazar; okumadan onaylayan için koruma yoktur.
+- İki ayrı "veya" çarpılarak açılır ("A veya B" ve "C veya D" dört grup olur). Kuralın tamamında en fazla 20 koşul olabilir.
+
+**Eski kampanyalar:** Grupsuz kuralın JSON'u değişmedi, migration gerekmedi. Uygulama önceki sürüme döndürülürse gruplu bir kampanyayı okuyamaz ve hata verir; grupları görmezden gelip yanlış kitleye göndermez.
 
 ## 8. LLM: resmi SDK ve varsayılan olarak Haiku
 
@@ -288,9 +294,9 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 | Kısım tamamen çıkarıldı | genişler |
 | "Kitap alan" yerine "alışveriş yapan" (en az) | genişler |
 | "Kitap almayan" yerine "alışveriş yapmayan" (en fazla) | daralır |
-| "Veya"nın karşılanamaması, iki sınırlı aralık | belirsiz |
+| "Veya" içeren brief'te çıkarılan kısım, iki sınırlı aralık | belirsiz |
 
-**"Veya" neden belirsiz:** Kuralda iki taraftan biri kaldıysa kitle daralır, ikisi de çıktıysa genişler. İlk sürüm hep "genişledi" diyordu; hatayı eval seti gösterdi.
+**"Veya" neden belirsiz:** "Kadın veya Ankara'da yaşayan"dan "kadın" çıkarsa kitle daralır, "Ankara'daki kadın"dan çıkarsa genişler. Model kısmın hangisine ait olduğunu bildirmez. Bu yüzden brief'te "veya" (Türkçe, İngilizce, Almanca, Fransızca, İspanyolca) geçiyorsa yön söylenmez. Bedeli: "Ankara veya İzmir'deki kadınlar" gibi yönü belli brief'lerde de söylenmez; başka dildeki bir "veya" ise fark edilmez.
 
 **Alternatifler:**
 - Koşulu tamamen çıkaran prompt: başka koşul varsa kitleyi daha da genişletir.
@@ -300,8 +306,6 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 **Sınır:** Etki, modelin bildirdiği nedene ve koşula dayanır. Model bunları yanlış bildirirse açıklama da yanlış olur. Kaç kişinin fazladan seçildiği hesaplanamaz, çünkü eksik bilgi veride yoktur.
 
 **Herkese gönderim ayrıca onaylanır:** Kuralda hiç koşul yoksa pazarlamacı "Evet, herkese gönderilsin" demeden onaylayamaz; backend de `422 everyone_not_accepted` döner. "Tüm müşterilere" diyen brief için bu bir tık fazladır. Karşılığında modelin koşulları fark etmeden kaybettiği durum yakalanır: denenen bir prompt, "elektronik, giyim veya kozmetik alanlara" için uyarısız boş kural yazdı ([ölçüm](docs/claude-api/rule-shapes.md)). Modele "herkes mi?" diye sordurmak bunu her seferinde yakalamadı. Kabul ayrıca saklanmaz, çünkü koşulsuz ve onaylı bir kampanya ancak böyle oluşabilir. "En az 0 gündür üye" gibi herkesi seçen ama koşulu olan kurallar yakalanmaz; o koşulu ekranda görmek mümkündür.
-
-**VE/VEYA ağacına geçilirse** yön hesabı ağaca göre yeniden yazılmalı; açık onay ve ekran aynı kalır.
 
 ## 23. Hedef kitle kuralını elle düzenleme
 

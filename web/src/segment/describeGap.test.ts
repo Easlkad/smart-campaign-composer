@@ -27,6 +27,12 @@ test('a part that was replaced names the condition', () => {
   )
 })
 
+test('a part that was replaced in a group', () => {
+  const grouped: Rule = { conditions: rule.conditions.slice(0, 1), any_of: [{ conditions: [{ type: 'membership', days: { max: 7 } }] }, { conditions: rule.conditions.slice(1) }] }
+  const gap: Gap = { quote: 'kitap', reason: 'unknown_value', replaced_by: 2, effect: 'wider' }
+  assert.match(describeGap(gap, grouped).effect, /“Sipariş: son 60 günde en az 1 kez”/)
+})
+
 test('text that is no part of the audience', () => {
   assert.match(describe({ reason: 'instruction', effect: 'none' }), /değiştirmez/)
 })

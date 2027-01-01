@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -23,6 +24,8 @@ var (
 	genderWords = regexp.MustCompile(`(?i)(kadın|erkek)`)
 	period      = regexp.MustCompile(`(?i)(?:son|last) (\d{1,3}) (?:gün|days)`)
 	discount    = regexp.MustCompile(`%\s?(\d{1,2})|(\d{1,2})\s?%`)
+	// orWords join two sides, each with conditions of its own.
+	orWords = regexp.MustCompile(`(?i) (?:veya|ya da|or) `)
 	// languageWish says which language the messages should be in.
 	languageWish = regexp.MustCompile(`(?i)(mesaj|metin|sms)\p{L}* [^.]*([iİ]ngilizce|türkçe|almanca)[^.]*|\b(messages?|texts?|write)\b[^.]* in (english|turkish|german)\b`)
 	// englishWords are not found in a Turkish brief.
@@ -30,28 +33,9 @@ var (
 )
 
 func (Model) ProposeSegment(_ context.Context, request compose.SegmentRequest) ([]byte, error) {
-	words := splitWords(request.Brief)
-	withinDays := findPeriod(request.Brief)
-	category := ""
-	if categories := findKnown(words, request.Vocabulary.Categories); len(categories) > 0 {
-		category = categories[0]
-	}
-
-	conditions := []segment.Condition{}
-	if cities := findKnown(words, request.Vocabulary.Cities); len(cities) > 0 {
-		conditions = append(conditions, segment.City{Cities: cities})
-	}
-	if cartWords.MatchString(request.Brief) {
-		conditions = append(conditions, segment.Carts{
-			Count: segment.AtLeast(1), WithinDays: withinDays, Category: category,
-		})
-	}
-	if noOrderWords.MatchString(request.Brief) {
-		conditions = append(conditions, segment.Orders{Count: segment.AtMost(0), WithinDays: withinDays})
-	}
-
+	rule := findRule(request.Brief, request.Vocabulary)
 	unsupported := []segment.Gap{}
-	if len(conditions) == 0 && !everyoneWords.MatchString(request.Brief) {
+	if rule.SelectsEveryone() && !everyoneWords.MatchString(request.Brief) {
 		// No conditions means "everyone", which must never be a guess.
 		unsupported = append(unsupported, segment.Gap{Quote: request.Brief, Reason: segment.NotSelectable})
 	}
@@ -63,9 +47,50 @@ func (Model) ProposeSegment(_ context.Context, request compose.SegmentRequest) (
 	}
 	return json.Marshal(compose.SegmentProposal{
 		Language:    findLanguage(request.Brief),
-		Rule:        segment.Rule{Conditions: conditions},
+		Rule:        rule,
 		Unsupported: unsupported,
 	})
+}
+
+// findRule reads an "or" only when both of its sides have conditions. An "or"
+// before a city or a category continues a list: "Ankara or İzmir".
+func findRule(brief string, vocabulary segment.Vocabulary) segment.Rule {
+	sides := orWords.Split(brief, 2)
+	if len(sides) == 2 && !startsWithKnown(sides[1], vocabulary) {
+		first, second := findConditions(sides[0], vocabulary), findConditions(sides[1], vocabulary)
+		if len(first) > 0 && len(second) > 0 {
+			return segment.Rule{Conditions: []segment.Condition{}, AnyOf: []segment.Group{{Conditions: first}, {Conditions: second}}}
+		}
+	}
+	return segment.Rule{Conditions: findConditions(brief, vocabulary)}
+}
+
+func startsWithKnown(text string, vocabulary segment.Vocabulary) bool {
+	words := splitWords(text)
+	return len(words) > 0 && len(findKnown(words[:1], slices.Concat(vocabulary.Cities, vocabulary.Categories))) > 0
+}
+
+func findConditions(text string, vocabulary segment.Vocabulary) []segment.Condition {
+	words := splitWords(text)
+	withinDays := findPeriod(text)
+	category := ""
+	if categories := findKnown(words, vocabulary.Categories); len(categories) > 0 {
+		category = categories[0]
+	}
+
+	conditions := []segment.Condition{}
+	if cities := findKnown(words, vocabulary.Cities); len(cities) > 0 {
+		conditions = append(conditions, segment.City{Cities: cities})
+	}
+	if cartWords.MatchString(text) {
+		conditions = append(conditions, segment.Carts{
+			Count: segment.AtLeast(1), WithinDays: withinDays, Category: category,
+		})
+	}
+	if noOrderWords.MatchString(text) {
+		conditions = append(conditions, segment.Orders{Count: segment.AtMost(0), WithinDays: withinDays})
+	}
+	return conditions
 }
 
 func findLanguage(brief string) string {

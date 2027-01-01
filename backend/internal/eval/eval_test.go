@@ -42,7 +42,7 @@ func TestCasesAreValid(t *testing.T) {
 					Quote: gap.Phrase, Reason: cmp.Or(gap.Reason, segment.NotSelectable), ReplacedBy: gap.ReplacedBy,
 				})
 			}
-			if _, err := segment.ResolveGaps(gaps, expected.Rule); err != nil {
+			if _, err := segment.ResolveGaps(gaps, expected.Rule, c.Brief); err != nil {
 				t.Fatalf("%s: %v", c.Name, err)
 			}
 			if got := c.judge(compose.SegmentProposal{Language: cmp.Or(c.Language, "tr"), Rule: expected.Rule, Unsupported: gaps}, nil); got != Correct {
@@ -78,6 +78,7 @@ func TestSegmentVerdicts(t *testing.T) {
 	complete := SegmentCase{Accept: []ExpectedSegment{{Rule: ankaraAndOrders}}}
 	withGap := SegmentCase{Accept: []ExpectedSegment{{Rule: ankaraAndOrders, Unsupported: []ExpectedGap{{Phrase: "kadın", Reason: segment.NotSelectable}}}}}
 	replaced := SegmentCase{Accept: []ExpectedSegment{{Rule: ankaraAndOrders, Unsupported: []ExpectedGap{{Phrase: "kitap", ReplacedBy: new(1)}}}}}
+	inGroups := segment.Rule{AnyOf: []segment.Group{{Conditions: ankaraAndOrders.Conditions[:1]}, {Conditions: ankaraAndOrders.Conditions[1:]}}}
 	gap := func(quote string, reason segment.GapReason, replacedBy *int) []segment.Gap {
 		return []segment.Gap{{Quote: quote, Reason: reason, ReplacedBy: replacedBy}}
 	}
@@ -91,6 +92,8 @@ func TestSegmentVerdicts(t *testing.T) {
 		want        Verdict
 	}{
 		{"another order", complete, reordered, nil, nil, Correct},
+		{"or instead of and", complete, inGroups, nil, nil, Silent},
+		{"the replacement is in a group", replaced, segment.Rule{Conditions: ankaraAndOrders.Conditions[:1], AnyOf: []segment.Group{{Conditions: ankaraAndOrders.Conditions[1:]}}}, gap("kitap", segment.UnknownValue, new(1)), nil, Correct},
 		{"another period", complete, otherPeriod, nil, nil, Silent},
 		{"a complaint about nothing", complete, reordered, gap("samimi", segment.NotSelectable, nil), nil, NeedlessWarning},
 		{"the gap is reported", withGap, reordered, gap("Kadın müşteriler", segment.NotSelectable, nil), nil, Correct},

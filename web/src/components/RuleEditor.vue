@@ -5,12 +5,13 @@ import { errorMessage } from '../api/errorMessage.ts'
 import { getVocabulary } from '../api/segments.ts'
 import { formatNumber } from '../format.ts'
 import { conditionLabels } from '../segment/describeCondition.ts'
-import type { Audience, Condition, Rule, Vocabulary } from '../segment/rule.ts'
+import { groupsOf, type Audience, type Condition, type Rule, type Vocabulary } from '../segment/rule.ts'
 import { findProblem, maxConditions, newCondition, toForm, toRule } from '../segment/ruleForm.ts'
 import { describeChange } from '../segment/describeChange.ts'
 import { useAudiencePreview, type PreviewPhase } from '../segment/useAudiencePreview.ts'
 import AudienceNumbers from './AudienceNumbers.vue'
 import ConditionEditor from './ConditionEditor.vue'
+import GroupList from './GroupList.vue'
 
 const props = defineProps<{
   rule: Rule
@@ -27,13 +28,21 @@ const emit = defineEmits<{ apply: [rule: Rule]; cancel: [] }>()
 const types = Object.keys(conditionLabels) as Condition['type'][]
 
 const form = ref(toForm(props.rule))
+const groups = groupsOf(props.rule)
+const roomForConditions = maxConditions - groups.flatMap((group) => group.conditions).length
 const vocabulary = ref<Vocabulary>()
 const loadError = ref('')
 const problems = computed(() => form.value.map(findProblem))
-const edited = computed(() => (problems.value.every((problem) => problem === undefined) ? toRule(form.value) : undefined))
+const edited = computed(() => (problems.value.every((problem) => problem === undefined) ? toRule(form.value, groups) : undefined))
 const canApply = computed(() => !props.busy && vocabulary.value !== undefined && edited.value !== undefined)
 
 const { phase, audience: preview } = useAudiencePreview(() => edited.value, props.language, props.audience)
+const hint = computed(() => {
+  if (form.value.length > 0) {
+    return 'Müşteriler bütün koşullara uymalı.'
+  }
+  return groups.length > 0 ? 'Bütün gruplar için geçerli bir koşul yok.' : 'Koşul yokken bütün müşteriler seçilir.'
+})
 const previewStatus = computed(() => {
   const before = formatNumber(props.audience.total)
   const texts: Record<PreviewPhase, string> = {
@@ -70,9 +79,7 @@ function apply() {
       {{ loadError }} <button type="button" @click="loadVocabulary">Yeniden dene</button>
     </p>
     <template v-if="vocabulary">
-      <p class="hint">
-        {{ form.length === 0 ? 'Koşul yokken bütün müşteriler seçilir.' : 'Müşteriler bütün koşullara uymalı.' }}
-      </p>
+      <p class="hint">{{ hint }}</p>
       <ConditionEditor
         v-for="(condition, index) in form"
         :key="condition.id"
@@ -81,11 +88,16 @@ function apply() {
         :problem="problems[index]"
         @remove="form.splice(index, 1)"
       />
-      <div v-if="form.length < maxConditions" class="add" role="group" aria-label="Koşul ekle">
+      <div v-if="form.length < roomForConditions" class="add" role="group" aria-label="Koşul ekle">
         <button v-for="type in types" :key="type" class="secondary" type="button" @click="form.push(newCondition(type))">
           + {{ conditionLabels[type] }}
         </button>
       </div>
+      <template v-if="groups.length > 0">
+        <p>ve ayrıca şunlardan en az birine uyanlar:</p>
+        <GroupList :groups="groups" />
+        <p class="hint">“Veya” ile bağlanan gruplar henüz burada değiştirilemez. Değiştirmek için brief’i düzenleyip hedef kitleyi yeniden bulun.</p>
+      </template>
     </template>
 
     <div>

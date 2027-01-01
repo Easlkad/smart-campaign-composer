@@ -129,9 +129,7 @@ func TestProposeSegmentChecksTheStopReason(t *testing.T) {
 
 // The schema and the decoder are written separately and must not drift apart.
 func TestSchemaOffersOnlyKnownConditionTypes(t *testing.T) {
-	rule := segmentSchema(testVocabulary)["properties"].(schema)["rule"].(schema)
-	conditions := rule["properties"].(schema)["conditions"].(schema)
-	options := conditions["items"].(schema)["anyOf"].([]schema)
+	options := conditionSchema(testVocabulary)["anyOf"].([]schema)
 
 	for _, option := range options {
 		conditionType := option["properties"].(schema)["type"].(schema)["enum"].([]string)[0]
@@ -140,6 +138,17 @@ func TestSchemaOffersOnlyKnownConditionTypes(t *testing.T) {
 		if err != nil {
 			t.Errorf("the decoder does not accept %q: %v", conditionType, err)
 		}
+	}
+}
+
+// The model writes the fields in this order, see ruleSchema.
+func TestTheSchemaAsksForSharedConditionsFirst(t *testing.T) {
+	encoded, err := json.Marshal(ruleSchema()["properties"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(encoded), `{"conditions":`) || !strings.Contains(string(encoded), `"any_of":`) {
+		t.Errorf("got %s", encoded)
 	}
 }
 

@@ -37,7 +37,7 @@ func TestGapEffects(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// A claim about the effect must not survive.
 			gap := Gap{Quote: "x", Reason: tt.reason, ReplacedBy: tt.replacedBy, Effect: "harmless"}
-			got, err := ResolveGaps([]Gap{gap}, rule)
+			got, err := ResolveGaps([]Gap{gap}, rule, "brief")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -45,6 +45,45 @@ func TestGapEffects(t *testing.T) {
 				t.Errorf("got %s, want %s", got[0].Effect, tt.want)
 			}
 		})
+	}
+}
+
+// "Women or customers in Ankara" without the women are fewer customers, while
+// "women in Ankara" without "women" are more.
+func TestNothingIsClaimedAboutAPartOfAnOr(t *testing.T) {
+	ankara := Rule{Conditions: []Condition{City{Cities: []string{"Ankara"}}}}
+	gap := Gap{Quote: "kadın", Reason: NotSelectable}
+	for brief, want := range map[string]GapEffect{
+		"Ankara'daki kadın müşterilere":     Wider,
+		"Kadın veya Ankara'daki müşteriler": Unclear,
+		"KADIN YA DA ANKARA":                Unclear,
+		"Women or customers in Ankara":      Unclear,
+		"Women for Ankara":                  Wider,
+	} {
+		got, err := ResolveGaps([]Gap{gap}, ankara, brief)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got[0].Effect != want {
+			t.Errorf("%s: got %s, want %s", brief, got[0].Effect, want)
+		}
+	}
+}
+
+func TestAGapPointsIntoAGroup(t *testing.T) {
+	rule := Rule{Conditions: []Condition{City{Cities: []string{"Ankara"}}}, AnyOf: []Group{
+		{Conditions: []Condition{Membership{Days: AtMost(7)}}},
+		{Conditions: []Condition{Orders{Count: AtMost(0), WithinDays: 30}}},
+	}}
+	got, err := ResolveGaps([]Gap{{Quote: "kitap", Reason: UnknownValue, ReplacedBy: new(2)}}, rule, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Effect != Narrower {
+		t.Errorf("got %s, want the effect of the orders", got[0].Effect)
+	}
+	if _, err := ResolveGaps([]Gap{{Quote: "kitap", Reason: UnknownValue, ReplacedBy: new(3)}}, rule, ""); err == nil {
+		t.Error("a condition that does not exist was accepted")
 	}
 }
 
@@ -57,7 +96,7 @@ func TestInvalidGaps(t *testing.T) {
 		"negative condition": {Quote: "x", Reason: Alternative, ReplacedBy: new(-1)},
 	} {
 		var invalid *validation.Error
-		if _, err := ResolveGaps([]Gap{gap}, rule); !errors.As(err, &invalid) {
+		if _, err := ResolveGaps([]Gap{gap}, rule, ""); !errors.As(err, &invalid) {
 			t.Errorf("%s: got error %v", name, err)
 		}
 	}
@@ -91,7 +130,7 @@ func TestUncheckedGapsClaimNothing(t *testing.T) {
 	want := Gap{Quote: "kitap", Reason: UnknownValue, Effect: Unchecked}
 
 	// The edited rule no longer has the condition that the gap refers to.
-	got, err := ResolveGaps(UncheckGaps(before), Rule{})
+	got, err := ResolveGaps(UncheckGaps(before), Rule{}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

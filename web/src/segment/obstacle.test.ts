@@ -24,6 +24,11 @@ test('everyone is never selected by accident', () => {
   assert.equal(findObstacle(proposal([], [wish], 5000)), undefined, 'a wish for a language says nothing about the audience')
 })
 
+test('a rule with only groups selects somebody', () => {
+  const grouped = { ...proposal([], [gap], 5), rule: { conditions: [], any_of: [{ conditions: [city] }, { conditions: [city] }] } }
+  assert.equal(findObstacle(grouped), undefined)
+})
+
 test('an empty audience needs no message', () => {
   assert.match(findObstacle(proposal([city], [], 0)) ?? '', /kimse yok/)
   assert.match(findObstacle(proposal([city], [], 5, 0)) ?? '', /izni olan kimse yok/)

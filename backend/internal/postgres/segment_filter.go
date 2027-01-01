@@ -25,15 +25,34 @@ type segmentFilter struct {
 // notices a new order, while nobody drops out only because time has passed.
 func buildSegmentFilter(rule segment.Rule, asOf time.Time) (string, []any, error) {
 	filter := &segmentFilter{asOf: asOf}
-	expressions := []string{"true"}
-	for _, condition := range rule.Conditions {
-		expression, err := filter.condition(condition)
+	expression, err := filter.all(rule.Conditions)
+	if err != nil {
+		return "", nil, err
+	}
+	if len(rule.AnyOf) == 0 {
+		return expression, filter.args, nil
+	}
+	var groups []string
+	for _, group := range rule.AnyOf {
+		conditions, err := filter.all(group.Conditions)
 		if err != nil {
 			return "", nil, err
 		}
+		groups = append(groups, "("+conditions+")")
+	}
+	return expression + "\nAND (" + strings.Join(groups, "\nOR ") + ")", filter.args, nil
+}
+
+func (f *segmentFilter) all(conditions []segment.Condition) (string, error) {
+	expressions := []string{"true"}
+	for _, condition := range conditions {
+		expression, err := f.condition(condition)
+		if err != nil {
+			return "", err
+		}
 		expressions = append(expressions, expression)
 	}
-	return strings.Join(expressions, "\nAND "), filter.args, nil
+	return strings.Join(expressions, "\nAND "), nil
 }
 
 func (f *segmentFilter) condition(condition segment.Condition) (string, error) {

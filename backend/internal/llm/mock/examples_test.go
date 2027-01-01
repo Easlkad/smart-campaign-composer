@@ -21,6 +21,7 @@ func (seededVocabulary) Vocabulary(context.Context) (segment.Vocabulary, error) 
 func TestTheMockUnderstandsEveryExample(t *testing.T) {
 	type answer struct {
 		conditions []segment.Condition
+		groups     []segment.Group
 		gaps       []string
 	}
 	want := map[string]answer{
@@ -32,6 +33,10 @@ func TestTheMockUnderstandsEveryExample(t *testing.T) {
 		"Kategori ve iki şehir": {conditions: []segment.Condition{
 			segment.City{Cities: []string{"Ankara", "İzmir"}},
 			segment.Carts{Count: segment.AtLeast(1), WithinDays: 60, Category: "Ayakkabı"},
+		}},
+		"“Veya” ile iki grup": {conditions: []segment.Condition{}, groups: []segment.Group{
+			{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}},
+			{Conditions: []segment.Condition{segment.Carts{Count: segment.AtLeast(1), WithinDays: 30}}},
 		}},
 		"Herkese duyuru": {conditions: []segment.Condition{}},
 		"Karşılanamayan istek": {
@@ -48,7 +53,7 @@ func TestTheMockUnderstandsEveryExample(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			got := answer{conditions: proposal.Rule.Conditions}
+			got := answer{conditions: proposal.Rule.Conditions, groups: proposal.Rule.AnyOf}
 			for _, gap := range proposal.Unsupported {
 				got.gaps = append(got.gaps, gap.Quote)
 			}

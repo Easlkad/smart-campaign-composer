@@ -28,7 +28,7 @@ curl -N http://localhost:18081/content/compose \
   -d '{"brief":"Herkese %30 indirim duyur, samimi olsun","rule":{"conditions":[]},"language":"tr","main_language":"tr"}'
 ```
 
-- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe ve İngilizce kalıbı tanır, gerçek dil anlama yeteneği yoktur. Brief kutusunun altındaki 4 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
+- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe ve İngilizce kalıbı tanır, gerçek dil anlama yeteneği yoktur. Brief kutusunun altındaki 5 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
 - Gerçek Claude için `cp .env.example .env` yapıp `ANTHROPIC_API_KEY` değerini doldurun. Hangi modelin çalıştığını `GET /info` gösterir.
 - Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir. Bir kampanyanın baştan sona bir kez yazılması **en fazla 8 çağrıdır**, yani bir saate en az 25 kampanya sığar:
 
@@ -128,10 +128,11 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 **Bilerek kapsam dışı bırakılanlar**
 - **Giriş ve yetki yok.** Adrese ulaşan herkes bütün kampanyaları görür ve onaylayabilir; kimin onayladığı kaydedilmez. Bu yüzden portlar yalnızca `127.0.0.1`'e açılır.
 - **Gerçek SMS/email provider'ı yok.** Gönderim yalnızca mock provider'a yapılır.
-- **Kural yalnızca "ve" ile birleşir.** "Ankara'da yaşayan veya sepeti dolu olan" gibi bir brief karşılanamayan kısım olarak gösterilir ([#7](DECISIONS.md)).
+- **"Veya" grupları elle düzenlenemez.** Claude'un bulduğu gruplar gösterilir ve korunur, ama düzenleme ekranında yalnızca herkes için geçerli koşullar değişir ([#7](DECISIONS.md)).
 - **Grafana, alarm ve tracing yok.** Metrikler Prometheus biçiminde sunulur, toplayan bir servis kurulu değildir.
 
 **Bilinen sınırlar**
+- "İzmir'de yaşayan, 3 sipariş veren ya da 2 yıllık üye olan" gibi iki türlü okunabilen bir brief'te Claude sormaz, birini seçer. Ekranda yazan gruplamayı onaydan önce kontrol etmek gerekir ([ölçüm](docs/claude-api/rule-shapes.md)).
 - Bir kişi iki ayrı kampanyanın kitlesindeyse iki kampanyadan da mesaj alır. Tekrar koruması kampanya içindedir.
 - Kampanyalar aynı kuyruğu paylaşır; büyük bir kampanya, sonra onaylananı bekletir.
 - Provider tekrar anahtarını desteklemiyorsa cevabı kaybolan mesaj yeniden gönderilmez, "belirsiz" sayılır ([#16](DECISIONS.md)).

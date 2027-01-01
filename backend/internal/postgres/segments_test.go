@@ -118,6 +118,34 @@ func TestSegmentFilterSelectsTheRightCustomers(t *testing.T) {
 	}
 }
 
+func TestSegmentFilterJoinsGroupsByOr(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	group := func(conditions ...segment.Condition) segment.Group { return segment.Group{Conditions: conditions} }
+	istanbul, ankara := segment.City{Cities: []string{"İstanbul"}}, segment.City{Cities: []string{"Ankara"}}
+	newMember := segment.Membership{Days: segment.AtMost(30)}
+	bought := segment.Orders{Count: segment.AtLeast(1), WithinDays: 30}
+
+	tests := []struct {
+		name string
+		rule segment.Rule
+		want []string
+	}{
+		{"either side", segment.Rule{AnyOf: []segment.Group{group(ankara), group(newMember)}}, []string{"Ada", "Derya"}},
+		{"all conditions of a side", segment.Rule{AnyOf: []segment.Group{group(istanbul, bought), group(ankara, newMember)}}, []string{"Bora"}},
+		// Without brackets, Derya would be selected for her order alone.
+		{"a shared condition binds every side", segment.Rule{
+			Conditions: []segment.Condition{istanbul}, AnyOf: []segment.Group{group(newMember), group(bought)},
+		}, []string{"Ada", "Bora"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := selectFirstNames(t, pool, tt.rule, time.Now()); !slices.Equal(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 // Fifteen days ago, Cem's cart was 25 days old. Ada, Bora and Derya have
 // been active since then.
 func TestSegmentFilterCountsPeriodsFromAGivenMoment(t *testing.T) {

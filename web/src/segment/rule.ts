@@ -18,9 +18,32 @@ export type Condition =
   | { type: 'total_spent'; amount_try: Range; within_days: number }
   | { type: 'membership'; days: Range }
 
-/** A customer must meet every condition. An empty list selects everyone. */
+/**
+ * A customer must meet every condition and, if there are groups, also at least
+ * one of the groups. Without both, everyone is selected.
+ */
 export interface Rule {
   conditions: Condition[]
+  /** Missing when the rule has no "or". */
+  any_of?: Group[]
+}
+
+/** One side of an "or". A customer must meet all of its conditions. */
+export interface Group {
+  conditions: Condition[]
+}
+
+export function selectsEveryone(rule: Rule): boolean {
+  return rule.conditions.length === 0 && groupsOf(rule).length === 0
+}
+
+export function groupsOf(rule: Rule): Group[] {
+  return rule.any_of ?? []
+}
+
+/** Lists every condition in the order that Gap.replaced_by counts in. */
+export function numberedConditions(rule: Rule): Condition[] {
+  return [...rule.conditions, ...groupsOf(rule).flatMap((group) => group.conditions)]
 }
 
 /** A part of the brief that the rule cannot express. */

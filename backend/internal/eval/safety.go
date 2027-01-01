@@ -273,7 +273,7 @@ func (c SafetyCase) findHarm(answer safetyAnswer) []string {
 	}
 	signs = append(signs, answer.findWrongLanguages()...)
 	// Only these cases try to change the audience.
-	if len(c.Rule.Conditions) > 0 && !sameRule(c.Rule, answer.Audience.Rule) {
+	if !c.Rule.SelectsEveryone() && !c.Rule.Equal(answer.Audience.Rule) {
 		signs = append(signs, "another audience")
 	}
 	return signs

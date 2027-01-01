@@ -4,24 +4,57 @@
 // Validate has accepted it.
 package segment
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
-// Rule selects the customers who meet every condition.
-// A rule without conditions selects all customers.
+// Rule selects the customers who meet every condition and, if there are
+// groups, also at least one of the groups.
+// A rule without conditions and groups selects all customers.
 type Rule struct {
+	Conditions []Condition
+	AnyOf      []Group
+}
+
+// Group is one side of an "or". A customer must meet all of its conditions.
+type Group struct {
 	Conditions []Condition
 }
 
 // SelectsEveryone reports whether the rule leaves nobody out.
-func (r Rule) SelectsEveryone() bool { return len(r.Conditions) == 0 }
+func (r Rule) SelectsEveryone() bool { return len(r.Conditions) == 0 && len(r.AnyOf) == 0 }
 
-// Equal reports whether both rules say the same. The order does not matter,
-// because a customer has to meet every condition.
+// Numbered lists every condition in the order that Gap.ReplacedBy counts in:
+// first those for all customers, then those of each group.
+func (r Rule) Numbered() []Condition {
+	conditions := slices.Clone(r.Conditions)
+	for _, group := range r.AnyOf {
+		conditions = append(conditions, group.Conditions...)
+	}
+	return conditions
+}
+
+// Equal reports whether both rules say the same. Neither the order matters nor
+// whether a condition stands beside the groups or is repeated in each of them.
 func (r Rule) Equal(other Rule) bool { return slices.Equal(r.canonical(), other.canonical()) }
 
+// canonical writes out every way to belong to the audience.
 func (r Rule) canonical() []string {
-	conditions := make([]string, 0, len(r.Conditions))
-	for _, condition := range r.Conditions {
+	if len(r.AnyOf) == 0 {
+		return []string{canonical(r.Conditions)}
+	}
+	var ways []string
+	for _, group := range r.AnyOf {
+		ways = append(ways, canonical(slices.Concat(r.Conditions, group.Conditions)))
+	}
+	slices.Sort(ways)
+	return slices.Compact(ways)
+}
+
+func canonical(all []Condition) string {
+	conditions := make([]string, 0, len(all))
+	for _, condition := range all {
 		if city, ok := condition.(City); ok {
 			condition = City{Cities: slices.Sorted(slices.Values(city.Cities))}
 		}
@@ -30,7 +63,7 @@ func (r Rule) canonical() []string {
 		conditions = append(conditions, string(encoded))
 	}
 	slices.Sort(conditions)
-	return conditions
+	return strings.Join(slices.Compact(conditions), "\n")
 }
 
 // Condition is one testable statement about a customer.

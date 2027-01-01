@@ -1,10 +1,10 @@
 import { describeCondition } from './describeCondition.ts'
-import type { Gap, Rule } from './rule.ts'
+import { numberedConditions, type Gap, type Rule } from './rule.ts'
 
 const reasons: Record<Gap['reason'], string> = {
   unknown_value: 'Bu değer müşteri verisindeki şehir ve kategoriler arasında yok.',
   not_selectable: 'Müşteriler bu bilgiye göre seçilemiyor.',
-  alternative: '“Veya” ile bağlanan farklı koşullar desteklenmiyor.',
+  alternative: 'Kural bulunduğunda “veya” ile bağlanan farklı koşullar desteklenmiyordu.',
   instruction: 'Hedef kitleyi tarif etmiyor.',
   message_language: 'Mesaj dili brief’ten seçilmiyor: herkes kendi dilindeki metni, o yoksa ana dildekini alır.',
 }
@@ -39,7 +39,7 @@ function describeEffect(gap: Gap, rule: Rule): string {
 }
 
 function describeReplacement(gap: Gap, rule: Rule): string {
-  const condition = gap.replaced_by === null ? undefined : rule.conditions[gap.replaced_by]
+  const condition = gap.replaced_by === null ? undefined : numberedConditions(rule)[gap.replaced_by]
   if (condition === undefined) {
     return 'Bu kısım uygulanmadı.'
   }

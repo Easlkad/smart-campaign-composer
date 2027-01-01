@@ -17,6 +17,10 @@ var Briefs = []Brief{
 		Text:  "Son 60 günde sepetine ayakkabı ekleyen Ankara ve İzmir'deki müşterilere %15 indirim duyur. Kısa ve net olsun.",
 	},
 	{
+		Title: "“Veya” ile iki grup",
+		Text:  "Ankara'da yaşayan veya son 30 günde sepetine ürün ekleyen müşterilere %10 indirim duyur. Samimi olsun.",
+	},
+	{
 		Title: "Herkese duyuru",
 		Text:  "Yeni sezonun başladığını tüm müşterilere heyecanlı bir dille duyur.",
 	},

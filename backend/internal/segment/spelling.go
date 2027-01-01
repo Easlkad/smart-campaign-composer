@@ -6,11 +6,19 @@ import "smart-campaign-composer/internal/turkish"
 // letter case. The LLM does not always keep the case of the listed values.
 // Values that are really unknown stay as they are, for Validate to reject.
 func (r Rule) WithKnownSpelling(vocabulary Vocabulary) Rule {
-	conditions := make([]Condition, len(r.Conditions))
-	for i, condition := range r.Conditions {
-		conditions[i] = withKnownSpelling(condition, vocabulary)
+	corrected := Rule{Conditions: spellAll(r.Conditions, vocabulary)}
+	for _, group := range r.AnyOf {
+		corrected.AnyOf = append(corrected.AnyOf, Group{Conditions: spellAll(group.Conditions, vocabulary)})
 	}
-	return Rule{Conditions: conditions}
+	return corrected
+}
+
+func spellAll(conditions []Condition, vocabulary Vocabulary) []Condition {
+	corrected := make([]Condition, len(conditions))
+	for i, condition := range conditions {
+		corrected[i] = withKnownSpelling(condition, vocabulary)
+	}
+	return corrected
 }
 
 func withKnownSpelling(condition Condition, vocabulary Vocabulary) Condition {

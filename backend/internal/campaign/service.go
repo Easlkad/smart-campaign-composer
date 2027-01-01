@@ -70,7 +70,7 @@ func (s *Service) Create(ctx context.Context, origin Origin, draft Draft) (Campa
 		return Campaign{}, err
 	}
 	// The browser sends the gaps back, so they are checked like the rule.
-	if origin.Unsupported, err = segment.ResolveGaps(origin.Unsupported, draft.Rule); err != nil {
+	if origin.Unsupported, err = segment.ResolveGaps(origin.Unsupported, draft.Rule, origin.Brief); err != nil {
 		return Campaign{}, err
 	}
 	return s.store.Create(ctx, origin, draft)

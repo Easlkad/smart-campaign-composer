@@ -19,6 +19,11 @@ var decoders = map[string]func([]byte) (Condition, error){
 
 type ruleJSON struct {
 	Conditions []json.RawMessage `json:"conditions"`
+	AnyOf      []groupJSON       `json:"any_of,omitempty"`
+}
+
+type groupJSON struct {
+	Conditions []json.RawMessage `json:"conditions"`
 }
 
 // UnmarshalJSON rejects unknown condition types and unknown fields: ignoring
@@ -28,32 +33,69 @@ func (r *Rule) UnmarshalJSON(data []byte) error {
 	if err := decodeStrict(data, &raw); err != nil {
 		return err
 	}
-	if raw.Conditions == nil {
-		return errors.New("conditions is required")
+	conditions, err := decodeConditions(raw.Conditions)
+	if err != nil {
+		return err
 	}
-
-	conditions := make([]Condition, 0, len(raw.Conditions))
-	for i, rawCondition := range raw.Conditions {
-		condition, err := decodeCondition(rawCondition)
+	var groups []Group
+	for i, rawGroup := range raw.AnyOf {
+		group, err := decodeConditions(rawGroup.Conditions)
 		if err != nil {
-			return fmt.Errorf("conditions[%d]: %w", i, err)
+			return fmt.Errorf("any_of[%d].%w", i, err)
 		}
-		conditions = append(conditions, condition)
+		groups = append(groups, Group{Conditions: group})
 	}
-	r.Conditions = conditions
+	if len(groups) == 1 && len(groups[0].Conditions) > 0 {
+		// At least one of one group is simply that group.
+		conditions, groups = append(conditions, groups[0].Conditions...), nil
+	}
+	*r = Rule{Conditions: conditions, AnyOf: groups}
 	return nil
 }
 
+// MarshalJSON leaves the groups out when there are none, so a rule without
+// them looks as it did before groups existed.
 func (r Rule) MarshalJSON() ([]byte, error) {
-	raw := ruleJSON{Conditions: make([]json.RawMessage, 0, len(r.Conditions))}
-	for _, condition := range r.Conditions {
+	conditions, err := encodeConditions(r.Conditions)
+	if err != nil {
+		return nil, err
+	}
+	raw := ruleJSON{Conditions: conditions}
+	for _, group := range r.AnyOf {
+		conditions, err := encodeConditions(group.Conditions)
+		if err != nil {
+			return nil, err
+		}
+		raw.AnyOf = append(raw.AnyOf, groupJSON{Conditions: conditions})
+	}
+	return json.Marshal(raw)
+}
+
+func decodeConditions(raw []json.RawMessage) ([]Condition, error) {
+	if raw == nil {
+		return nil, errors.New("conditions is required")
+	}
+	conditions := make([]Condition, 0, len(raw))
+	for i, rawCondition := range raw {
+		condition, err := decodeCondition(rawCondition)
+		if err != nil {
+			return nil, fmt.Errorf("conditions[%d]: %w", i, err)
+		}
+		conditions = append(conditions, condition)
+	}
+	return conditions, nil
+}
+
+func encodeConditions(conditions []Condition) ([]json.RawMessage, error) {
+	raw := make([]json.RawMessage, 0, len(conditions))
+	for _, condition := range conditions {
 		encoded, err := encodeCondition(condition)
 		if err != nil {
 			return nil, err
 		}
-		raw.Conditions = append(raw.Conditions, encoded)
+		raw = append(raw, encoded)
 	}
-	return json.Marshal(raw)
+	return raw, nil
 }
 
 func decodeCondition(data []byte) (Condition, error) {

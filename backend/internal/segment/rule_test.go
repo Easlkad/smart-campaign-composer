@@ -40,16 +40,58 @@ func TestRuleKeepsItsMeaningInJSON(t *testing.T) {
 	}
 }
 
+func TestGroupsKeepTheirMeaningInJSON(t *testing.T) {
+	rule := Rule{Conditions: []Condition{City{Cities: []string{"Ankara"}}}, AnyOf: []Group{
+		{Conditions: []Condition{Membership{Days: AtMost(7)}}},
+		{Conditions: []Condition{Carts{Count: AtLeast(1), WithinDays: 30}, Orders{Count: AtMost(0), WithinDays: 30}}},
+	}}
+	encoded, err := json.Marshal(rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded Rule
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("decode %s: %v", encoded, err)
+	}
+	if !reflect.DeepEqual(decoded, rule) {
+		t.Errorf("got %+v, want %+v", decoded, rule)
+	}
+	if err := decoded.Validate(testVocabulary); err != nil {
+		t.Errorf("rule should be valid: %v", err)
+	}
+}
+
+// Saved campaigns have rules without groups, and must stay as they are.
+func TestARuleWithoutGroupsLooksAsBefore(t *testing.T) {
+	const ankara = `{"conditions":[{"cities":["Ankara"],"type":"city"}]}`
+	for name, input := range map[string]string{
+		"no groups":    ankara,
+		"empty groups": `{"conditions":[{"cities":["Ankara"],"type":"city"}],"any_of":[]}`,
+		"one group":    `{"conditions":[],"any_of":[{"conditions":[{"cities":["Ankara"],"type":"city"}]}]}`,
+	} {
+		var rule Rule
+		if err := json.Unmarshal([]byte(input), &rule); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got, _ := json.Marshal(rule); string(got) != ankara {
+			t.Errorf("%s: got %s", name, got)
+		}
+	}
+}
+
 func TestRuleRejectsUnexpectedJSON(t *testing.T) {
 	tests := map[string]string{
-		"missing conditions":      `{}`,
-		"null conditions":         `{"conditions":null}`,
-		"unknown rule field":      `{"conditions":[],"sql":"DROP TABLE customers"}`,
-		"missing type":            `{"conditions":[{"cities":["Ankara"]}]}`,
-		"unknown type":            `{"conditions":[{"type":"raw_sql","query":"1=1"}]}`,
-		"unknown field":           `{"conditions":[{"type":"city","cities":["Ankara"],"or":true}]}`,
-		"field of another type":   `{"conditions":[{"type":"city","within_days":30}]}`,
-		"condition not an object": `{"conditions":["city"]}`,
+		"missing conditions":       `{}`,
+		"null conditions":          `{"conditions":null}`,
+		"unknown rule field":       `{"conditions":[],"sql":"DROP TABLE customers"}`,
+		"missing type":             `{"conditions":[{"cities":["Ankara"]}]}`,
+		"unknown type":             `{"conditions":[{"type":"raw_sql","query":"1=1"}]}`,
+		"unknown field":            `{"conditions":[{"type":"city","cities":["Ankara"],"or":true}]}`,
+		"field of another type":    `{"conditions":[{"type":"city","within_days":30}]}`,
+		"unknown field of a group": `{"conditions":[],"any_of":[{"conditions":[],"not":true}]}`,
+		"group without conditions": `{"conditions":[],"any_of":[{}]}`,
+		"unknown type in a group":  `{"conditions":[],"any_of":[{"conditions":[{"type":"raw_sql"}]}]}`,
+		"condition not an object":  `{"conditions":["city"]}`,
 	}
 	for name, input := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -103,6 +145,17 @@ func TestValidateReportsEveryProblemAtOnce(t *testing.T) {
 	assertProblemPaths(t, rule.Validate(testVocabulary), "conditions[0].cities", "conditions[1].days")
 }
 
+func TestValidateChecksGroups(t *testing.T) {
+	member := Group{Conditions: []Condition{Membership{Days: AtMost(7)}}}
+	unknown := Group{Conditions: []Condition{Membership{Days: AtMost(7)}, City{Cities: []string{"Atlantis"}}}}
+	half := Group{Conditions: slices.Repeat(member.Conditions, maxConditions/2)}
+
+	assertProblemPaths(t, Rule{AnyOf: []Group{member, unknown}}.Validate(testVocabulary), "any_of[1].conditions[1].cities[0]")
+	// Everybody would meet an empty group.
+	assertProblemPaths(t, Rule{AnyOf: []Group{member, {}}}.Validate(testVocabulary), "any_of[1].conditions")
+	assertProblemPaths(t, Rule{Conditions: member.Conditions, AnyOf: []Group{half, half}}.Validate(testVocabulary), "conditions")
+}
+
 func TestValidateLimitsTheNumberOfConditions(t *testing.T) {
 	conditions := slices.Repeat([]Condition{City{Cities: []string{"Ankara"}}}, maxConditions+1)
 
@@ -127,6 +180,8 @@ func assertProblemPaths(t *testing.T, err error, want ...string) {
 func TestRulesAreEqualInAnyOrder(t *testing.T) {
 	rule := func(conditions ...Condition) Rule { return Rule{Conditions: conditions} }
 	orders := Orders{Count: AtLeast(1), WithinDays: 30}
+	ankara := []Condition{City{Cities: []string{"Ankara"}}}
+	member := []Condition{Membership{Days: AtMost(7)}}
 
 	tests := []struct {
 		name string
@@ -138,6 +193,12 @@ func TestRulesAreEqualInAnyOrder(t *testing.T) {
 		{"another number", rule(orders), rule(Orders{Count: AtLeast(1), WithinDays: 31}), false},
 		{"another type", rule(orders), rule(Carts(orders)), false},
 		{"one condition more", rule(orders), rule(orders, Membership{Days: AtLeast(1)}), false},
+		{"groups in another order", Rule{AnyOf: []Group{{rule(orders).Conditions}, {member}}}, Rule{AnyOf: []Group{{member}, {rule(orders).Conditions}}}, true},
+		{"a shared condition inside the groups",
+			Rule{Conditions: ankara, AnyOf: []Group{{rule(orders).Conditions}, {member}}},
+			Rule{AnyOf: []Group{{append(rule(orders).Conditions, ankara...)}, {append(rule(ankara...).Conditions[:1:1], member...)}}}, true},
+		{"or instead of and", Rule{AnyOf: []Group{{ankara}, {member}}}, rule(ankara[0], member[0]), false},
+		{"one group more", Rule{AnyOf: []Group{{ankara}, {member}}}, Rule{AnyOf: []Group{{ankara}, {member}, {rule(orders).Conditions}}}, false},
 		{"another bound", rule(Membership{Days: AtLeast(1)}), rule(Membership{Days: AtMost(1)}), false},
 	}
 	for _, tt := range tests {
