@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+
+	"smart-campaign-composer/internal/content"
 )
 
 const (
@@ -23,6 +25,8 @@ type API struct {
 	LLM
 	// LLMCallsPerHour limits what all users together can spend.
 	LLMCallsPerHour int
+	// TrustedSites are the only ones that messages may link to.
+	TrustedSites content.Sites
 }
 
 // LLM selects the language model.
@@ -45,7 +49,8 @@ func LoadAPI(getenv func(string) string) (API, error) {
 	databaseURL, databaseErr := DatabaseURL(getenv)
 	redisAddr, redisErr := required(getenv, "REDIS_ADDR")
 	llmCalls, llmCallsErr := positiveOr(getenv, "LLM_CALLS_PER_HOUR", defaultLLMCalls)
-	if err := errors.Join(databaseErr, redisErr, llmCallsErr); err != nil {
+	trustedSites, trustedErr := loadTrustedSites(getenv)
+	if err := errors.Join(databaseErr, redisErr, llmCallsErr, trustedErr); err != nil {
 		return API{}, err
 	}
 	return API{
@@ -54,7 +59,16 @@ func LoadAPI(getenv func(string) string) (API, error) {
 		RedisAddr:       redisAddr,
 		LLM:             LoadLLM(getenv),
 		LLMCallsPerHour: llmCalls,
+		TrustedSites:    trustedSites,
 	}, nil
+}
+
+func loadTrustedSites(getenv func(string) string) (content.Sites, error) {
+	sites, err := content.ParseSites(getenv("TRUSTED_SITES"))
+	if err != nil {
+		return nil, fmt.Errorf("TRUSTED_SITES: %w", err)
+	}
+	return sites, nil
 }
 
 // Worker holds the settings of the worker process.
@@ -64,6 +78,8 @@ type Worker struct {
 	RedisAddr          string
 	ProviderURL        string
 	ProviderIdempotent bool
+	// TrustedSites are checked again before every message.
+	TrustedSites content.Sites
 }
 
 func LoadWorker(getenv func(string) string) (Worker, error) {
@@ -71,7 +87,8 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 	redisAddr, redisErr := required(getenv, "REDIS_ADDR")
 	providerURL, providerErr := required(getenv, "PROVIDER_URL")
 	idempotent, idempotentErr := ProviderIsIdempotent(getenv)
-	if err := errors.Join(databaseErr, redisErr, providerErr, idempotentErr); err != nil {
+	trustedSites, trustedErr := loadTrustedSites(getenv)
+	if err := errors.Join(databaseErr, redisErr, providerErr, idempotentErr, trustedErr); err != nil {
 		return Worker{}, err
 	}
 	return Worker{
@@ -80,6 +97,7 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 		RedisAddr:          redisAddr,
 		ProviderURL:        providerURL,
 		ProviderIdempotent: idempotent,
+		TrustedSites:       trustedSites,
 	}, nil
 }
 

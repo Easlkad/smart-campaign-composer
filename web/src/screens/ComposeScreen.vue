@@ -303,6 +303,7 @@ function mayDiscardEdits(): boolean {
       :locked="locked"
       @edit="editContent"
       :angle="angle"
+      :trustedSites="info?.trusted_sites"
       @select="texts.select"
       @write="writeText"
       @addVariant="addVariant"

@@ -49,6 +49,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
       LLM_CALLS_PER_HOUR: ${LLM_CALLS_PER_HOUR:-}
+      # Without a colon, an empty value stays empty and forbids every link.
+      TRUSTED_SITES: ${TRUSTED_SITES-magaza.example}
     ports:
       - "127.0.0.1:${API_PORT:-18081}:8080"
     depends_on:
@@ -80,6 +82,7 @@ services:
       <<: *database-env
       REDIS_ADDR: redis:6379
       PROVIDER_URL: http://mock-provider:8080
+      TRUSTED_SITES: ${TRUSTED_SITES-magaza.example}
       PROVIDER_IDEMPOTENT: ${PROVIDER_IDEMPOTENT:-true}
     deploy:
       replicas: 2

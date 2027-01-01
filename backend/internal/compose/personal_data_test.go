@@ -78,14 +78,14 @@ func TestPersonalDataNeverReachesTheModel(t *testing.T) {
 	})
 	t.Run("content", func(t *testing.T) {
 		model := &writingModel{}
-		_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), taskFor("Ayşe için yaz: "+phone), ignoreProgress)
+		_, err := NewContentComposer(model, contentStore{}, nil).Compose(t.Context(), taskFor("Ayşe için yaz: "+phone), ignoreProgress)
 		check(t, err, model.called, false)
 	})
 	t.Run("text A", func(t *testing.T) {
 		model := &writingModel{}
 		task := taskFor("Yeni sezon")
 		task.Alternative = &Alternative{Angle: content.Benefit, Original: content.Content{EmailBody: "Ara: " + phone}}
-		_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), task, ignoreProgress)
+		_, err := NewContentComposer(model, contentStore{}, nil).Compose(t.Context(), task, ignoreProgress)
 		check(t, err, model.called, true)
 	})
 }

@@ -76,7 +76,7 @@ var (
 func TestDraftsMayHaveProblemsInTheirContent(t *testing.T) {
 	store := &fakeStore{}
 
-	got, err := NewService(store, fakeAudience{}).Create(t.Context(), Origin{Brief: " brief ", Language: "tr"}, Draft{Texts: []Text{{Language: "en", Variant: content.A}}})
+	got, err := NewService(store, fakeAudience{}, nil).Create(t.Context(), Origin{Brief: " brief ", Language: "tr"}, Draft{Texts: []Text{{Language: "en", Variant: content.A}}})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestDraftsMayHaveProblemsInTheirContent(t *testing.T) {
 
 func TestInvalidDraftsAreNotSaved(t *testing.T) {
 	store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}}}
-	service := NewService(store, fakeAudience{})
+	service := NewService(store, fakeAudience{}, nil)
 	var invalidRule *validation.Error
 
 	if _, err := service.Create(t.Context(), Origin{Brief: " ", Language: "tr"}, Draft{}); !errors.Is(err, compose.ErrInvalidBrief) {
@@ -140,7 +140,7 @@ func TestEditingTheRuleUnchecksItsGaps(t *testing.T) {
 		"the rule":       {shorter, segment.Unchecked},
 	} {
 		store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr", Unsupported: []segment.Gap{gap}}, Draft: Draft{Rule: ankara()}}}
-		got, err := NewService(store, fakeAudience{}).Update(t.Context(), "id", 1, Draft{Rule: tt.rule, Texts: validTexts})
+		got, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", 1, Draft{Rule: tt.rule, Texts: validTexts})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -185,7 +185,7 @@ func TestApprove(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.saved.Language = "tr"
 			store := &fakeStore{saved: tt.saved}
-			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 3, GapsAccepted: tt.gapsAccepted, EveryoneAccepted: true})
+			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", Approval{Version: 3, GapsAccepted: tt.gapsAccepted, EveryoneAccepted: true})
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("got error %v, want %v", err, tt.wantErr)
 			}
@@ -200,7 +200,7 @@ func TestADeclinedCampaignIsNeverApproved(t *testing.T) {
 	store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}, Version: 1, Declined: "fraud"}}
 	everythingAccepted := Approval{Version: 1, GapsAccepted: true, EveryoneAccepted: true, FallbacksAccepted: []string{"en"}}
 
-	_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", everythingAccepted)
+	_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", everythingAccepted)
 	var declined *compose.DeclinedError
 	if !errors.As(err, &declined) || declined.Reason != "fraud" {
 		t.Errorf("got error %v, want the reason", err)

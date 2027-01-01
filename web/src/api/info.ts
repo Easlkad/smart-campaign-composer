@@ -9,6 +9,8 @@ export interface Info {
   /** The name of the model, or "mock". */
   llm: string
   examples: ExampleBrief[]
+  /** Messages may link only to these sites. Without any, no link is allowed. */
+  trusted_sites: string[]
 }
 
 export function getInfo(): Promise<Info> {

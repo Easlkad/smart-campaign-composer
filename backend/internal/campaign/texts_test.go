@@ -35,7 +35,7 @@ func TestAMissingTextMustBeAccepted(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts}}}
-			_, err := NewService(store, fakeAudience{languages: tt.spoken}).
+			_, err := NewService(store, fakeAudience{languages: tt.spoken}, nil).
 				Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
 
 			var got []string
@@ -74,7 +74,7 @@ func TestTextBMustExistInEveryLanguage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts, AngleB: tt.angle}}}
-			_, err := NewService(store, fakeAudience{languages: []string{"tr", "en"}}).
+			_, err := NewService(store, fakeAudience{languages: []string{"tr", "en"}}, nil).
 				Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
 
 			var got []string
@@ -108,7 +108,7 @@ func TestInvalidVariantsAreNotSaved(t *testing.T) {
 		"text B is not there": {Draft{Texts: []Text{a}, AngleB: content.Reminder}, true},
 	} {
 		store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}}}
-		_, err := NewService(store, fakeAudience{}).Update(t.Context(), "id", 1, tt.draft)
+		_, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", 1, tt.draft)
 		if tt.valid != (err == nil) || !tt.valid && !errors.Is(err, ErrInvalidContent) {
 			t.Errorf("%s: got error %v", name, err)
 		}
@@ -142,7 +142,7 @@ func TestATextForAnotherAudienceMustBeChecked(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: everyone, Texts: text(tt.saved)}}}
-			service := NewService(store, fakeAudience{})
+			service := NewService(store, fakeAudience{}, nil)
 			for _, edit := range tt.edits {
 				if _, err := service.Update(t.Context(), "id", 1, edit); err != nil {
 					t.Fatalf("update: %v", err)

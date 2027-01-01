@@ -49,10 +49,12 @@ const listLength = 50
 type Service struct {
 	store    Store
 	audience Audience
+	// trusted are the sites that a text may link to.
+	trusted content.Sites
 }
 
-func NewService(store Store, audience Audience) *Service {
-	return &Service{store: store, audience: audience}
+func NewService(store Store, audience Audience, trusted content.Sites) *Service {
+	return &Service{store: store, audience: audience, trusted: trusted}
 }
 
 // Create saves a draft. Its content may still have problems, which only
@@ -163,7 +165,7 @@ func (s *Service) Approve(ctx context.Context, id string, approval Approval) (Ca
 	if err != nil {
 		return Campaign{}, err
 	}
-	if err := validateTexts(saved.Texts, longest); err != nil {
+	if err := validateTexts(saved.Texts, longest, s.trusted); err != nil {
 		return Campaign{}, fmt.Errorf("%w: %w", ErrInvalidContent, err)
 	}
 	return s.store.Approve(ctx, id, approval)

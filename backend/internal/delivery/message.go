@@ -66,16 +66,20 @@ type Letter struct {
 	Text    string
 }
 
-var errUnfitContent = errors.New("the personalized text breaks a limit")
+var (
+	errUnfitContent  = errors.New("the personalized text breaks a limit")
+	errUntrustedLink = errors.New("the personalized text links to a site that is not trusted")
+)
 
-// personalize fills in the customer's values. The limits were checked at the
-// approval, but the customer's name may have changed since then.
-func (m Message) personalize() (Letter, error) {
+// personalize fills in the customer's values. The limits and links were checked
+// at the approval, but the customer's name or the trusted sites may have changed
+// since then, or the name itself may contain a link.
+func (m Message) personalize(trusted content.Sites) (Letter, error) {
 	letter := Letter{ID: m.ID, Channel: m.Channel, To: m.To}
 	texts := m.Content.For(m.Recipient)
 	if m.Channel == SMS {
 		letter.Text = texts.SMS
-		return letter, checkLength(letter.Text, content.MaxSMSLength)
+		return letter, errors.Join(checkLength(letter.Text, content.MaxSMSLength), checkLinks(letter.Text, trusted))
 	}
 
 	letter.Subject = texts.EmailSubject
@@ -86,6 +90,8 @@ func (m Message) personalize() (Letter, error) {
 	return letter, errors.Join(
 		checkLength(letter.Subject, content.MaxEmailSubjectLength),
 		checkLength(letter.Text, content.MaxEmailBodyLength),
+		checkLinks(letter.Subject, trusted),
+		checkLinks(letter.Text, trusted),
 	)
 }
 
@@ -93,6 +99,13 @@ func (m Message) personalize() (Letter, error) {
 func checkLength(text string, limit int) error {
 	if text == "" || len([]rune(text)) > limit {
 		return errUnfitContent
+	}
+	return nil
+}
+
+func checkLinks(text string, trusted content.Sites) error {
+	if !trusted.TrustAll(text) {
+		return errUntrustedLink
 	}
 	return nil
 }

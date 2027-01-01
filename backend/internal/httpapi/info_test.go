@@ -8,13 +8,15 @@ import (
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus"
+
+	"smart-campaign-composer/internal/content"
 )
 
-func TestInfoNamesTheModelAndTheExamples(t *testing.T) {
-	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), LLMName: "mock", Logger: slog.New(slog.DiscardHandler)})
+func TestInfoNamesTheModelTheExamplesAndTheTrustedSites(t *testing.T) {
+	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), LLMName: "mock", Sites: content.Sites{"magaza.example"}, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/info", nil))
-	for _, part := range []string{`"llm":"mock"`, `"examples":[{"title":`} {
+	for _, part := range []string{`"llm":"mock"`, `"examples":[{"title":`, `"trusted_sites":["magaza.example"]`} {
 		if !strings.Contains(response.Body.String(), part) {
 			t.Errorf("got %s without %s", response.Body, part)
 		}

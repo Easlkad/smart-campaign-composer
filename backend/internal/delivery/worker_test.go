@@ -244,6 +244,38 @@ func TestATextThatGrewTooLongIsNotSent(t *testing.T) {
 	})
 }
 
+func TestLinksAreCheckedAgainRightBeforeSending(t *testing.T) {
+	for name, tt := range map[string]struct {
+		sms       string
+		firstName string
+		want      Result
+	}{
+		"still trusted":      {"https://magaza.example/yaz", "Can", Result{Status: Sent}},
+		"no longer trusted":  {"https://eski.example/yaz", "Can", Result{Status: Failed, Reason: ReasonUntrustedLink}},
+		"link in their name": {"Selam {{first_name}}", "sahte.example", Result{Status: Failed, Reason: ReasonUntrustedLink}},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			messages := messagesWithSMS(tt.sms)
+			messages[0].Recipient.FirstName = tt.firstName
+			queue := &fakeQueue{waiting: messages, results: map[string]Result{}}
+			provider := &fakeProvider{outcome: Outcome{Kind: Delivered}}
+			gate := fakeGate{returned: &atomic.Int32{}}
+			options := Options{MessagesPerSecond: 100, TrustedSites: content.Sites{"magaza.example"}}
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			NewWorker(queue, provider, gate, gate, options, slog.New(slog.DiscardHandler)).Run(ctx)
+
+			sent := 0
+			if tt.want.Status == Sent {
+				sent = 1
+			}
+			if got := queue.results["a"]; got != tt.want || int(provider.sent()) != sent || int(gate.returned.Load()) != 1-sent {
+				t.Errorf("%s: got %+v after %d requests and %d returned probes", name, got, provider.sent(), gate.returned.Load())
+			}
+		})
+	}
+}
+
 // Each of the 20 skipped batches costs its turn of 0.1 seconds. Taking them
 // for an empty queue would add half a second each time.
 func TestSkippedMessagesDoNotSlowDownTheOthers(t *testing.T) {

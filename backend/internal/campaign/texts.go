@@ -154,10 +154,10 @@ func (c Campaign) findMissingTexts(audience segment.Audience, fallbacksAccepted 
 }
 
 // validateTexts puts the language and the variant in front of the path of every problem.
-func validateTexts(texts []Text, longest content.Recipient) error {
+func validateTexts(texts []Text, longest content.Recipient, trusted content.Sites) error {
 	all := &validation.Error{}
 	for _, text := range texts {
-		err := text.Validate(longest)
+		err := text.Validate(longest, trusted)
 		if invalid, ok := errors.AsType[*validation.Error](err); ok {
 			for _, problem := range invalid.Problems {
 				problem.Path = text.Language + "." + string(text.Variant) + "." + problem.Path

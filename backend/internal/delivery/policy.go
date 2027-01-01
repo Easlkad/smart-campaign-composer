@@ -71,6 +71,7 @@ const (
 	ReasonNoAnswer        = "no_answer"
 	ReasonRejected        = "rejected"
 	ReasonUnfitContent    = "unfit_content"
+	ReasonUntrustedLink   = "untrusted_link"
 	ReasonTooManyAttempts = "too_many_attempts"
 	ReasonRetriedTooLong  = "retried_too_long"
 	ReasonNoConsent       = "no_consent"

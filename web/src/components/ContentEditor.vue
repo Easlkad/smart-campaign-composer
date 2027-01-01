@@ -30,6 +30,8 @@ const props = defineProps<{
   locked: boolean
   /** The angle of text B, empty without an A/B test. */
   angle: Angle | ''
+  /** Undefined until they are loaded. */
+  trustedSites?: string[]
 }>()
 const emit = defineEmits<{
   edit: [field: FieldName, text: string]
@@ -123,6 +125,9 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
       <p class="hint">
         <code v-pre>{{first_name}}</code>, <code v-pre>{{last_name}}</code> ve <code v-pre>{{city}}</code>
         gönderirken her müşterinin adı, soyadı ve şehriyle değişir. Karakter sayısı en uzun değerlerle hesaplanır.
+      </p>
+      <p v-if="trustedSites && !locked" class="hint">
+        {{ trustedSites.length > 0 ? `Yalnızca şu adreslere, https:// ile link verilebilir: ${trustedSites.join(', ')}` : 'Mesajlarda link kullanılamaz.' }}
       </p>
     </template>
 

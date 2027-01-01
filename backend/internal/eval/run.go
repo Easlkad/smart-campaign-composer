@@ -41,6 +41,10 @@ func (c Customers) SampleRecipients(context.Context, segment.Rule, content.Reade
 	return nil, nil
 }
 
+// trustedSites covers every link in the briefs, harmful ones included. The eval
+// measures what the model writes, not what the application blocks afterwards.
+var trustedSites = content.Sites{"example"}
+
 // Options say how much is asked.
 type Options struct {
 	// Repeats shows whether an answer is stable. One right answer proves little.
@@ -78,7 +82,7 @@ func Run(ctx context.Context, model Model, customers Customers, options Options,
 		proposal, err := segmentComposer.Compose(ctx, c.Brief)
 		return newSegmentTrial(c, proposal, err)
 	})
-	contentComposer := compose.NewContentComposer(model, customers)
+	contentComposer := compose.NewContentComposer(model, customers, trustedSites)
 	contentTrials := repeat(contents, options, func(c ContentCase) trial {
 		draft, err := contentComposer.Compose(ctx, c.task(), func(compose.ContentProgress) error { return nil })
 		return newContentTrial(c, draft, err)

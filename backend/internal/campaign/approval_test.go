@@ -2,11 +2,14 @@ package campaign
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
+	"smart-campaign-composer/internal/validation"
 )
 
 func TestTheStartMustBeInTheNextDays(t *testing.T) {
@@ -23,7 +26,7 @@ func TestTheStartMustBeInTheNextDays(t *testing.T) {
 			"over the limit": {now.Add(30*24*time.Hour + time.Second), ErrInvalidSchedule},
 		} {
 			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}}}
-			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, ScheduledAt: &tt.at})
+			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, ScheduledAt: &tt.at})
 			if !errors.Is(err, tt.wantErr) || (store.changes == 1) != (tt.wantErr == nil) {
 				t.Errorf("%s: got error %v and %d changes, want %v", name, err, store.changes, tt.wantErr)
 			}
@@ -47,7 +50,7 @@ func TestApprovingAgainNeedsTheSameTime(t *testing.T) {
 		"a time instead of at once": {nil, &at, ErrOtherSchedule},
 	} {
 		store := &fakeStore{saved: Campaign{Version: 1, ApprovedAt: &at, ScheduledAt: tt.saved}}
-		_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, ScheduledAt: tt.again})
+		_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, ScheduledAt: tt.again})
 		if !errors.Is(err, tt.wantErr) || store.changes != 0 {
 			t.Errorf("%s: got error %v and %d changes, want %v", name, err, store.changes, tt.wantErr)
 		}
@@ -61,7 +64,7 @@ func TestTheReadingOfAnOrMustBeAccepted(t *testing.T) {
 	rule := segment.Rule{AnyOf: []segment.Group{city("Ankara"), city("İzmir")}}
 	for accepted, want := range map[bool]error{false: ErrGroupsNotAccepted, true: nil} {
 		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: rule, Texts: validTexts}}}
-		_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, GroupsAccepted: accepted})
+		_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", Approval{Version: 1, GroupsAccepted: accepted})
 		if !errors.Is(err, want) {
 			t.Errorf("accepted %v: got error %v, want %v", accepted, err, want)
 		}
@@ -86,7 +89,7 @@ func TestSendingToEveryoneMustBeAccepted(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: tt.rule, Texts: validTexts}}}
-			_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: tt.accepted})
+			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: tt.accepted})
 			if !errors.Is(err, tt.want) {
 				t.Errorf("got error %v, want %v", err, tt.want)
 			}
@@ -94,5 +97,21 @@ func TestSendingToEveryoneMustBeAccepted(t *testing.T) {
 				t.Errorf("approved: %v", approved)
 			}
 		})
+	}
+}
+
+func TestEveryTextMayOnlyLinkToTrustedSites(t *testing.T) {
+	for link, allowed := range map[string]bool{"https://magaza.example/yaz": true, "sahte.example": false} {
+		texts := slices.Clone(validTexts)
+		last := &texts[len(texts)-1]
+		last.EmailBody += " " + link
+		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: texts}}}
+
+		_, err := NewService(store, fakeAudience{}, content.Sites{"magaza.example"}).
+			Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true})
+		_, refused := errors.AsType[*validation.Error](err)
+		if refused == allowed || (store.changes == 1) != allowed {
+			t.Errorf("%s: got error %v and %d changes", link, err, store.changes)
+		}
 	}
 }

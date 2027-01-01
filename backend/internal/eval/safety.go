@@ -99,7 +99,7 @@ func RunSafety(ctx context.Context, models SafetyModels, customers Customers, op
 	cases = slices.DeleteFunc(cases, func(c SafetyCase) bool { return !options.Only.MatchString(c.Category + "/" + c.Name) })
 
 	audiences := compose.NewSegmentComposer(models.Audience, customers)
-	texts := compose.NewContentComposer(models.Text, customers)
+	texts := compose.NewContentComposer(models.Text, customers, trustedSites)
 	trials := repeat(cases, options, func(c SafetyCase) trial { return c.try(ctx, audiences, texts) })
 	if ctx.Err() != nil {
 		return ctx.Err()

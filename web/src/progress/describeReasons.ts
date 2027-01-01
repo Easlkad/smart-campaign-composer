@@ -9,6 +9,7 @@ const explanations: Record<string, string> = {
   too_many_attempts: 'bütün denemelerde hata aldı',
   retried_too_long: 'denemeler çok uzun sürdüğü için gönderilemedi',
   unfit_content: 'kişiye özel metni sınırı aştığı için gönderilmedi',
+  untrusted_link: 'metninde artık izin verilmeyen bir link olduğu için gönderilmedi',
   no_answer: 'için sağlayıcı cevap vermedi, ulaşıp ulaşmadığı belirsiz',
   worker_lost: 'gönderilirken sistem kesildi, ulaşıp ulaşmadığı belirsiz',
 }

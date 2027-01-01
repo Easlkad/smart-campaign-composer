@@ -15,6 +15,14 @@ export function describeProblem({ code, value }: Problem): string {
       return 'Bir değişkenin süslü parantezi eksik. Doğrusu: {{first_name}}'
     case 'invented_discount':
       return `Brief’te %${value} geçmiyor. Doğru olduğundan emin olun.`
+    case 'untrusted_link':
+      return `“${value}” izin verilen bir adrese gitmiyor. Düzeltin veya silin. Link değilse noktadan sonra boşluk bırakın.`
+    case 'insecure_link':
+      return `“${value}” https:// ile başlamalı.`
+    case 'link_variable':
+      return `“${value}” müşteri bilgisi taşıyor. Linkin içinde değişken kullanılamaz.`
+    case 'invented_link':
+      return `Brief’te “${value}” geçmiyor. Sayfanın doğru olduğundan emin olun.`
     default:
       return 'Bu metin gönderilemez.'
   }

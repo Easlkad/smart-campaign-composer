@@ -3,7 +3,10 @@ package config
 import (
 	"errors"
 	"maps"
+	"reflect"
 	"testing"
+
+	"smart-campaign-composer/internal/content"
 )
 
 func lookupIn(env map[string]string) func(string) string {
@@ -17,7 +20,7 @@ func TestLoadAPIUsesDefaults(t *testing.T) {
 	}
 
 	want := API{HTTPAddr: ":8080", DatabaseURL: "postgres://db", RedisAddr: "redis:6379", LLM: LLM{AnthropicModel: "claude-haiku-5-5"}, LLMCallsPerHour: 200}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
@@ -30,6 +33,7 @@ func TestLoadAPIReadsEverySetting(t *testing.T) {
 		"ANTHROPIC_API_KEY":  "test-key",
 		"ANTHROPIC_MODEL":    "test-model",
 		"LLM_CALLS_PER_HOUR": "7",
+		"TRUSTED_SITES":      "magaza.example,www.magaza.com.tr",
 	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -38,8 +42,9 @@ func TestLoadAPIReadsEverySetting(t *testing.T) {
 	want := API{
 		HTTPAddr: ":9000", DatabaseURL: "postgres://db", RedisAddr: "redis:6379",
 		LLM: LLM{AnthropicAPIKey: "test-key", AnthropicModel: "test-model"}, LLMCallsPerHour: 7,
+		TrustedSites: content.Sites{"magaza.example", "www.magaza.com.tr"},
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
@@ -59,6 +64,13 @@ func TestLoadAPIRefusesAnUnclearLimit(t *testing.T) {
 		if err == nil {
 			t.Errorf("accepted a limit of %q", limit)
 		}
+	}
+}
+
+func TestLoadAPIRefusesAnUnclearSite(t *testing.T) {
+	_, err := LoadAPI(lookupIn(map[string]string{"DATABASE_URL": "x", "REDIS_ADDR": "x", "TRUSTED_SITES": "https://magaza.example"}))
+	if err == nil {
+		t.Error("accepted an address instead of the name of a site")
 	}
 }
 
@@ -83,13 +95,13 @@ func TestLoadMockProvider(t *testing.T) {
 func TestLoadWorker(t *testing.T) {
 	settings := map[string]string{
 		"DATABASE_URL": "postgres://db", "REDIS_ADDR": "redis:6379",
-		"PROVIDER_URL": "http://provider", "PROVIDER_IDEMPOTENT": "false",
+		"PROVIDER_URL": "http://provider", "PROVIDER_IDEMPOTENT": "false", "TRUSTED_SITES": "magaza.example",
 	}
 	got, err := LoadWorker(lookupIn(settings))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if want := (Worker{":8080", "postgres://db", "redis:6379", "http://provider", false}); got != want {
+	if want := (Worker{":8080", "postgres://db", "redis:6379", "http://provider", false, content.Sites{"magaza.example"}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 	for _, name := range []string{"DATABASE_URL", "REDIS_ADDR", "PROVIDER_URL"} {

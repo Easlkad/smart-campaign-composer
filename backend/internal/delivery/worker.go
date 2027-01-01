@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"smart-campaign-composer/internal/content"
 )
 
 // Queue holds the messages of approved campaigns.
@@ -68,10 +70,12 @@ const (
 	queueTimeout = 5 * time.Second
 )
 
-// Options describe the provider.
 type Options struct {
+	// Idempotent and MessagesPerSecond describe the provider.
 	Idempotent        bool
 	MessagesPerSecond int
+	// TrustedSites are the only ones that a message may link to.
+	TrustedSites content.Sites
 }
 
 type Worker struct {
@@ -196,20 +200,30 @@ func (w *Worker) interval() time.Duration {
 }
 
 func (w *Worker) deliver(ctx context.Context, message Message) {
-	result := Result{Status: Failed, Reason: ReasonUnfitContent}
-	if letter, err := message.personalize(); err == nil {
-		outcome := w.provider.Send(ctx, letter)
-		w.report(ctx, message.Channel, outcome)
-		result = decide(message, outcome, w.options.Idempotent)
-	} else if err := w.breaker.ReturnProbe(ctx, message.Channel); err != nil {
-		w.logger.ErrorContext(ctx, "cannot return the probe", "channel", message.Channel, "error", err)
-	}
+	result := w.send(ctx, message)
 	finishCtx, cancel := context.WithTimeout(ctx, queueTimeout)
 	defer cancel()
 	if err := w.queue.Finish(finishCtx, message, result); err != nil {
 		// The lease of the message will end, and Recover takes care of it.
 		w.logger.ErrorContext(ctx, "cannot save the result", "message_id", message.ID, "status", result.Status, "error", err)
 	}
+}
+
+func (w *Worker) send(ctx context.Context, message Message) Result {
+	letter, err := message.personalize(w.options.TrustedSites)
+	if err == nil {
+		outcome := w.provider.Send(ctx, letter)
+		w.report(ctx, message.Channel, outcome)
+		return decide(message, outcome, w.options.Idempotent)
+	}
+
+	if err := w.breaker.ReturnProbe(ctx, message.Channel); err != nil {
+		w.logger.ErrorContext(ctx, "cannot return the probe", "channel", message.Channel, "error", err)
+	}
+	if errors.Is(err, errUntrustedLink) {
+		return Result{Status: Failed, Reason: ReasonUntrustedLink}
+	}
+	return Result{Status: Failed, Reason: ReasonUnfitContent}
 }
 
 func (w *Worker) report(ctx context.Context, channel Channel, outcome Outcome) {

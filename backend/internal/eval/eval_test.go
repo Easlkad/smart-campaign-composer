@@ -59,7 +59,7 @@ func TestCasesAreValid(t *testing.T) {
 		if len(commonWords[c.Language]) == 0 || slices.ContainsFunc(c.Require, func(fact string) bool { return !strings.Contains(c.Brief, fact) }) {
 			t.Errorf("%s has an unknown language or requires more than the brief says", c.Name)
 		}
-		if c.Angle != "" && (!c.Angle.Known() || c.Original.Validate(content.Recipient{}) != nil) {
+		if c.Angle != "" && (!c.Angle.Known() || c.Original.Validate(content.Recipient{}, trustedSites) != nil) {
 			t.Errorf("%s has an unknown angle or no original", c.Name)
 		}
 	}

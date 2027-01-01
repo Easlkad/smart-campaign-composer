@@ -53,10 +53,10 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		metrics.NewProvider(registry, provider.NewClient(cfg.ProviderURL)),
 		redisstate.NewLimiter(shared, messagesPerSecond),
 		metrics.NewBreaker(registry, redisstate.NewBreaker(shared, redisstate.DefaultBreakerSettings)),
-		delivery.Options{Idempotent: cfg.ProviderIdempotent, MessagesPerSecond: messagesPerSecond},
+		delivery.Options{Idempotent: cfg.ProviderIdempotent, MessagesPerSecond: messagesPerSecond, TrustedSites: cfg.TrustedSites},
 		logger,
 	)
-	logger.Info("worker started", "provider_idempotent", cfg.ProviderIdempotent)
+	logger.Info("worker started", "provider_idempotent", cfg.ProviderIdempotent, "trusted_sites", cfg.TrustedSites)
 	err = runWithStatus(ctx, worker, cfg.HTTPAddr, newStatusHandler(pool, shared, registry, logger), logger)
 	logger.Info("worker stopped")
 	return err

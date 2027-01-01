@@ -132,10 +132,12 @@ type ContentDraft struct {
 type ContentComposer struct {
 	model ContentModel
 	store ContentStore
+	// trusted are the sites that a text may link to.
+	trusted content.Sites
 }
 
-func NewContentComposer(model ContentModel, store ContentStore) *ContentComposer {
-	return &ContentComposer{model: model, store: store}
+func NewContentComposer(model ContentModel, store ContentStore, trusted content.Sites) *ContentComposer {
+	return &ContentComposer{model: model, store: store, trusted: trusted}
 }
 
 // Compose reports the text while it is being written. A text that breaks a
@@ -172,7 +174,7 @@ func (c *ContentComposer) Compose(
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	return review(brief, written, customers), nil
+	return c.review(brief, written, customers), nil
 }
 
 // Check reviews a text that the marketer has edited.
@@ -181,7 +183,7 @@ func (c *ContentComposer) Check(ctx context.Context, task Task, edited content.C
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	draft := review(task.Brief, edited, customers)
+	draft := c.review(task.Brief, edited, customers)
 	draft.Outdated = task.WrittenFor != nil && !task.WrittenFor.Equal(task.Rule)
 	return draft, nil
 }
@@ -230,21 +232,21 @@ func decodeContent(answer []byte) (content.Content, error) {
 	return answered.Content, nil
 }
 
-func review(brief string, written content.Content, customers customers) ContentDraft {
+func (c *ContentComposer) review(brief string, written content.Content, customers customers) ContentDraft {
 	longest := customers.longest
 	draft := ContentDraft{
 		Content:  written,
 		Sizes:    map[string]FieldSize{},
 		SMSSize:  content.MeasureSMS(content.Render(written.SMS, longest)),
 		Problems: []validation.Problem{},
-		Warnings: findInventedDiscounts(brief, written),
+		Warnings: append(findInventedDiscounts(brief, written), findInventedLinks(brief, written, c.trusted)...),
 		Previews: preview(written, customers.samples),
 	}
 	for _, field := range written.Fields() {
 		draft.Sizes[field.Name] = FieldSize{Length: content.Length(field.Text, longest), Limit: field.Limit}
 	}
 	var invalid *validation.Error
-	if errors.As(written.Validate(longest), &invalid) {
+	if errors.As(written.Validate(longest, c.trusted), &invalid) {
 		draft.Problems = invalid.Problems
 	}
 	return draft

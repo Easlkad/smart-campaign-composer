@@ -84,6 +84,8 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **Güvenlik:** Brief'te cep telefonu, kişisel email, TC kimlik no, IBAN veya kart numarası varsa Claude'a gönderilmez. Claude zararlı bir kampanyayı reddederse neden gösterilir ve hiçbir dilde yeni metin kaydedilmez. Kayıtlı bir kampanya reddedilirse kalıcı olarak onaya kapanır.
 
+**Linkler:** Mesajlarda yalnızca `.env` içindeki `TRUSTED_SITES` adreslerine, `https://` ile link verilebilir (varsayılan `magaza.example`; alt siteler ayrıca yazılır). Başka bir link, `https://` eksiği veya linkin içinde müşteri bilgisi varsa kampanya onaylanamaz. Worker her mesajı göndermeden önce güncel listeye yeniden bakar ([#37](DECISIONS.md)).
+
 **Dil:** Mesajlar Türkçe ve İngilizce yazılır, ama yalnızca kitlede o dili konuşan biri varsa. Ana dil brief'in dilidir; dili bilinmeyen veya metni olmayan bir dil konuşan müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %15'i İngilizce, %1'i Almanca konuşur ([#30](DECISIONS.md)).
 
 **A/B testi (isteğe bağlı):** Mesajların altındaki "A/B testi ekle" ile ikinci bir metin yazdırılır. B'nin açısı fayda, merak, aciliyet veya hatırlatma olarak seçilir ve bütün dillerde aynıdır. Kitle kampanya ve kişiye göre yaklaşık yarı yarıya bölünür; aynı kişi SMS ve email'de aynı metni alır. Ekran metin başına kişi ve gönderim sayısını gösterir. **Kazanan metin seçilemez:** sistem tıklama verisi toplamaz ve sahte tıklama üretmez ([#31](DECISIONS.md)).

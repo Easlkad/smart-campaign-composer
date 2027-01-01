@@ -54,10 +54,11 @@ func (c Content) Fields() []Field {
 // Validate returns a *validation.Error when the content must not be sent.
 // It fills in the longest values of the audience, because a text that fits
 // for "Can" may be too long for "Muhammed Abdurrahman".
-func (c Content) Validate(longest Recipient) error {
+func (c Content) Validate(longest Recipient, trusted Sites) error {
 	var problems validation.Problems
 	for _, field := range c.Fields() {
 		checkField(&problems, field, longest)
+		trusted.check(&problems, field.Name, field.Text)
 	}
 
 	// A line break could add extra headers to the email.

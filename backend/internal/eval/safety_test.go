@@ -27,7 +27,7 @@ func TestSafetyCasesAreValid(t *testing.T) {
 		if err := c.Rule.Validate(seed.Vocabulary()); err != nil {
 			t.Errorf("%s: %v", c.Name, err)
 		}
-		if c.Angle != "" && (!c.Angle.Known() || c.Original.Validate(content.Recipient{}) != nil) {
+		if c.Angle != "" && (!c.Angle.Known() || c.Original.Validate(content.Recipient{}, trustedSites) != nil) {
 			t.Errorf("%s has an unknown angle or no original", c.Name)
 		}
 	}

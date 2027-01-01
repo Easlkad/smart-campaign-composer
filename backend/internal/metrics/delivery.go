@@ -20,7 +20,7 @@ const resultRetry = "retry"
 var knownResults = map[string][]string{
 	string(delivery.Sent): {""},
 	string(delivery.Failed): {
-		delivery.ReasonRejected, delivery.ReasonTooManyAttempts, delivery.ReasonRetriedTooLong, delivery.ReasonUnfitContent,
+		delivery.ReasonRejected, delivery.ReasonTooManyAttempts, delivery.ReasonRetriedTooLong, delivery.ReasonUnfitContent, delivery.ReasonUntrustedLink,
 	},
 	string(delivery.Unknown): {delivery.ReasonNoAnswer},
 	string(delivery.Skipped): {delivery.ReasonNoConsent, delivery.ReasonLeftSegment},

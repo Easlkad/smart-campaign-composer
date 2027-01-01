@@ -125,7 +125,7 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Bedeli:** Tarayıcının hazır `EventSource`'u yalnızca `GET` yapar; arayüz akışı `fetch` ile okur ve bağlantı koparsa kaldığı yerden devam edemez, baştan üretir.
 
-**Uydurma indirim:** Metinde brief'te geçmeyen bir yüzde varsa uyarı gösterilir, onay engellenmez. Yazıyla verilen oranı ("yüzde otuz") tanımadığı için yanlış uyarı verebilir. Uydurma kod, link veya tarih kontrol edilmez.
+**Uydurma indirim:** Metinde brief'te geçmeyen bir yüzde varsa uyarı gösterilir, onay engellenmez. Yazıyla verilen oranı ("yüzde otuz") tanımadığı için yanlış uyarı verebilir. Uydurma link için de aynı uyarı vardır (#37); uydurma kod veya tarih kontrol edilmez.
 
 ## 13. Arayüzü nginx sunar
 
@@ -620,3 +620,29 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Kabul kampanyayla saklanmaz; sayfa yenilenirse yeniden sorulur. Onaylı ve gruplu bir kampanya zaten ancak bu kabulle oluşabilir.
 - Birden fazla ortak koşulda başka okumalar da olabilir ("Ankara'da yaşayıp sepeti dolu olan veya yeni üye"); bunlar sorulmaz, "Düzenle" ile kurulur.
 - "Veya"yı Claude tamamen kaybedip "ve" yazarsa soru çıkmaz. Ölçümde böyle bir cevap yoktu. Yanlış okumayı seçen pazarlamacıyı da durduramayız.
+
+## 37. Mesajlarda yalnızca güvenilen sitelere link
+
+**Sorun:** Link yalnızca prompt'ta yasaktı ("uydurma"), hiçbir kod bakmıyordu. Claude'un uydurduğu veya elle yapıştırılan yanlış bir link binlerce kişiye giderdi ve geri alınamazdı.
+
+**Karar:** Güvenilen siteler sunucu ayarıdır (`TRUSTED_SITES`). SMS, konu veya email'de başka bir siteye giden link varsa kampanya onaylanamaz; aynı kural yazarken canlı, onayda backend'de ve her mesaj gönderilmeden hemen önce worker'da çalışır. Bütün dilleri ve B metnini kapsar.
+- Yalnızca listedeki adın kendisi geçer. Alt site başka birine veya dış bir servise ait olabilir; `www.magaza.example` da ayrıca yazılır. Ad harfi harfine karşılaştırıldığı için `magaza.example.sahte.example`, Kiril "а" ile yazılmış benzeri ve `https://magaza.example@sahte.example` geçmez.
+- `https://` zorunludur. Başı yazılmamış `magaza.example/yaz` da geçmez: telefon onu tıklanabilir yapar ve `http` ile açabilir. IP adresi ve başka türler de geçmez.
+- **Gönderim öncesi kontrol:** Onaydan sonra listeden çıkarılan bir siteye giden mesaj, zamanlanmış kampanyada da gönderilmez; `untrusted_link` nedeniyle başarısız sayılır ve panelde yazar. Kişiselleştirilmiş metne bakıldığı için müşterinin adına yazılmış bir link de yakalanır. Worker listeyi açılışta okur; `.env` değişince `docker compose up -d` gerekir.
+- Linkin içinde değişken olamaz: `?ad={{first_name}}` müşterinin adını siteye ve onun kayıtlarına taşırdı.
+- Site güvenilir ama link brief'te yoksa yalnızca uyarı çıkar; sayfa gerçekten var olabilir.
+- Liste boşsa hiçbir linke izin verilmez. Yanlış yazılmış bir listeyle API açılmaz.
+
+**Alternatifler:**
+- Listeyi ekrandan yönetmek: kullanıcı girişi olmadığı için herkes kendi sitesini ekleyebilirdi.
+- Uyarıp onay istemek: alışkanlıkla geçilir, hatanın bedeli ise yüksektir.
+- Linki Claude'a hiç yazdırmayıp ayrı bir alandan eklemek: daha kesin, ama metnin içindeki yerini ve dilini pazarlamacıya bırakır; elle yazılan linki yine denetlemek gerekirdi.
+- Linki açıp bakmak: sunucudan istenen adrese istek atmak ayrı bir güvenlik açığıdır (SSRF).
+
+**Sınırlar:**
+- Sayfanın açıldığına ve güvenilen sitenin başka yere yönlendirmediğine bakılmaz.
+- Noktadan sonra boşluk unutulursa ("bitti.Hemen") link sanılır ve düzeltilmesi istenir. Telefonlar da bunu link yapabilir.
+- Email adresleri denetlenmez.
+- Adı veya şehri link gibi yazılmış gerçek bir müşteri ("Ali.Can") mesajı almaz.
+- Siteyi listeye geri eklemek, o arada gönderilmeyen mesajları geri getirmez.
+- Brief'te link `https://` olmadan yazılırsa Claude aynen kopyalayabilir; pazarlamacı başına ekler.

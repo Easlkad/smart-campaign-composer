@@ -55,13 +55,14 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		Segments:   compose.NewSegmentComposer(model, segments),
 		Audience:   compose.NewAudienceCounter(segments),
 		Vocabulary: segments,
-		Content:    compose.NewContentComposer(model, redisstate.NewContentFacts(shared, segments, logger)),
-		Campaigns:  campaign.NewService(campaigns, segments),
+		Content:    compose.NewContentComposer(model, redisstate.NewContentFacts(shared, segments, logger), cfg.TrustedSites),
+		Campaigns:  campaign.NewService(campaigns, segments, cfg.TrustedSites),
 		Progress:   redisstate.NewProgressCache(shared, campaigns, logger),
 		Stopping:   ctx.Done(),
 		LLMName:    modelName,
 		Metrics:    registry,
 		Logger:     logger,
+		Sites:      cfg.TrustedSites,
 	})
 	return process.Serve(ctx, cfg.HTTPAddr, router, logger)
 }

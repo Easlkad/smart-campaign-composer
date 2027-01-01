@@ -20,7 +20,7 @@ func validContent() Content {
 }
 
 func TestValidContentIsAccepted(t *testing.T) {
-	if err := validContent().Validate(longest); err != nil {
+	if err := validContent().Validate(longest, nil); err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
 }
@@ -30,14 +30,14 @@ func TestLimitsAreCheckedAfterPersonalization(t *testing.T) {
 
 	fits := validContent()
 	fits.SMS = "{{first_name}}" + filler
-	if err := fits.Validate(longest); err != nil {
+	if err := fits.Validate(longest, nil); err != nil {
 		t.Errorf("text of exactly %d characters was rejected: %v", MaxSMSLength, err)
 	}
 
 	tooLong := validContent()
 	tooLong.SMS = fits.SMS + "!"
-	assertProblems(t, tooLong.Validate(longest), "sms")
-	if err := tooLong.Validate(Recipient{FirstName: "Can"}); err != nil {
+	assertProblems(t, tooLong.Validate(longest, nil), "sms")
+	if err := tooLong.Validate(Recipient{FirstName: "Can"}, nil); err != nil {
 		t.Errorf("text should fit for a short name: %v", err)
 	}
 }
@@ -61,7 +61,7 @@ func TestInvalidContentIsRejected(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			content := validContent()
 			tt.change(&content)
-			assertProblems(t, content.Validate(longest), tt.want...)
+			assertProblems(t, content.Validate(longest, nil), tt.want...)
 		})
 	}
 }
