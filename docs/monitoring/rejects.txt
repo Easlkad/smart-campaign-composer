@@ -1,0 +1,4 @@
+up exit 0
+8s: collected from:  worker=1 worker=1 api=1
+9s: approved, status 200
+50s: ManyMessagesFail fires: "Son 5 dakikada sonuçlanan email mesajlarının %100 kadarı kalıcı olarak başarısız." "Son 5 dakikada sonuçlanan sms mesajlarının %100 kadarı kalıcı olarak başarısız." 

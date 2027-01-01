@@ -1,0 +1,11 @@
+up exit 0
+6s: collected from:  api=1 worker=1 worker=1
+6s: approved, status 200
+51s: everything is sent
+76s: alerts meanwhile, also pending ones:       1 ;
+database:   email failed 36;email sent 3436;sms failed 35;sms sent 3480;
+prometheus: email failed 36;email sent 3436;sms failed 35;sms sent 3480;
+channel stops: 0, fastest sending over 20s: 87.2 sms/s
+119s: approved, status 200
+144s: waiting: 1000068, slowest read of the api: 0.291587564s
+144s: alerts: 

@@ -1,0 +1,10 @@
+up exit 0
+4s: collected from:  worker=1 worker=1 api=1
+5s: both workers are stopped
+85s: NoWorker fires: "Çalışan worker yok, hiçbir mesaj gönderilmiyor." 
+87s: the workers are back
+95s: NoWorker has ended
+95s: the database is frozen
+176s: QueueUnreadable fires: "Kuyruk okunamıyor: API kapalı veya veritabanına ulaşamıyor." 
+176s: the database is back
+186s: QueueUnreadable has ended

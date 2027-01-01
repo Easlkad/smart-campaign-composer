@@ -1,0 +1,14 @@
+up exit 0
+4s: collected from:  worker=1 api=1 worker=1
+claude: 502
+claude: 502
+claude: 502
+claude: 502
+6s: approved, status 200
+12s: the provider is gone
+4s: LanguageModelFails fires: "Claude çağrıları 10 dakikada en az 3 kez başarısız oldu (unavailable)." 
+35s: ChannelKeepsStopping fires: "sms kanalı 10 dakikada en az 5 kez durduruldu. Provider sürekli hata veriyor." 
+185s: SendingStalled fires: "email gönderimi durdu: sırada 3018 mesaj var, dakikalardır hiçbiri sonuçlanmıyor." "sms gönderimi durdu: sırada 3059 mesaj var, dakikalardır hiçbiri sonuçlanmıyor." 
+185s: the provider is back
+226s: SendingStalled has ended
+226s: left: 3653

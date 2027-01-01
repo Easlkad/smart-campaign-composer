@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Breaks a temporary stack in one way and waits for the alert.
+# Usage: docs/monitoring/trial.sh healthy|provider|rejects|services first-port
+# Remove the stack with: docker compose -p sccmon-<name> --profile monitoring down -v
+name=$1; base=$2
+cd "$(dirname "$0")/../.." || exit 1
+export COMPOSE_PROJECT_NAME=sccmon-$name COMPOSE_PROFILES=monitoring
+export WEB_PORT=$base API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base+3)) PROMETHEUS_PORT=$((base+4))
+# The key is wrong on purpose: Claude refuses it, which costs nothing.
+export ANTHROPIC_API_KEY=; [ "$name" = provider ] && export ANTHROPIC_API_KEY=not-a-real-key
+api=http://127.0.0.1:$API_PORT; prom=http://127.0.0.1:$PROMETHEUS_PORT
+docker compose up -d --wait >"/tmp/$COMPOSE_PROJECT_NAME.log" 2>&1; echo "up exit $?"
+
+began=$(date +%s); at() { echo "$(( $(date +%s)-began ))s: $*"; }
+sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
+ask() { curl -sG "$prom/api/v1/query" --data-urlencode "query=$1"; }
+value() { ask "$1" | sed -n 's/.*"value":\[[^,]*,"\([^"]*\)"\].*/\1/p'; }
+alerts() { ask "ALERTS{alertstate=~\"$1\"}" | grep -o '"alertname":"[^"]*"\|"channel":"[^"]*"' | cut -d'"' -f4 | tr '\n' ' '; }
+fires() { for _ in $(seq 150); do [ "$(value "count(ALERTS{alertname=\"$1\",alertstate=\"firing\"})")" ] && { at "$1 fires: $(curl -s "$prom/api/v1/alerts" | grep -o "\"alertname\":\"$1\"[^}]*},\"annotations\":{\"summary\":\"[^}]*" | sed 's/.*"summary"://' | tr '\n' ' ')"; return; }; sleep 2; done; at "$1 DOES NOT FIRE"; }
+ends() { for _ in $(seq 150); do [ "$(value "count(ALERTS{alertname=\"$1\",alertstate=\"firing\"})")" ] || { at "$1 has ended"; return; }; sleep 2; done; at "$1 DOES NOT END"; }
+texts='"language":"tr","texts":[{"language":"tr","sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"},{"language":"en","sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"}]'
+approve() { # conditions, more fields of the approval
+  local id; id=$(curl -s "$api/campaigns" -d '{"brief":"x","unsupported":[],"rule":{"conditions":['"$1"']},'"$texts"'}' | sed 's/^{"id":"\([^"]*\)".*/\1/')
+  at "approved, status $(curl -s -o /dev/null -w '%{http_code}' "$api/campaigns/$id/approve" -d '{"version":1,"everyone_accepted":true'"$2"'}')"
+}
+left() { sql "SELECT count(*) FROM messages WHERE status IN ('pending','sending')"; }
+
+for _ in $(seq 30); do [ "$(value 'sum(up)')" = 3 ] && break; sleep 2; done
+at "collected from: $(ask 'up' | grep -o '"job":"[^"]*"\|"value":\[[^]]*\]' | sed 's/.*,//; s/"job"://' | tr -d '"]\n' | sed 's/api/ api=/; s/worker/ worker=/g')"
+
+case $name in
+healthy)
+  approve ""
+  seen=""
+  for _ in $(seq 60); do seen+=" $(alerts 'pending|firing')"; [ "$(left)" = 0 ] && break; sleep 2; done
+  at "everything is sent"; sleep 25; seen+=" $(alerts 'pending|firing')"
+  at "alerts meanwhile, also pending ones: $(echo $seen | tr ' ' '\n' | sort | uniq -c | tr '\n' ';')"
+  echo "database:   $(sql "SELECT channel, status, count(*) FROM messages GROUP BY 1,2 ORDER BY 1,2" | tr '\n' ';')"
+  echo "prometheus: $(for c in email sms; do for r in failed sent; do echo "$c $r $(value "sum(campaign_message_results_total{channel=\"$c\",result=\"$r\"})");"; done; done | tr -d '\n')"
+  echo "channel stops: $(value 'sum(campaign_channel_stops_total)'), fastest sending over 20s: $(value 'max_over_time(sum(rate(campaign_message_results_total{channel="sms",result="sent"}[20s]))[3m:10s])') sms/s"
+  sql "WITH added AS (INSERT INTO customers (first_name,last_name,email,phone,city) SELECT 'Ad','Soyad','big'||n||'@example.com','big'||n,'Trabzon' FROM generate_series(1,500000) n RETURNING id)
+    INSERT INTO channel_consents (customer_id,channel,granted) SELECT id, channel, true FROM added, (VALUES ('sms'),('email')) c(channel)" >/dev/null; sql "ANALYZE" >/dev/null
+  approve '{"type":"city","cities":["Trabzon"]}' ',"scheduled_at":"'"$(date -u -d '+2 days' +%FT%TZ)"'"'
+  sleep 25; at "waiting: $(value 'sum(campaign_queue_messages{state="later"})'), slowest read of the api: $(value 'max_over_time(scrape_duration_seconds{job="api"}[25s])')s"
+  at "alerts: $(alerts 'pending|firing')" ;;
+provider)
+  for _ in 1 2 3 4; do curl -s -o /dev/null -w 'claude: %{http_code}\n' "$api/segments/compose" -d '{"brief":"Herkese duyur"}'; done
+  approve ""; sleep 5; docker compose stop mock-provider >/dev/null 2>&1; at "the provider is gone"; began=$(date +%s)
+  fires LanguageModelFails; fires ChannelKeepsStopping; fires SendingStalled
+  docker compose start mock-provider >/dev/null 2>&1; at "the provider is back"; ends SendingStalled; at "left: $(left)" ;;
+rejects)
+  docker compose stop mock-provider >/dev/null 2>&1
+  echo 'server { listen 8080; location / { return 400; } }' >/tmp/sccmon-reject.conf
+  docker run -d --quiet --name sccmon-reject --network sccmon-rejects_default --network-alias mock-provider -v /tmp/sccmon-reject.conf:/etc/nginx/conf.d/default.conf:ro nginx:alpine >/dev/null
+  approve ""; began=$(date +%s); fires ManyMessagesFail; docker rm -f sccmon-reject >/dev/null ;;
+services)
+  docker compose stop worker >/dev/null 2>&1; at "both workers are stopped"; fires NoWorker
+  docker compose start worker >/dev/null 2>&1; at "the workers are back"; ends NoWorker
+  docker compose pause postgres >/dev/null 2>&1; at "the database is frozen"; fires QueueUnreadable
+  docker compose unpause postgres >/dev/null 2>&1; at "the database is back"; ends QueueUnreadable ;;
+esac
