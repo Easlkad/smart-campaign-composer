@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"smart-campaign-composer/internal/campaign"
@@ -153,7 +154,10 @@ func TestMessagesOfTheFutureDoNotSlowTheQueueDown(t *testing.T) {
 func countPages(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {
 	t.Helper()
 	var encoded []byte
-	if err := pool.QueryRow(t.Context(), `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) `+query, args...).Scan(&encoded); err != nil {
+	err := inQueueOrder(t.Context(), pool, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) `+query, args...).Scan(&encoded)
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	var plans []struct {

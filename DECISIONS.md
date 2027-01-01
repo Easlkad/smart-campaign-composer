@@ -667,7 +667,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 
 **Değişmeyen garantiler:** Mesajı almak, izin ve kitle kontrolü aynı işlemdedir; `SKIP LOCKED` ile iki worker aynı mesajı almaz. Ortak hız limiti, zamanlama, durdurma ve tekrarların önceliği aynıdır.
 
-**İndeks:** `messages_queue_idx` ve `messages_open_idx` yerine tek `messages_campaign_queue_idx`. İkincisi yeni onaylanan kampanyada tuzaktı: istatistikler kampanyayı henüz tanımazken Postgres onu seçip her partide bütün kampanyayı sıralıyordu (0,1 ms yerine yaklaşık 100 ms). Test bu durumu kurar.
+**İndeks:** `messages_queue_idx` ve `messages_open_idx` yerine tek `messages_campaign_queue_idx`. İkincisi yeni onaylanan kampanyada tuzaktı: istatistikler kampanyayı henüz tanımazken Postgres onu seçip her partide bütün kampanyayı sıralıyordu (0,1 ms yerine yaklaşık 100 ms). Bu tek başına yetmedi: aynı durumda bazen tekillik indeksini seçip yine sıraladı. O indeks çift mesajı önlediği için kalmalı; kuyruk sorguları bu yüzden kendi işlemlerinde sıralamayı kapatır (`enable_sort = off`) ve sırayı indeksten almak zorunda kalır. Aynı denemede 40 ms'yi aşan kuyruk sorgusu 570'ten 0'a indi. Testler iki durumu da kurar.
 
 **Alternatifler:**
 - Az mesajı kalanı öne almak: küçükler en hızlı biter, ama sürekli yenisi gelirse büyük kampanya hiç bitmeyebilir.

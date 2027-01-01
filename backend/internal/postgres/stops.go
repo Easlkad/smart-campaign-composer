@@ -91,7 +91,7 @@ const waitingQuery = `
 
 func (m *Messages) cancelWaiting(ctx context.Context, channel delivery.Channel, campaignID pgtype.UUID) (int, error) {
 	cancelled := 0
-	err := pgx.BeginFunc(ctx, m.pool, func(tx pgx.Tx) error {
+	err := inQueueOrder(ctx, m.pool, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, waitingQuery, channel, campaignID, cancelStep)
 		if err != nil {
 			return err

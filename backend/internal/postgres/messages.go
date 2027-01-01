@@ -60,7 +60,10 @@ func (s customerState) reasonToSkip() string {
 
 func (m *Messages) HasDue(ctx context.Context, channel delivery.Channel) (bool, error) {
 	var due bool
-	if err := m.pool.QueryRow(ctx, `SELECT count(*) > 0 FROM (`+dueCampaigns+` LIMIT 1) AS first`, channel).Scan(&due); err != nil {
+	err := inQueueOrder(ctx, m.pool, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) > 0 FROM (`+dueCampaigns+` LIMIT 1) AS first`, channel).Scan(&due)
+	})
+	if err != nil {
 		return false, fmt.Errorf("look for due messages: %w", err)
 	}
 	return due, nil
@@ -68,7 +71,7 @@ func (m *Messages) HasDue(ctx context.Context, channel delivery.Channel) (bool, 
 
 func (m *Messages) Claim(ctx context.Context, channel delivery.Channel, limit int) (delivery.Batch, error) {
 	var batch delivery.Batch
-	err := pgx.BeginFunc(ctx, m.pool, func(tx pgx.Tx) error {
+	err := inQueueOrder(ctx, m.pool, func(tx pgx.Tx) error {
 		claimed, err := claimDue(ctx, tx, channel, limit)
 		if err != nil {
 			return err

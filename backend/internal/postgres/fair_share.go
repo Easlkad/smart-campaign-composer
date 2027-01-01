@@ -6,9 +6,23 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"smart-campaign-composer/internal/delivery"
 )
+
+// inQueueOrder runs queries that read the start of the queue. The index has the
+// right order already. But while the statistics do not know a new campaign,
+// Postgres expects a single message, and might use another index and sort the
+// whole campaign for every batch.
+func inQueueOrder(ctx context.Context, pool *pgxpool.Pool, read func(tx pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('enable_sort', 'off', true), set_config('enable_incremental_sort', 'off', true)`); err != nil {
+			return fmt.Errorf("keep the order of the queue: %w", err)
+		}
+		return read(tx)
+	})
+}
 
 // firstDue is the start of one campaign's queue. A message that was taken
 // before goes first, as soon as its pause is over. Messages of the future do
@@ -18,18 +32,22 @@ func firstDue(campaign string) string {
 	ORDER BY (claims = 0), next_attempt_at, id`
 }
 
+// campaignOrder is the complete order of the queue's index, which no other
+// index has.
+const campaignOrder = `campaign_id, (claims = 0), next_attempt_at, id`
+
 // dueCampaigns lists the campaigns with a message to send. It jumps from one
 // campaign to the next in the index, so it does not matter how many messages
 // wait or how many campaigns are finished. EXISTS would ignore the order of the
 // queue, and Postgres might then read a whole campaign.
 var dueCampaigns = `
 	WITH RECURSIVE waiting AS (
-		(SELECT campaign_id FROM messages WHERE channel = $1 AND status = 'pending' ORDER BY campaign_id LIMIT 1)
+		(SELECT campaign_id FROM messages WHERE channel = $1 AND status = 'pending' ORDER BY ` + campaignOrder + ` LIMIT 1)
 		UNION ALL
 		SELECT (
 			SELECT campaign_id FROM messages
 			WHERE channel = $1 AND status = 'pending' AND campaign_id > waiting.campaign_id
-			ORDER BY campaign_id LIMIT 1
+			ORDER BY ` + campaignOrder + ` LIMIT 1
 		) FROM waiting WHERE campaign_id IS NOT NULL
 	)
 	SELECT campaign_id FROM waiting

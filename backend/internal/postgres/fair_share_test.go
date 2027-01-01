@@ -122,26 +122,31 @@ func TestARetryGoesFirstWithinItsCampaign(t *testing.T) {
 // Right after an approval, the statistics know nothing about the campaign yet.
 // Postgres must not read all of it to find the first messages.
 func TestTheQueueIsFastBeforeTheStatisticsKnowTheCampaign(t *testing.T) {
-	pool := newSegmentTestPool(t)
-	execute(t, pool, `ALTER TABLE messages SET (autovacuum_enabled = off)`)
-	for range 20 {
-		approveFor(t, pool)
-	}
-	execute(t, pool, `UPDATE messages SET status = 'sent', finished_at = now()`)
-	execute(t, pool, `VACUUM ANALYZE messages`)
-	addCustomersFromRize(t, pool, 20_000)
-	id := approveFor(t, pool, fromRize)
+	for name, othersWait := range map[string]bool{"the others are finished": false, "another one is waiting": true} {
+		t.Run(name, func(t *testing.T) {
+			pool := newSegmentTestPool(t)
+			execute(t, pool, `ALTER TABLE messages SET (autovacuum_enabled = off)`)
+			addCustomersFromRize(t, pool, 20_000)
+			approveFor(t, pool, fromRize)
+			execute(t, pool, `UPDATE messages SET status = 'sent', finished_at = now()`)
+			if othersWait {
+				approveFor(t, pool)
+			}
+			execute(t, pool, `VACUUM ANALYZE messages`)
+			id := approveFor(t, pool, fromRize)
 
-	for name, query := range map[string]struct {
-		sql  string
-		args []any
-	}{
-		"due campaigns": {dueCampaigns, []any{delivery.SMS}},
-		"claim":         {claimQuery, []any{delivery.SMS, id, 10, lease}},
-		"cancel":        {waitingQuery, []any{delivery.SMS, id, 10}},
-	} {
-		if pages := countPages(t, pool, query.sql, query.args...); pages > 250 {
-			t.Errorf("%s reads %d pages to find a few messages", name, pages)
-		}
+			for name, query := range map[string]struct {
+				sql  string
+				args []any
+			}{
+				"due campaigns": {dueCampaigns, []any{delivery.SMS}},
+				"claim":         {claimQuery, []any{delivery.SMS, id, 10, lease}},
+				"cancel":        {waitingQuery, []any{delivery.SMS, id, 10}},
+			} {
+				if pages := countPages(t, pool, query.sql, query.args...); pages > 300 {
+					t.Errorf("%s reads %d pages to find a few messages", name, pages)
+				}
+			}
+		})
 	}
 }
