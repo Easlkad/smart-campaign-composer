@@ -8,7 +8,7 @@ export WEB_PORT=$base API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGR
 sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
 docker compose up -d --build --wait >/tmp/e2e-$mode-up.log 2>&1; echo "[$mode] up exit $?"
 api=http://127.0.0.1:$API_PORT; prov=http://127.0.0.1:$MOCK_PROVIDER_PORT
-id=$(curl -s $api/campaigns -d '{"brief":"herkes","unsupported":[],"rule":{"conditions":[]},"content":{"sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"}}' | sed 's/.*"id":"\([^"]*\)".*/\1/')
+id=$(curl -s $api/campaigns -d '{"brief":"herkes","unsupported":[],"rule":{"conditions":[]},"language":"tr","texts":[{"language":"tr","sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"},{"language":"en","sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"}]}' | sed 's/.*"id":"\([^"]*\)".*/\1/')
 curl -s $api/campaigns/$id/approve -d '{"version":1}' | grep -o '"messages":{[^}]*}' || { echo "approval failed"; exit 1; }
 start=$(date +%s); at() { echo "[$mode] $(( $(date +%s)-start ))s: $*"; }
 sleep 5

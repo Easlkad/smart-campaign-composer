@@ -1,5 +1,5 @@
 -- One million messages that are due tomorrow, nothing else. Needs an empty
--- database after all migrations.
+-- database after the migrations up to 00010.
 SET synchronous_commit = off;
 INSERT INTO customers (first_name,last_name,email,phone,city) SELECT 'Ad','Soyad',n||'@x.test',n::text,'Ankara' FROM generate_series(1,500000) n;
 INSERT INTO campaigns (id,brief,unsupported,rule,sms,email_subject,email_body,approved_at) VALUES ('00000000-0000-7000-8000-000000000001','x','[]','{"conditions":[]}','a','b','c',now());

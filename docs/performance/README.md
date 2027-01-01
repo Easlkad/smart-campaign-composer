@@ -48,6 +48,6 @@ Ham çıktı: [queue.txt](queue.txt).
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
 
-`scheduled.sql` ayrı koşar: bütün migration'lar uygulanmış boş bir veritabanı ister.
+`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz.
 
 Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler. Sonuna `ab` eklenirse A/B testli kampanyaları onaylar.

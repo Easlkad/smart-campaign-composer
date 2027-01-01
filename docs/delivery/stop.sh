@@ -13,7 +13,7 @@ sql "WITH added AS (INSERT INTO customers (first_name,last_name,email,phone,city
   INSERT INTO channel_consents (customer_id,channel,granted) SELECT id, channel, true FROM added, (VALUES ('sms'),('email')) c(channel)"
 sql "ANALYZE" >/dev/null
 approve() { # brief, conditions
-  local id; id=$(curl -s $api/campaigns -d '{"brief":"'"$1"'","unsupported":[],"rule":{"conditions":['"$2"']},"content":{"sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"}}' | sed 's/^{"id":"\([^"]*\)".*/\1/')
+  local id; id=$(curl -s $api/campaigns -d '{"brief":"'"$1"'","unsupported":[],"rule":{"conditions":['"$2"']},"language":"tr","texts":[{"language":"tr","sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"},{"language":"en","sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"}]}' | sed 's/^{"id":"\([^"]*\)".*/\1/')
   curl -s -o /dev/null -w "approved $1 in %{time_total}s, status %{http_code}\n" $api/campaigns/$id/approve -d '{"version":1}' >&2; echo $id
 }
 states() { sql "SELECT status, coalesce(reason,'-'), count(*) FROM messages WHERE campaign_id='$1' GROUP BY 1,2 ORDER BY 1,2"; }

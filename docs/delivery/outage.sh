@@ -10,7 +10,7 @@ sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' 
 left() { sql "SELECT status, coalesce(reason,'-'), count(*) FROM messages GROUP BY 1,2 ORDER BY 1,2" | tr '\n' ';'; }
 echo "connections: $(sql "SELECT count(*) FROM pg_stat_activity WHERE datname='campaign'")"
 sleep 3
-approve() { id=$(curl -s http://127.0.0.1:28080/api/campaigns -d '{"brief":"x","unsupported":[],"rule":{"conditions":['"$1"']},"content":{"sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"}}' | sed 's/.*"id":"\([^"]*\)".*/\1/'); curl -s http://127.0.0.1:28080/api/campaigns/$id/approve -d '{"version":1}' | grep -o '"messages":{[^}]*}'; }
+approve() { id=$(curl -s http://127.0.0.1:28080/api/campaigns -d '{"brief":"x","unsupported":[],"rule":{"conditions":['"$1"']},"language":"tr","texts":[{"language":"tr","sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"},{"language":"en","sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"}]}' | sed 's/.*"id":"\([^"]*\)".*/\1/'); curl -s http://127.0.0.1:28080/api/campaigns/$id/approve -d '{"version":1}' | grep -o '"messages":{[^}]*}'; }
 approve '{"type":"city","cities":["Trabzon"]}'; sleep 0.7
 echo "5 idle workers, 0.7s after a small approval: $(left)"
 for i in $(seq 40); do [ "$(sql "SELECT count(*) FROM messages WHERE status IN ('pending','sending')")" = 0 ] && break; sleep 0.5; done
