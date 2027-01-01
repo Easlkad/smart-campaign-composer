@@ -181,14 +181,22 @@ func TestHTTPMetrics(t *testing.T) {
 
 // Prometheus cannot tell a counter that appears with its first event from one
 // that had that value all along.
-func TestCountersOfAlertsStartAtZero(t *testing.T) {
+func TestCountersStartAtZero(t *testing.T) {
 	registry := prometheus.NewRegistry()
 	NewQueue(registry, nil)
+	NewProvider(registry, nil)
 	NewBreaker(registry, nil)
 	NewLLM(registry, nil)
+	NewTokens(registry)
 
 	expectMetrics(t, registry,
 		`campaign_message_results_total{channel="sms",reason="",result="sent"} 0`,
+		`campaign_message_results_total{channel="email",reason="rejected",result="failed"} 0`,
+		`campaign_message_results_total{channel="sms",reason="throttled",result="retry"} 0`,
+		`campaign_provider_request_duration_seconds_count{channel="sms",outcome="no_answer"} 0`,
+		`campaign_provider_request_duration_seconds_count{channel="email",outcome="unauthorized"} 0`,
+		`campaign_llm_request_duration_seconds_count{result="answered",task="segment"} 0`,
+		`campaign_llm_tokens_total{direction="input"} 0`,
 		`campaign_channel_stops_total{channel="sms"} 0`,
 		`campaign_channel_stops_total{channel="email"} 0`,
 		`campaign_llm_request_duration_seconds_count{result="unavailable",task="segment"} 0`,

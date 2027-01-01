@@ -15,6 +15,20 @@ var providerBuckets = []float64{0.025, 0.05, 0.1, 0.2, 0.5, 1, 2.5, 5}
 // resultRetry replaces the status "pending", which would be unclear here.
 const resultRetry = "retry"
 
+// knownResults are counted from zero. Prometheus sees only a change, so a
+// counter that appears with its first messages would lose them.
+var knownResults = map[string][]string{
+	string(delivery.Sent): {""},
+	string(delivery.Failed): {
+		delivery.ReasonRejected, delivery.ReasonTooManyAttempts, delivery.ReasonRetriedTooLong, delivery.ReasonUnfitContent,
+	},
+	string(delivery.Unknown): {delivery.ReasonNoAnswer},
+	string(delivery.Skipped): {delivery.ReasonNoConsent, delivery.ReasonLeftSegment},
+	resultRetry: {
+		delivery.ReasonThrottled, delivery.ReasonUnavailable, delivery.ReasonUnauthorized, delivery.ReasonNoAnswer,
+	},
+}
+
 // Queue counts what happens to the messages.
 type Queue struct {
 	delivery.Queue
@@ -27,9 +41,11 @@ func NewQueue(registry prometheus.Registerer, queue delivery.Queue) *Queue {
 	results := newCounter(registry, "message_results_total",
 		"Results of messages. A message that is tried again has several.", "channel", "result", "reason")
 	for _, channel := range delivery.Channels {
-		// Prometheus sees only a change. Without a zero before the first messages,
-		// a campaign that has just begun looks as if nothing were sent.
-		results.WithLabelValues(string(channel), string(delivery.Sent), "")
+		for result, reasons := range knownResults {
+			for _, reason := range reasons {
+				results.WithLabelValues(string(channel), result, reason)
+			}
+		}
 	}
 	return &Queue{
 		Queue:   queue,
@@ -80,8 +96,14 @@ type Provider struct {
 }
 
 func NewProvider(registry prometheus.Registerer, provider delivery.Provider) *Provider {
-	return &Provider{provider: provider, duration: newHistogram(registry, "provider_request_duration_seconds",
-		"Time until the provider has answered.", providerBuckets, "channel", "outcome")}
+	duration := newHistogram(registry, "provider_request_duration_seconds",
+		"Time until the provider has answered.", providerBuckets, "channel", "outcome")
+	for _, channel := range delivery.Channels {
+		for kind := delivery.NoAnswer; kind <= delivery.Unauthorized; kind++ {
+			duration.WithLabelValues(string(channel), kind.String())
+		}
+	}
+	return &Provider{provider: provider, duration: duration}
 }
 
 func (p *Provider) Send(ctx context.Context, letter delivery.Letter) delivery.Outcome {

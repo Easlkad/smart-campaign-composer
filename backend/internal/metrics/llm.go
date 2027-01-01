@@ -17,15 +17,16 @@ const (
 	taskContent = "content"
 )
 
-// The results of calls that did not help the marketer, see monitoring/alerts.yml.
 const (
+	resultAnswered = "answered"
+	// Calls that did not help the marketer, see monitoring/alerts.yml.
 	resultUnusable    = "unusable"
 	resultLimited     = "limited"
 	resultUnavailable = "unavailable"
 	resultError       = "error"
 )
 
-var failedResults = []string{resultUnusable, resultLimited, resultUnavailable, resultError}
+var countedFromZero = []string{resultAnswered, resultUnusable, resultLimited, resultUnavailable, resultError}
 
 // Model is everything that the application asks a language model for.
 type Model interface {
@@ -44,8 +45,8 @@ func NewLLM(registry prometheus.Registerer, model Model) *LLM {
 	duration := newHistogram(registry, "llm_request_duration_seconds",
 		"Time until an answer of the language model was complete.", llmBuckets, "task", "result")
 	for _, task := range []string{taskSegment, taskContent} {
-		for _, result := range failedResults {
-			// Prometheus sees only a change, so the first failure needs a zero before it.
+		for _, result := range countedFromZero {
+			// Prometheus sees only a change, so the first call needs a zero before it.
 			duration.WithLabelValues(task, result)
 		}
 	}
@@ -85,7 +86,7 @@ func (l *LLM) observe(ctx context.Context, task string, startedAt time.Time, err
 func llmResult(ctx context.Context, err error) string {
 	switch {
 	case err == nil:
-		return "answered"
+		return resultAnswered
 	case errors.Is(ctx.Err(), context.Canceled):
 		return "cancelled"
 	case errors.Is(err, compose.ErrRefused):
@@ -101,15 +102,23 @@ func llmResult(ctx context.Context, err error) string {
 	}
 }
 
+const (
+	directionInput  = "input"
+	directionOutput = "output"
+)
+
 // Tokens counts what the calls to the language model cost.
 type Tokens struct{ count *prometheus.CounterVec }
 
 func NewTokens(registry prometheus.Registerer) *Tokens {
-	return &Tokens{count: newCounter(registry, "llm_tokens_total",
-		"Tokens of answered calls to the language model.", "direction")}
+	count := newCounter(registry, "llm_tokens_total", "Tokens of answered calls to the language model.", "direction")
+	for _, direction := range []string{directionInput, directionOutput} {
+		count.WithLabelValues(direction) // The first call needs a zero before it as well.
+	}
+	return &Tokens{count: count}
 }
 
 func (t *Tokens) AddTokens(input, output int64) {
-	t.count.WithLabelValues("input").Add(float64(input))
-	t.count.WithLabelValues("output").Add(float64(output))
+	t.count.WithLabelValues(directionInput).Add(float64(input))
+	t.count.WithLabelValues(directionOutput).Add(float64(output))
 }
