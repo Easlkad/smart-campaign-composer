@@ -25,7 +25,7 @@ curl http://localhost:18081/segments/compose \
 
 ```sh
 curl -N http://localhost:18081/content/compose \
-  -d '{"brief":"Herkese %30 indirim duyur, samimi olsun","rule":{"conditions":[]}}'
+  -d '{"brief":"Herkese %30 indirim duyur, samimi olsun","rule":{"conditions":[]},"language":"tr","main_language":"tr"}'
 ```
 
 - `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe ve İngilizce kalıbı tanır, gerçek dil anlama yeteneği yoktur. Brief kutusunun altındaki 4 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
