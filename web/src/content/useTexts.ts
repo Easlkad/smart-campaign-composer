@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
+import type { Alternative } from '../api/content.ts'
 import type { Rule } from '../segment/rule.ts'
 import type { FieldName, Text } from './content.ts'
 import { createTextDraft, type SharedTask, type TextDraft } from './textDraft.ts'
@@ -15,6 +16,8 @@ export function useTexts() {
   const variant = ref<Variant>('a')
   /** The angle of text B, empty without an A/B test. */
   const angle = ref<Angle | ''>('')
+  /** Why the model has refused the whole campaign, empty otherwise. */
+  const refusal = ref('')
   let shared: SharedTask | undefined
 
   const states = computed(() => drafts.value.map((draft) => draft.state))
@@ -41,6 +44,7 @@ export function useTexts() {
     drafts.value = []
     select({ language: '', variant: 'a' })
     angle.value = ''
+    refusal.value = ''
     shared = undefined
   }
 
@@ -60,13 +64,26 @@ export function useTexts() {
 
   /** Writes one text. Text B has to differ from text A, so it comes after it. */
   async function write(language: string, variant: Variant): Promise<void> {
-    if (variant === 'a') {
-      await find(language, 'a')?.write()
+    const first = find(language, 'a')
+    if (variant === 'a' && first !== undefined) {
+      await ask(first)
     }
     const original = find(language, 'a')?.state
     const second = find(language, 'b')
     if (angle.value !== '' && original?.phase === 'editing' && second?.state.phase === 'empty') {
-      await second.write({ angle: angle.value, original: { ...original.content } })
+      await ask(second, { angle: angle.value, original: { ...original.content } })
+    }
+  }
+
+  /**
+   * A text that the model refuses takes all others with it: a brief is not
+   * harmless only because it was written in another language.
+   */
+  async function ask(draft: TextDraft, alternative?: Alternative): Promise<void> {
+    await draft.write(alternative)
+    if (draft.state.declined) {
+      clear()
+      refusal.value = draft.state.error
     }
   }
 
@@ -135,7 +152,7 @@ export function useTexts() {
   onScopeDispose(clear)
 
   return {
-    states, current, writing, finished, angle,
+    states, current, writing, finished, refusal, angle,
     select, copyTexts, writeAll, write, addVariant, removeVariant, restore, changeRule, edit, clear,
   }
 }

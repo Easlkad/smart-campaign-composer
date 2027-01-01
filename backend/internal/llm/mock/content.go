@@ -3,6 +3,7 @@ package mock
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"time"
 
@@ -11,6 +12,9 @@ import (
 )
 
 const pieceLength = 5
+
+// asksForPasswords lets the refusal of a brief be tried without an API key.
+var asksForPasswords = regexp.MustCompile(`(?i)şifre(ni|nizi|lerini) (gir|yaz|gönder)|(enter|send) (your|their) password`)
 
 // WriteContent fills a fixed text with the discount of the brief. It does not
 // say anything about the customers, so it fits every rule.
@@ -25,6 +29,9 @@ func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest,
 		}
 	}
 	answer, err := json.Marshal(write(findDiscount(request.Brief)))
+	if asksForPasswords.MatchString(request.Brief) {
+		answer = []byte(`{"declined":"fraud","sms":"","email_subject":"","email_body":""}`)
+	}
 	if err != nil {
 		return err
 	}

@@ -72,6 +72,7 @@ func TestComposeSegmentReportsErrors(t *testing.T) {
 	}{
 		{compose.ErrInvalidBrief, http.StatusUnprocessableEntity, "invalid_brief"},
 		{fmt.Errorf("propose: %w", compose.ErrRefused), http.StatusUnprocessableEntity, "brief_refused"},
+		{&compose.DeclinedError{Reason: "fraud"}, http.StatusUnprocessableEntity, "brief_refused"},
 		{&compose.PersonalDataError{Kinds: []compose.PersonalDataKind{compose.PhoneNumber}}, http.StatusUnprocessableEntity, "personal_data"},
 		{&compose.PersonalDataError{InOriginal: true}, http.StatusUnprocessableEntity, "personal_data_in_text"},
 		{fmt.Errorf("%w: %w", compose.ErrUnusableAnswer, invalidRule), http.StatusBadGateway, "unusable_answer"},

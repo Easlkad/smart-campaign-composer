@@ -21,6 +21,7 @@ function draftOf(content: Content) {
 /** Writes "text in <language>", or "<angle> against <text A>", and fails for what is down. */
 class FakeServer {
   down = new Set<string>()
+  declining = new Set<string>()
   requests: string[] = []
 
   fetch = async (path: string, options: RequestInit): Promise<Response> => {
@@ -28,6 +29,9 @@ class FakeServer {
     this.requests.push(`${path} ${language} of ${main_language}${alternative ? ' as B' : ''}`)
     if (path.endsWith('/check')) {
       return Response.json(draftOf(content))
+    }
+    if (this.declining.has(alternative ? `${language} B` : language)) {
+      return Response.json({ code: 'brief_refused', details: ['fraud'] }, { status: 422 })
     }
     if (this.down.has(alternative ? `${language} B` : language)) {
       return Response.json({ code: 'llm_unavailable' }, { status: 502 })
@@ -74,6 +78,28 @@ test('a language that fails is not replaced and can be tried again', async () =>
   await texts.write('en', 'a')
   assert.deepEqual(server.requests, ['/api/content/compose en of tr'], 'the other text is left alone')
   assert.deepEqual(texts.copyTexts().map((text) => text.language), ['tr', 'en'])
+})
+
+test('a text that is refused in one language stops every language', async () => {
+  const texts = newTexts()
+  server.declining.add('en')
+  await texts.writeAll(task, ['tr', 'en'])
+  assert.deepEqual(texts.copyTexts(), [], 'no other language is kept')
+  assert.match(texts.refusal.value, /reddetti/)
+
+  server.declining.clear()
+  await texts.writeAll(task, ['tr', 'en'])
+  assert.equal(texts.refusal.value, '')
+  assert.equal(texts.copyTexts().length, 2)
+})
+
+test('a refused text B takes every text with it', async () => {
+  const texts = scope.run(() => useTexts())!
+  await texts.writeAll(task, ['tr', 'en'])
+  server.declining.add('en B')
+  await texts.addVariant('benefit')
+  assert.deepEqual(texts.states.value, [])
+  assert.match(texts.refusal.value, /reddetti/)
 })
 
 test('an edit changes only the text on the screen', async () => {

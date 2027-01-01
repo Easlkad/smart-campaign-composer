@@ -33,19 +33,20 @@ func (m *Model) WriteContent(ctx context.Context, request compose.ContentRequest
 	return m.streamJSON(ctx, prompt, input, contentSchema(), onPiece)
 }
 
-// contentSchema describes the JSON shape of content.Content. The model writes
-// the fields in the order of the schema. A struct keeps that order, while a
+// contentSchema describes the JSON shape of a text. The model writes the
+// fields in the order of the schema, so it decides first whether to write. A struct keeps that order, while a
 // map would be sorted by name and put the long email body first.
 func contentSchema() schema {
 	text := schema{"type": "string"}
 	return schema{
 		"type": "object",
 		"properties": struct {
+			Declined     schema `json:"declined"`
 			SMS          schema `json:"sms"`
 			EmailSubject schema `json:"email_subject"`
 			EmailBody    schema `json:"email_body"`
-		}{text, text, text},
-		"required":             []string{"sms", "email_subject", "email_body"},
+		}{schema{"type": "string", "enum": compose.DeclineReasons}, text, text, text},
+		"required":             []string{"declined", "sms", "email_subject", "email_body"},
 		"additionalProperties": false,
 	}
 }

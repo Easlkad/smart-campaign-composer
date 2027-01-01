@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 
 import { checkContent, composeContent, type Alternative, type TextTask } from '../api/content.ts'
 import { errorMessage } from '../api/errorMessage.ts'
+import { ApiError } from '../api/http.ts'
 import type { Rule } from '../segment/rule.ts'
 import type { Content, ContentDraft, ContentProgress, FieldName, FieldSize, Preview } from './content.ts'
 import type { Variant } from './variants.ts'
@@ -21,6 +22,8 @@ export interface TextState {
   /** Stays on the screen while an edited text is being checked. */
   previews: Preview[]
   error: string
+  /** Whether the model has refused to write this text. */
+  declined: boolean
   /** Whether the marketer has changed the content of the model. */
   edited: boolean
   /** Whether the segment has changed since the content was written. */
@@ -68,7 +71,10 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
     } catch (reason) {
       if (!signal.aborted) {
         // Half a text looks finished, so nothing of it is kept.
-        Object.assign(state, emptyState(), { error: errorMessage(reason) })
+        Object.assign(state, emptyState(), {
+          error: errorMessage(reason),
+          declined: reason instanceof ApiError && reason.code === 'brief_refused',
+        })
       }
     }
   }
@@ -133,6 +139,7 @@ function emptyState(): Omit<TextState, 'language' | 'variant'> {
     review: undefined,
     previews: [],
     error: '',
+    declined: false,
     edited: false,
     forOldRule: false,
   }

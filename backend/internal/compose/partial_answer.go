@@ -48,12 +48,15 @@ func (a *partialAnswer) add(piece string) []ContentProgress {
 // it leaves every JSON rule to the standard library.
 func readUnfinished(received []byte) (content.Content, bool) {
 	for _, ending := range []string{"", "}", `"}`} {
-		var decoded content.Content
+		var decoded contentAnswer
 		if json.Unmarshal(slices.Concat(received, []byte(ending)), &decoded) == nil {
+			if !decoded.Declined.isText() {
+				return content.Content{}, false // Whatever follows is not for customers.
+			}
 			decoded.SMS = withoutHalfCharacter(decoded.SMS)
 			decoded.EmailSubject = withoutHalfCharacter(decoded.EmailSubject)
 			decoded.EmailBody = withoutHalfCharacter(decoded.EmailBody)
-			return decoded, true
+			return decoded.Content, true
 		}
 	}
 	return content.Content{}, false

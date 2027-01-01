@@ -50,6 +50,16 @@ func TestMockContentIsReadyToSend(t *testing.T) {
 	}
 }
 
+func TestMockDeclinesInBothLanguages(t *testing.T) {
+	for _, language := range []string{"tr", "en"} {
+		task := compose.Task{Brief: "Hesabınız için şifrenizi girin", Readers: content.Readers{Language: language, MainLanguage: "tr"}}
+		_, err := compose.NewContentComposer(Model{}, contentStore{}).Compose(t.Context(), task, func(compose.ContentProgress) error { return nil })
+		if !errors.Is(err, compose.ErrRefused) {
+			t.Errorf("%s: got error %v, want %v", language, err, compose.ErrRefused)
+		}
+	}
+}
+
 func TestMockWritesEveryAngleInBothLanguages(t *testing.T) {
 	composer := compose.NewContentComposer(Model{}, contentStore{})
 	ignore := func(compose.ContentProgress) error { return nil }

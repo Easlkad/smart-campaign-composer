@@ -231,8 +231,30 @@ func TestComposeContentFails(t *testing.T) {
 			t.Errorf("got error %v, want %v", err, ErrRefused)
 		}
 	})
+	t.Run("the model declines", func(t *testing.T) {
+		model := &writingModel{answer: `{"declined":"fraud","sms":"Bu metni yazamam","email_subject":"","email_body":""}`, pieceSize: 3}
+		_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), taskFor("brief"), func(progress ContentProgress) error {
+			t.Errorf("the excuse was shown: %+v", progress)
+			return nil
+		})
+		var declined *DeclinedError
+		if !errors.As(err, &declined) || declined.Reason != "fraud" || !errors.Is(err, ErrRefused) {
+			t.Errorf("got error %v, want a DeclinedError", err)
+		}
+	})
+	t.Run("the model does not decline", func(t *testing.T) {
+		model := &writingModel{answer: `{"declined":"no","sms":"Merhaba","email_subject":"a","email_body":"b"}`, pieceSize: 3}
+		streamed := ""
+		draft, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), taskFor("brief"), func(progress ContentProgress) error {
+			streamed += progress.Text
+			return nil
+		})
+		if err != nil || draft.Content.SMS != "Merhaba" || streamed != "Merhabaab" {
+			t.Errorf("got %+v, streamed %q, error %v", draft.Content, streamed, err)
+		}
+	})
 	t.Run("unreadable answer", func(t *testing.T) {
-		for _, answer := range []string{"", "not json", `{"sms":"Mer`, `{"sms":"a","link":"b"}`} {
+		for _, answer := range []string{"", "not json", `{"sms":"Mer`, `{"sms":"a","link":"b"}`, `{"declined":"maybe","sms":"a"}`} {
 			model := &writingModel{answer: answer, pieceSize: 3}
 			_, err := NewContentComposer(model, contentStore{}).Compose(t.Context(), taskFor("brief"), ignoreProgress)
 			if !errors.Is(err, ErrUnusableAnswer) {

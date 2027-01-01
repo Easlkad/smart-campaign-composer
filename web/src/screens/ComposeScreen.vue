@@ -28,7 +28,7 @@ const segment = useSegmentProposal()
 const texts = useTexts()
 const campaign = useCampaign()
 const { proposal } = segment
-const { states, current, writing, finished, angle } = texts
+const { states, current, writing, finished, refusal, angle } = texts
 const { saved, approved } = campaign
 
 const brief = ref('')
@@ -220,6 +220,7 @@ function mayDiscardEdits(): boolean {
       </button>
     </template>
 
+    <p v-if="refusal" class="notice notice-danger" role="alert">{{ refusal }}</p>
     <p v-if="current?.forOldRule && !approved" class="notice notice-warning" role="status">
       Bu metin önceki hedef kitleye göre yazıldı. Kontrol edin veya mesajları baştan yazdırın.
     </p>

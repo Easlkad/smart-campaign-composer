@@ -76,10 +76,12 @@ func TestWriteContentPassesOnOnlyTheAnswerText(t *testing.T) {
 	if input := got.Messages[0].Content[0].Text; input != want {
 		t.Errorf("got input %s, want %s", input, want)
 	}
-	// The model writes the fields in this order, so the short SMS appears first.
+	// The model writes the fields in this order: it decides first whether to
+	// write at all, and the short SMS appears before the email.
 	body := string(*sent)
-	if strings.Index(body, `"sms":{`) > strings.Index(body, `"email_body":{`) {
-		t.Error("the schema does not start with the sms")
+	places := []int{strings.Index(body, `"declined":{`), strings.Index(body, `"sms":{`), strings.Index(body, `"email_body":{`)}
+	if places[0] < 0 || !slices.IsSorted(places) {
+		t.Errorf("the fields of the schema are at %v", places)
 	}
 }
 

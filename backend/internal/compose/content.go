@@ -49,7 +49,13 @@ func (a *Alternative) check() error {
 	return nil
 }
 
-// ContentModel writes a content.Content as JSON and passes on every piece of
+// contentAnswer is what the model writes: a text, or why there is none.
+type contentAnswer struct {
+	Declined DeclineReason `json:"declined"`
+	content.Content
+}
+
+// ContentModel writes a contentAnswer as JSON and passes on every piece of
 // it immediately. The pieces are unverified, and only a nil error means that
 // the answer is complete. It must stop when onPiece returns an error.
 type ContentModel interface {
@@ -204,11 +210,17 @@ func decodeContent(answer []byte) (content.Content, error) {
 	decoder := json.NewDecoder(bytes.NewReader(answer))
 	decoder.DisallowUnknownFields()
 
-	var written content.Content
-	if err := decoder.Decode(&written); err != nil {
+	var answered contentAnswer
+	if err := decoder.Decode(&answered); err != nil {
 		return content.Content{}, fmt.Errorf("%w: decode content: %w", ErrUnusableAnswer, err)
 	}
-	return written, nil
+	if !answered.Declined.isKnown() {
+		return content.Content{}, fmt.Errorf("%w: unknown reason to decline", ErrUnusableAnswer)
+	}
+	if !answered.Declined.isText() {
+		return content.Content{}, &DeclinedError{Reason: answered.Declined}
+	}
+	return answered.Content, nil
 }
 
 func review(brief string, written content.Content, customers customers) ContentDraft {

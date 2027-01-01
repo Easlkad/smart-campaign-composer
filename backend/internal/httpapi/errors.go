@@ -41,6 +41,7 @@ func describeError(err error) (int, apiError) {
 	var missing *campaign.MissingTextsError
 	var missingB *campaign.MissingVariantError
 	var personal *compose.PersonalDataError
+	var declined *compose.DeclinedError
 	hasProblems := errors.As(err, &invalid)
 	switch {
 	case hasProblems && errors.Is(err, campaign.ErrInvalidContent):
@@ -83,6 +84,10 @@ func describeError(err error) (int, apiError) {
 		return http.StatusUnprocessableEntity, apiError{Code: "personal_data_in_text", Message: personal.Error(), Details: personal.Kinds}
 	case errors.As(err, &personal):
 		return http.StatusUnprocessableEntity, apiError{Code: "personal_data", Message: personal.Error(), Details: personal.Kinds}
+	case errors.As(err, &declined):
+		return http.StatusUnprocessableEntity, apiError{
+			Code: "brief_refused", Message: compose.ErrRefused.Error(), Details: []compose.DeclineReason{declined.Reason},
+		}
 	case errors.Is(err, compose.ErrRefused):
 		return http.StatusUnprocessableEntity, apiError{Code: "brief_refused", Message: compose.ErrRefused.Error()}
 	case errors.Is(err, compose.ErrUnusableAnswer):

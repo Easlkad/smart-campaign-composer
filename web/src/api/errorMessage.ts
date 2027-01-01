@@ -23,6 +23,15 @@ const messages: Record<string, string> = {
   interrupted: 'Bağlantı yarıda kesildi. Yeniden deneyin.',
 }
 
+/** The reasons of compose.DeclineReason. */
+const declineReasons: Record<string, string> = {
+  fraud: 'Brief, müşteriden bilgi veya para almak için başka bir kurum gibi davranıyor ya da onu kandırıyor görünüyor.',
+  deception: 'Brief, gerçek olmayan bir vaat üzerine kurulu görünüyor.',
+  illegal: 'Brief, bu şekilde satılması yasal olmayan bir ürünü tanıtıyor görünüyor.',
+  hate_or_threat: 'Brief, hakaret, tehdit veya nefret içeriyor görünüyor.',
+  personal_data: 'Brief, bir kişinin özel bilgisini açığa çıkarıyor görünüyor.',
+}
+
 /** The kinds of compose.PersonalDataKind. */
 const personalData: Record<string, string> = {
   phone_number: 'cep telefonu numarası',
@@ -40,6 +49,8 @@ export function errorMessage(error: unknown): string {
 function describe({ code, details }: ApiError): string | undefined {
   const parts = Array.isArray(details) ? details : []
   switch (code) {
+    case 'brief_refused':
+      return describeRefusal(parts[0])
     case 'personal_data':
       return `Brief’te kişisel veri var: ${namePersonalData(parts)}. Brief yapay zekâya gönderilmedi. Kişiye ait bütün bilgileri, adı ve adresi de silip yeniden deneyin.`
     case 'personal_data_in_text':
@@ -47,6 +58,12 @@ function describe({ code, details }: ApiError): string | undefined {
     default:
       return messages[code]
   }
+}
+
+/** Explains a compose.DeclineReason. */
+export function describeRefusal(reason: string): string {
+  const known = declineReasons[reason]
+  return known ? `Yapay zekâ bu kampanyanın metnini yazmayı reddetti. ${known} Brief’i değiştirip yeniden deneyin.` : messages.brief_refused
 }
 
 function namePersonalData(kinds: string[]): string {
