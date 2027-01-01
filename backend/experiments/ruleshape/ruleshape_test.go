@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"os"
+	"slices"
 	"testing"
 
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/seed"
 	"smart-campaign-composer/internal/segment"
 )
@@ -74,7 +79,7 @@ func TestBrokenTreesAreRejected(t *testing.T) {
 }
 
 func TestExpectedAnswersAreValid(t *testing.T) {
-	cases, err := loadCases([]string{"../../internal/eval/segment_cases.json", "compound_cases.json", "dev_cases.json", "fresh_cases.json", "second_round_cases.json"})
+	cases, err := loadCases([]string{"existing_cases.json", "compound_cases.json", "dev_cases.json", "fresh_cases.json", "second_round_cases.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,6 +93,64 @@ func TestExpectedAnswersAreValid(t *testing.T) {
 			}
 		}
 	}
+}
+
+// savedModel repeats an answer that Claude gave before.
+type savedModel string
+
+func (m savedModel) ProposeSegment(context.Context, compose.SegmentRequest) ([]byte, error) {
+	return []byte(m), nil
+}
+
+type seededVocabulary struct{}
+
+func (seededVocabulary) Vocabulary(context.Context) (segment.Vocabulary, error) {
+	return seed.Vocabulary(), nil
+}
+
+// The application has adopted the groups. It must understand the answers of
+// the measurement in the same way as the measurement did.
+func TestTheApplicationReadsTheMeasuredAnswers(t *testing.T) {
+	records, err := readRecords("../../../docs/claude-api/64-rule-shapes-second-round-answers.jsonl")
+	if errors.Is(err, os.ErrNotExist) {
+		t.Skip("the documents are not part of the test image")
+	}
+	if err != nil || len(records) == 0 {
+		t.Fatalf("%d records, error %v", len(records), err)
+	}
+	groups := shapes[slices.IndexFunc(shapes, func(s shape) bool { return s.name == "groups-2" })]
+	for _, r := range records {
+		for _, answer := range r.Answers {
+			measured, problem := groups.verify([]byte(answer), seed.Vocabulary())
+			got, err := compose.NewSegmentComposer(savedModel(answer), seededVocabulary{}).Compose(t.Context(), "brief")
+			if (err != nil) != (problem != nil) {
+				t.Errorf("%s: got error %v, measured %v", r.Case, err, problem)
+				continue
+			}
+			if err == nil && !equivalent(fromRule(got.Rule), measured.rule) {
+				t.Errorf("%s: got %+v from %s", r.Case, got.Rule, answer)
+			}
+		}
+	}
+}
+
+func fromRule(rule segment.Rule) expr {
+	leaves := func(conditions []segment.Condition) []expr {
+		var parts []expr
+		for _, condition := range conditions {
+			parts = append(parts, leaf(condition))
+		}
+		return parts
+	}
+	parts := leaves(rule.Conditions)
+	var groups []expr
+	for _, group := range rule.AnyOf {
+		groups = append(groups, all(leaves(group.Conditions)...))
+	}
+	if len(groups) > 0 {
+		parts = append(parts, anyOf(groups...))
+	}
+	return all(parts...)
 }
 
 func parse(t *testing.T, encoded string) expr {

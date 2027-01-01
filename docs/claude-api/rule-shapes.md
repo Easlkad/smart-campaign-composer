@@ -1,11 +1,11 @@
 # "Veya" içeren kurallar: üç yapının karşılaştırması
 
-1 Ocak 2027, `claude-haiku-5-5`. Uygulama bu ölçümde değişmedi; kod [`backend/experiments/ruleshape`](../../backend/experiments/ruleshape) altında.
+1 Ocak 2027, `claude-haiku-5-5`. Ölçüm sırasında uygulama düz listeyi kullanıyordu; sonrasında ikinci turdaki gruplara geçti ([#7](../../DECISIONS.md)). Kod [`backend/experiments/ruleshape`](../../backend/experiments/ruleshape) altında.
 
 ## Ne karşılaştırıldı
 | Yapı | Kural | "Veya" |
 |---|---|---|
-| Düz liste (bugünkü) | hepsi "ve" ile bağlı koşullar | yazılamaz, "karşılanamadı" diye bildirilir |
+| Düz liste (o günkü) | hepsi "ve" ile bağlı koşullar | yazılamaz, "karşılanamadı" diye bildirilir |
 | Ortak koşullar + gruplar | `conditions` ve `any_of`; müşteri ortak koşulların hepsine ve en az bir gruba uyar | tek blok; iki ayrı "veya" çarpılarak açılır |
 | Ağaç | her düğüm üst düğümünün numarasını yazan düz bir liste | sınırsız iç içe |
 
@@ -62,6 +62,9 @@ Tek değişiklik, teklifle ilgili cümlenin prompt'tan çıkması. Aynı 77 brie
 - **Eşik harfiyen geçilmedi:** %90 aşıldı, ama sessiz yanlış 0 değil ve eski brief'lerde sonuç düz listenin 2 cevap altında. Eski brief'lerdeki 5 hatanın hepsinde uyarı var ve 4'ünde kuralın kendisi doğru (gereksiz uyarı veya eksik koşul numarası). Aynı yapı ilk turda 170/171 almıştı; bu kadar fark 3 tekrarda koşudan koşuya değişiyor.
 - **Belirsizliği modele bildirtmek işe yaramadı:** Bunu isteyen bir prompt, iki belirsiz deneme brief'inde 4 cevabın hiçbirinde uyarmadı ([62](62-rule-shapes-trials.txt), son bölüm). Bu yüzden kullanılmadı.
 
+### Uygulamaya geçiş
+Uygulamanın prompt'u ve şeması ikinci turdakinin aynısıdır. Kayıtlı 276 cevap Claude'a sorulmadan uygulamanın kendi kodundan geçirildi; hepsi ölçümdeki kuralla aynı müşterileri seçiyor (`TestTheApplicationReadsTheMeasuredAnswers`). Mesaj yazdıran prompt'a gruplarla ilgili bir cümle eklendi; **o cümle gerçek Claude ile henüz denenmedi.**
+
 ## Gruplar mı, ağaç mı?
 İki yapı arasındaki 2 cevaplık farkın tamamı kategori brief'inden geliyor; 3 tekrarla bu bir üstünlük sayılmaz. Ağacın yazabildiği ama grupların yazamadığı bir brief çıkmadı. "İki ayrı veya" brief'inde gruplar da 3/3 doğruydu.
 
@@ -73,7 +76,7 @@ Tek değişiklik, teklifle ilgili cümlenin prompt'tan çıkması. Aynı 77 brie
 
 ## Sınırlar
 - Brief'leri bu projeyi yazan kişi/araç hazırladı ve her biri 3 kez soruldu.
-- Atlanan bir "veya" seçeneğinin kitleyi daralttığını söylemek için modelin parçanın yerini de bildirmesi gerekir. Bu ölçülmedi.
+- Atlanan bir "veya" seçeneğinin kitleyi daralttığını söylemek için modelin parçanın yerini de bildirmesi gerekir. Bu ölçülmedi; uygulama bu durumda yön söylemez.
 - Düzenleme ekranı denenmedi.
 
 ## Tekrarlamak için
@@ -81,7 +84,9 @@ Kayıtlı cevapları Claude'a sormadan yeniden puanlamak (`backend/experiments/r
 
 ```sh
 go run . -rejudge -shape groups -answers ../../../docs/claude-api/61-rule-shapes-answers.jsonl \
-  -cases ../../internal/eval/segment_cases.json,compound_cases.json
+  -cases existing_cases.json,compound_cases.json
 ```
 
-`-rejudge` olmadan ve `ANTHROPIC_API_KEY` ile Claude'a sorar. İlk tur denemelerle birlikte $0,42, ikinci tur $0,16 tuttu.
+`existing_cases.json`, eval setinin ölçüm günündeki halidir.
+
+`-rejudge` olmadan ve `ANTHROPIC_API_KEY` ile Claude'a sorar; düz liste artık yalnızca yeniden puanlanabilir. İlk tur denemelerle birlikte $0,42, ikinci tur $0,16 tuttu.

@@ -1,6 +1,7 @@
-// Command ruleshape compares ways to write a segment rule: the flat list of
-// the application, common conditions with alternative groups, and a tree. It
-// asks Claude the same briefs in each shape. See docs/claude-api/rule-shapes.md.
+// Command ruleshape compares ways to write a segment rule: a flat list, common
+// conditions with alternative groups, and a tree. It asks Claude the same
+// briefs in each shape. The application had the flat list then and has the
+// groups now. See docs/claude-api/rule-shapes.md.
 //
 // The raw answers go to -answers. With -rejudge they are judged again without
 // asking, so a mistake in an expected answer costs nothing.
@@ -14,7 +15,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log/slog"
 	"os"
 	"regexp"
 	"slices"
@@ -27,7 +27,6 @@ import (
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/config"
-	"smart-campaign-composer/internal/llm/claude"
 	"smart-campaign-composer/internal/seed"
 )
 
@@ -87,6 +86,9 @@ func run(shapeName string, casePaths []string, answersPath string, rejudge bool,
 		records, err = readRecords(answersPath)
 		records = slices.DeleteFunc(records, func(r record) bool { return r.Shape != shapeName })
 	} else {
+		if shapes[index].schema == nil {
+			return errors.New("the application no longer writes flat rules, so this shape can only be judged again")
+		}
 		records = askAll(shapes[index], cases, repeats, parallel)
 		err = writeRecords(answersPath, records)
 	}
@@ -144,9 +146,6 @@ func (r *record) AddTokens(input, output int64) {
 
 func newModel(s shape, usage *record) compose.SegmentModel {
 	cfg := config.LoadLLM(os.Getenv)
-	if s.schema == nil {
-		return claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, usage, slog.New(slog.DiscardHandler))
-	}
 	return &shapedModel{
 		client: anthropic.NewClient(option.WithAPIKey(cfg.AnthropicAPIKey)),
 		name:   cfg.AnthropicModel, prompt: s.prompt, shape: s, usage: usage,

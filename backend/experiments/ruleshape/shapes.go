@@ -33,7 +33,7 @@ type proposal struct {
 type shape struct {
 	name   string
 	prompt string
-	schema func(segment.Vocabulary) schema // nil for the one of the application
+	schema func(segment.Vocabulary) schema // nil for the flat list, which was asked through the application
 	// read also returns the conditions by the numbers that gaps refer to.
 	read func(rule json.RawMessage) (expr, map[int]segment.Condition, error)
 }
