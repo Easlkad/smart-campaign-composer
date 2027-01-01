@@ -4,14 +4,12 @@ import { computed, onMounted, ref } from 'vue'
 import { errorMessage } from '../api/errorMessage.ts'
 import { getVocabulary } from '../api/segments.ts'
 import { formatNumber } from '../format.ts'
-import { conditionLabels } from '../segment/describeCondition.ts'
-import { groupsOf, type Audience, type Condition, type Rule, type Vocabulary } from '../segment/rule.ts'
-import { findProblem, maxConditions, newCondition, toForm, toRule } from '../segment/ruleForm.ts'
+import type { Audience, Rule, Vocabulary } from '../segment/rule.ts'
+import { addAlternative, countConditions, isValid, maxConditions, removeGroup, toForm, toRule } from '../segment/ruleForm.ts'
 import { describeChange } from '../segment/describeChange.ts'
 import { useAudiencePreview, type PreviewPhase } from '../segment/useAudiencePreview.ts'
 import AudienceNumbers from './AudienceNumbers.vue'
-import ConditionEditor from './ConditionEditor.vue'
-import GroupList from './GroupList.vue'
+import ConditionsEditor from './ConditionsEditor.vue'
 
 const props = defineProps<{
   rule: Rule
@@ -25,23 +23,20 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ apply: [rule: Rule]; cancel: [] }>()
 
-const types = Object.keys(conditionLabels) as Condition['type'][]
-
 const form = ref(toForm(props.rule))
-const groups = groupsOf(props.rule)
-const roomForConditions = maxConditions - groups.flatMap((group) => group.conditions).length
+const isFull = computed(() => countConditions(form.value) >= maxConditions)
+const hasGroups = computed(() => form.value.groups.length > 0)
 const vocabulary = ref<Vocabulary>()
 const loadError = ref('')
-const problems = computed(() => form.value.map(findProblem))
-const edited = computed(() => (problems.value.every((problem) => problem === undefined) ? toRule(form.value, groups) : undefined))
+const edited = computed(() => (isValid(form.value) ? toRule(form.value) : undefined))
 const canApply = computed(() => !props.busy && vocabulary.value !== undefined && edited.value !== undefined)
 
 const { phase, audience: preview } = useAudiencePreview(() => edited.value, props.language, props.audience)
 const hint = computed(() => {
-  if (form.value.length > 0) {
-    return 'Müşteriler bütün koşullara uymalı.'
+  if (hasGroups.value) {
+    return 'Buradaki koşullara herkes uymalı. Boş bırakılırsa yalnızca aşağıdaki gruplar geçerlidir.'
   }
-  return groups.length > 0 ? 'Bütün gruplar için geçerli bir koşul yok.' : 'Koşul yokken bütün müşteriler seçilir.'
+  return form.value.conditions.length > 0 ? 'Müşteriler bütün koşullara uymalı.' : 'Koşul yokken bütün müşteriler seçilir.'
 })
 const previewStatus = computed(() => {
   const before = formatNumber(props.audience.total)
@@ -80,24 +75,18 @@ function apply() {
     </p>
     <template v-if="vocabulary">
       <p class="hint">{{ hint }}</p>
-      <ConditionEditor
-        v-for="(condition, index) in form"
-        :key="condition.id"
-        v-model="form[index]!"
-        :vocabulary="vocabulary"
-        :problem="problems[index]"
-        @remove="form.splice(index, 1)"
-      />
-      <div v-if="form.length < roomForConditions" class="add" role="group" aria-label="Koşul ekle">
-        <button v-for="type in types" :key="type" class="secondary" type="button" @click="form.push(newCondition(type))">
-          + {{ conditionLabels[type] }}
-        </button>
-      </div>
-      <template v-if="groups.length > 0">
-        <p>ve ayrıca şunlardan en az birine uyanlar:</p>
-        <GroupList :groups="groups" />
-        <p class="hint">“Veya” ile bağlanan gruplar henüz burada değiştirilemez. Değiştirmek için brief’i düzenleyip hedef kitleyi yeniden bulun.</p>
+      <ConditionsEditor v-model="form.conditions" :vocabulary="vocabulary" label="Herkes için" :full="isFull" />
+      <p v-if="hasGroups" class="or">{{ form.conditions.length > 0 ? 've ayrıca şunlardan en az birine uyanlar:' : 'Şunlardan en az birine uyanlar:' }}</p>
+      <template v-for="(group, index) in form.groups" :key="group.id">
+        <p v-if="index > 0" class="or">veya</p>
+        <fieldset class="group">
+          <legend>{{ index + 1 }}. grup</legend>
+          <ConditionsEditor v-model="group.conditions" :vocabulary="vocabulary" :label="`${index + 1}. grup`" :full="isFull" />
+          <p v-if="group.conditions.length === 0" class="problem">Bu gruba en az bir koşul ekleyin veya grubu silin.</p>
+          <button class="secondary" type="button" @click="form = removeGroup(form, group.id)">{{ index + 1 }}. grubu sil</button>
+        </fieldset>
       </template>
+      <button v-if="!isFull" class="secondary alternative" type="button" @click="form = addAlternative(form)">+ “Veya” grubu ekle</button>
     </template>
 
     <div>

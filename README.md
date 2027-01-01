@@ -128,7 +128,6 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 **Bilerek kapsam dışı bırakılanlar**
 - **Giriş ve yetki yok.** Adrese ulaşan herkes bütün kampanyaları görür ve onaylayabilir; kimin onayladığı kaydedilmez. Bu yüzden portlar yalnızca `127.0.0.1`'e açılır.
 - **Gerçek SMS/email provider'ı yok.** Gönderim yalnızca mock provider'a yapılır.
-- **"Veya" grupları elle düzenlenemez.** Claude'un bulduğu gruplar gösterilir ve korunur, ama düzenleme ekranında yalnızca herkes için geçerli koşullar değişir ([#7](DECISIONS.md)).
 - **Grafana, alarm ve tracing yok.** Metrikler Prometheus biçiminde sunulur, toplayan bir servis kurulu değildir.
 
 **Bilinen sınırlar**

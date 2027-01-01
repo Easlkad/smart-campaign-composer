@@ -7,7 +7,36 @@
   color: var(--color-text-muted);
 }
 
-.add,
+.or {
+  margin: 0;
+  font-weight: 600;
+}
+
+.group {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-text-muted);
+  border-radius: var(--radius);
+}
+
+.group legend {
+  padding: 0 var(--space-1);
+  font-weight: 600;
+}
+
+.group > button,
+.alternative {
+  justify-self: start;
+}
+
+.problem {
+  color: var(--color-danger-text);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

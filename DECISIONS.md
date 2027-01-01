@@ -319,6 +319,8 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 
 **Baştan yazınca** Claude brief'in yanında geçerli kuralı da görür; ikisi çelişirse kural esastır. Böylece sepeti olmayan kişiye "sepetindeki ürünler" yazılmaz ([kanıt](docs/claude-api/README.md)). Kural yalnızca doğrulanmış koşullar içerir, müşteri verisi içermez. Bunu yalnızca düzenlenmiş kuralda yapmak gereksiz bir ayrım olurdu.
 
+**"Veya" grupları:** İlk "Veya grubu ekle" var olan koşulları 1. grup yapar ve boş bir 2. grup açar; yani "bu kitle **veya** şunlar" demektir. Alternatifi var olan koşulları herkes için geçerli bırakmaktı; o zaman ilk eklenen "veya" kitleyi genişletmez, daraltırdı. Bedeli: ortak bir koşul isteyen onu üstteki listeye yeniden ekler, koşul taşıma düğmesi yok. Boş grup uygulanamaz, çünkü herkesi seçerdi. Tek grup kalınca koşulları herkes için geçerli olur.
+
 **Backend neyi garanti eder:** Kayıtlı bir kampanyada kural değişirse eski açıklamaları backend siler; tarayıcının bunu hatırlaması gerekmez.
 
 **Yeniden bakıldı:**

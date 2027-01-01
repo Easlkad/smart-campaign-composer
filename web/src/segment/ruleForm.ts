@@ -1,4 +1,4 @@
-import type { Condition, Group, Range, Rule } from './rule.ts'
+import { groupsOf, type Condition, type Range, type Rule } from './rule.ts'
 
 // The limits of backend/internal/segment/validate.go. The backend checks them
 // again; here they explain a mistake next to its field.
@@ -32,19 +32,65 @@ export interface ConditionForm {
   category: string
 }
 
+/** One side of an "or". */
+export interface GroupForm {
+  id: number
+  conditions: ConditionForm[]
+}
+
+/** Never has exactly one group: one side alone is no "or". */
+export interface RuleForm {
+  conditions: ConditionForm[]
+  groups: GroupForm[]
+}
+
 let lastID = 0
 
 export function newCondition(type: Condition['type']): ConditionForm {
   return { id: ++lastID, type, cities: [], comparison: 'at_least', min: 1, max: '', withinDays: 30, category: '' }
 }
 
-export function toForm(rule: Rule): ConditionForm[] {
-  return rule.conditions.map(conditionToForm)
+function newGroup(conditions: ConditionForm[] = []): GroupForm {
+  return { id: ++lastID, conditions }
 }
 
-/** Expects a form without problems. The form does not show the groups, so they are passed through. */
-export function toRule(form: ConditionForm[], groups: Group[] = []): Rule {
-  return { conditions: form.map(formToCondition), ...(groups.length > 0 && { any_of: groups }) }
+export function toForm(rule: Rule): RuleForm {
+  return {
+    conditions: rule.conditions.map(conditionToForm),
+    groups: groupsOf(rule).map((group) => newGroup(group.conditions.map(conditionToForm))),
+  }
+}
+
+/** Expects a form without problems. */
+export function toRule({ conditions, groups }: RuleForm): Rule {
+  const any_of = groups.map((group) => ({ conditions: group.conditions.map(formToCondition) }))
+  return { conditions: conditions.map(formToCondition), ...(any_of.length > 0 && { any_of }) }
+}
+
+/** Adds another way to belong to the audience. The first time, what was there becomes the first way. */
+export function addAlternative(form: RuleForm): RuleForm {
+  if (form.groups.length > 0) {
+    return { ...form, groups: [...form.groups, newGroup()] }
+  }
+  return { conditions: [], groups: [newGroup(form.conditions), newGroup()] }
+}
+
+/** Without another side, the conditions of the last one apply to everybody. */
+export function removeGroup(form: RuleForm, id: number): RuleForm {
+  const groups = form.groups.filter((group) => group.id !== id)
+  if (groups.length > 1) {
+    return { ...form, groups }
+  }
+  return { conditions: [...form.conditions, ...groups.flatMap((group) => group.conditions)], groups: [] }
+}
+
+export function countConditions({ conditions, groups }: RuleForm): number {
+  return conditions.length + groups.reduce((count, group) => count + group.conditions.length, 0)
+}
+
+export function isValid({ conditions, groups }: RuleForm): boolean {
+  const all = [...conditions, ...groups.flatMap((group) => group.conditions)]
+  return groups.every((group) => group.conditions.length > 0) && all.every((condition) => findProblem(condition) === undefined)
 }
 
 /** Says what must be corrected in a condition, or nothing. */
