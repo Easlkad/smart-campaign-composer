@@ -1,8 +1,14 @@
 import type { SegmentProposal } from '../api/segments.ts'
 
+/** Whether the rule has no conditions because the audience was not understood. */
+export function selectsEveryoneByAccident({ rule, unsupported }: Pick<SegmentProposal, 'rule' | 'unsupported'>): boolean {
+  return rule.conditions.length === 0 && unsupported.some((gap) => gap.reason !== 'message_language')
+}
+
 /** Says why no message should be written for a segment, or nothing. */
-export function findObstacle({ rule, unsupported, audience }: SegmentProposal): string | undefined {
-  if (rule.conditions.length === 0 && unsupported.length > 0) {
+export function findObstacle(proposal: SegmentProposal): string | undefined {
+  const { audience } = proposal
+  if (selectsEveryoneByAccident(proposal)) {
     return 'Hedef kitle anlaşılamadı. Mesaj yazdırmak için brief’i değiştirin veya kuralı düzenleyin.'
   }
   if (audience.total === 0) {

@@ -40,6 +40,8 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `31-segment-with-language.txt` | Brief'in dilini de bildiren prompt, 60 brief x 2 | 116/120, dil hatası yok |
 | `32-content-in-both-languages.txt` | Metnin dili ayrıca verilen prompt, 20 brief x 3 | 60/60 |
 | `33-languages-log.jsonl` | 31 ve 32 sırasındaki log | 182 çağrı |
+| `34-segment-language-wish.txt` | Mesaj dili isteğini bildiren prompt, 64 brief x 3 | 187/192, dil isteği 15/15 |
+| `35-language-wish-log.jsonl` | 34 sırasındaki log | 195 çağrı |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 
@@ -67,6 +69,8 @@ Beklenen cevaplar modele sorulmadan önce elle yazıldı: [`segment_cases.json`]
 **Ekler ve tarihler (25-27):** Eval artık değişkene bitişik Türkçe ekleri de hata sayıyor. Bunu yasaklayan prompt başka bir şeyi bozdu: "15 Ocak gecesi biter" brief'i 15 denemenin 7'sinde "bu gece 24:00'te biter" oldu. Eski prompt da çoğu metinde "Son gece!" diyordu. Model mesajın ne zaman gideceğini bilmediği için tarihleri brief'teki gibi yazması istendi ve hata kayboldu. Kalan iki hata: bir metinde "son 90 gün" ölçütü müşteriye söylendi (son prompt'la 23 denemede 1), bir metnin dilini de basit kelime sayımımız tanıyamadı. Bu 161 çağrı yaklaşık 0,06 dolar tuttu.
 
 **İki dil (31-33):** 4 yeni içerik brief'inde metnin dili brief'inkinden farklı (Türkçeden İngilizceye, İngilizce ve Almancadan Türkçeye). "Mesajlar İngilizce olsun" diyen brief'te beklenen artık müşterinin dilidir, bu yüzden sonuç eski koşularla doğrudan karşılaştırılamaz. 31'deki 4 hata iki brief'ten geliyor ("ayakkabı ya da elektronik", "en çok harcayan 100 müşteri"); ikisi de 20'de de hatalıydı ve hiçbiri sessiz değil. 182 çağrı yaklaşık 0,08 dolar tuttu.
+
+**Mesaj dili isteği (34-35):** "Mesajlar İngilizce olsun" gibi 3 brief'te istek her denemede bildirildi. Dil isteği içermeyen İngilizce brief'te ve İngilizce kursu duyuran brief'te uyarı çıkmadı. 5 hatanın 2'si "sessiz" görünüyor (`new-without-order`), ama model "son 7 gün" için `max 7` yerine `min 0, max 7` yazmış; seçilen kişiler aynıdır. Set bunu ayrı bir kural sayıyor. Diğer 3 hatada uyarı var.
 
 **Sınırlar:** Set küçük ve brief'leri bu projeyi yazan kişi/araç hazırladı; gerçek pazarlamacı brief'leri daha dağınık olabilir. 3 tekrar, nadir hataları göstermeye yetmez. "Aldı" ifadesinin sepete çevrilmesi (aşağıda) bu koşularda hiç görülmedi.
 

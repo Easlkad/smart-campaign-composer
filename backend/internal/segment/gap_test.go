@@ -31,6 +31,7 @@ func TestGapEffects(t *testing.T) {
 		{"spent little on books became spent little", UnknownValue, new(4), Narrower},
 		{"membership", NotSelectable, new(5), Unclear},
 		{"not about customers", Instruction, nil, NoEffect},
+		{"a wish for a language", MessageLanguage, new(0), NoEffect},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -59,6 +60,29 @@ func TestInvalidGaps(t *testing.T) {
 		if _, err := ResolveGaps([]Gap{gap}, rule); !errors.As(err, &invalid) {
 			t.Errorf("%s: got error %v", name, err)
 		}
+	}
+}
+
+func TestAWishForALanguageIsNoAccident(t *testing.T) {
+	wish := Gap{Quote: "İngilizce olsun", Reason: MessageLanguage, Effect: NoEffect}
+	age := Gap{Quote: "gençler", Reason: NotSelectable}
+	ankara := Rule{Conditions: []Condition{City{Cities: []string{"Ankara"}}}}
+	for name, tt := range map[string]struct {
+		rule Rule
+		gaps []Gap
+		want bool
+	}{
+		"everybody was meant":      {Rule{}, nil, false},
+		"with a wish":              {Rule{}, []Gap{wish}, false},
+		"the audience is missing":  {Rule{}, []Gap{wish, age}, true},
+		"there is still an answer": {ankara, []Gap{age}, false},
+	} {
+		if got := SelectsEveryoneByAccident(tt.rule, tt.gaps); got != tt.want {
+			t.Errorf("%s: got %t", name, got)
+		}
+	}
+	if got := UncheckGaps([]Gap{wish}); got[0] != wish {
+		t.Errorf("an edited rule changed the wish to %+v", got[0])
 	}
 }
 

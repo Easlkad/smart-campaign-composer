@@ -5,6 +5,7 @@ import type { SegmentProposal } from '../api/segments.ts'
 import { formatNumber } from '../format.ts'
 import { nameLanguage, planLanguages } from '../segment/languages.ts'
 import { describeCondition } from '../segment/describeCondition.ts'
+import { selectsEveryoneByAccident } from '../segment/obstacle.ts'
 import type { Rule } from '../segment/rule.ts'
 import GapList from './GapList.vue'
 import RuleEditor from './RuleEditor.vue'
@@ -31,9 +32,9 @@ const selectsEveryone = computed(() => conditions.value.length === 0)
     </header>
 
     <div v-if="proposal.unsupported.length > 0" class="notice notice-warning" role="alert">
-      <p><strong>Brief’in şu kısmı kurala tam çevrilemedi:</strong></p>
+      <p><strong>Brief’in şu kısmı tam karşılanamadı:</strong></p>
       <GapList :gaps="proposal.unsupported" :rule="proposal.rule" />
-      <p v-if="selectsEveryone">Bu yüzden aşağıdaki sayı tüm müşterileri gösteriyor. Brief’i değiştirin veya kuralı düzenleyin.</p>
+      <p v-if="selectsEveryoneByAccident(proposal)">Bu yüzden aşağıdaki sayı tüm müşterileri gösteriyor. Brief’i değiştirin veya kuralı düzenleyin.</p>
     </div>
 
     <RuleEditor

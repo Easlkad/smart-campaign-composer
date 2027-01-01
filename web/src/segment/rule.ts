@@ -26,7 +26,7 @@ export interface Rule {
 /** A part of the brief that the rule cannot express. */
 export interface Gap {
   quote: string
-  reason: 'unknown_value' | 'not_selectable' | 'alternative' | 'instruction'
+  reason: 'unknown_value' | 'not_selectable' | 'alternative' | 'instruction' | 'message_language'
   /** The index of the condition that stands in for the part, or null when it was left out. */
   replaced_by: number | null
   /**

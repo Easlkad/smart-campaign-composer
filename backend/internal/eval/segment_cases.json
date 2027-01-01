@@ -204,6 +204,34 @@
     "group": "language", "name": "english-messages-wanted",
     "brief": "Ankara'daki müşterilere yeni sezonu duyur. Mesajlar İngilizce olsun.",
     "accept": [
+      {"conditions": [{"type": "city", "cities": ["Ankara"]}], "unsupported": [{"phrase": "İngilizce", "reason": "message_language"}]}
+    ]
+  },
+  {
+    "group": "language", "name": "english-messages-for-everyone",
+    "brief": "Tüm müşterilere yeni sezonu duyur, metinleri İngilizce yaz.",
+    "accept": [
+      {"conditions": [], "unsupported": [{"phrase": "İngilizce", "reason": "message_language"}]}
+    ]
+  },
+  {
+    "group": "language", "name": "turkish-messages-wanted", "language": "en",
+    "brief": "Announce free shipping to customers in Ankara. Write the messages in Turkish.",
+    "accept": [
+      {"conditions": [{"type": "city", "cities": ["Ankara"]}], "unsupported": [{"phrase": "Turkish", "reason": "message_language"}]}
+    ]
+  },
+  {
+    "group": "language", "name": "english-without-a-wish", "language": "en",
+    "brief": "Announce the new season to all customers in a friendly tone.",
+    "accept": [
+      {"conditions": [], "unsupported": []}
+    ]
+  },
+  {
+    "group": "language", "name": "language-is-the-topic",
+    "brief": "Ankara'daki müşterilere yeni İngilizce kurslarımızı duyur.",
+    "accept": [
       {"conditions": [{"type": "city", "cities": ["Ankara"]}], "unsupported": []}
     ]
   },

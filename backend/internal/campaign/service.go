@@ -114,7 +114,7 @@ func (s *Service) Approve(ctx context.Context, id string, approval Approval) (Ca
 		return Campaign{}, err
 	}
 
-	if len(saved.Rule.Conditions) == 0 && len(saved.Unsupported) > 0 {
+	if segment.SelectsEveryoneByAccident(saved.Rule, saved.Unsupported) {
 		return Campaign{}, ErrUnclearSegment
 	}
 	if len(saved.Unsupported) > 0 && !approval.GapsAccepted {

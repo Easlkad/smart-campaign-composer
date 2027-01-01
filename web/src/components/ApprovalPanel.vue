@@ -101,7 +101,7 @@ const status = computed(() => explanations[props.readiness])
         </label>
       </div>
       <div v-if="gaps.length > 0" class="notice notice-warning gaps">
-        <p>Brief’in şu kısmı kurala tam çevrilemedi:</p>
+        <p>Brief’in şu kısmı tam karşılanamadı:</p>
         <GapList :gaps="gaps" :rule="rule" />
         <label>
           <input v-model="gapsAccepted" type="checkbox" />

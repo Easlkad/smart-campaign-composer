@@ -20,6 +20,8 @@ test('a segment that was understood may continue', () => {
 
 test('everyone is never selected by accident', () => {
   assert.match(findObstacle(proposal([], [gap], 5000)) ?? '', /anlaşılamadı/)
+  const wish: Gap = { quote: 'İngilizce olsun', reason: 'message_language', replaced_by: null, effect: 'none' }
+  assert.equal(findObstacle(proposal([], [wish], 5000)), undefined, 'a wish for a language says nothing about the audience')
 })
 
 test('an empty audience needs no message', () => {

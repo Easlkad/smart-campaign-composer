@@ -23,6 +23,8 @@ var (
 	genderWords = regexp.MustCompile(`(?i)(kadın|erkek)`)
 	period      = regexp.MustCompile(`(?i)(?:son|last) (\d{1,3}) (?:gün|days)`)
 	discount    = regexp.MustCompile(`%\s?(\d{1,2})|(\d{1,2})\s?%`)
+	// languageWish says which language the messages should be in.
+	languageWish = regexp.MustCompile(`(?i)(mesaj|metin|sms)\p{L}* [^.]*([iİ]ngilizce|türkçe|almanca)[^.]*|\b(messages?|texts?|write)\b[^.]* in (english|turkish|german)\b`)
 	// englishWords are not found in a Turkish brief.
 	englishWords = regexp.MustCompile(`(?i)\b(the|and|to|for|our|all|who|with|customers)\b`)
 )
@@ -55,6 +57,9 @@ func (Model) ProposeSegment(_ context.Context, request compose.SegmentRequest) (
 	}
 	if gender := genderWords.FindString(request.Brief); gender != "" && len(unsupported) == 0 {
 		unsupported = append(unsupported, segment.Gap{Quote: gender, Reason: segment.NotSelectable})
+	}
+	if wish := languageWish.FindString(request.Brief); wish != "" {
+		unsupported = append(unsupported, segment.Gap{Quote: wish, Reason: segment.MessageLanguage})
 	}
 	return json.Marshal(compose.SegmentProposal{
 		Language:    findLanguage(request.Brief),

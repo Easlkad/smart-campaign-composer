@@ -6,6 +6,7 @@ const reasons: Record<Gap['reason'], string> = {
   not_selectable: 'Müşteriler bu bilgiye göre seçilemiyor.',
   alternative: '“Veya” ile bağlanan farklı koşullar desteklenmiyor.',
   instruction: 'Hedef kitleyi tarif etmiyor.',
+  message_language: 'Mesaj dili brief’ten seçilmiyor: herkes kendi dilindeki metni, o yoksa ana dildekini alır.',
 }
 
 const audienceChanges: Record<Exclude<Gap['effect'], 'unchecked'>, string> = {

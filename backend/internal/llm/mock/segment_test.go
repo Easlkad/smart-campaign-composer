@@ -71,6 +71,30 @@ func TestMockAnswersPassVerification(t *testing.T) {
 	}
 }
 
+func TestMockReportsAWishForALanguage(t *testing.T) {
+	for brief, want := range map[string]string{
+		"Yeni sezonu tüm müşterilere duyur. Mesajlar İngilizce olsun.":     "Mesajlar İngilizce olsun",
+		"Announce the new season to everyone. Write the texts in Turkish.": "Write the texts in Turkish",
+		"Announce the new season to all customers.":                        "",
+		"İngilizce kitap kampanyasını tüm müşterilere duyur.":              "",
+	} {
+		got, err := compose.NewSegmentComposer(Model{}, fixedVocabulary{}).Compose(t.Context(), brief)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var wish string
+		for _, gap := range got.Unsupported {
+			if gap.Reason != segment.MessageLanguage {
+				t.Errorf("%s: unexpected gap %+v", brief, gap)
+			}
+			wish = gap.Quote
+		}
+		if wish != want {
+			t.Errorf("%s: got wish %q, want %q", brief, wish, want)
+		}
+	}
+}
+
 func TestMockReportsABriefItCannotRead(t *testing.T) {
 	const brief = "Paris'teki müşterilerimize selam gönder"
 

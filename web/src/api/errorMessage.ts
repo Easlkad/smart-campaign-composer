@@ -15,7 +15,7 @@ const messages: Record<string, string> = {
   missing_texts: 'Kitlede, dilinde metin olmayan kişiler var. Eksik metni yazdırın veya ana dildeki metnin gitmesini kabul edin.',
   invalid_language: 'Brief’in dili anlaşılamadı. Hedef kitleyi yeniden bulun.',
   no_recipients: 'Bu kitlede SMS veya email izni olan kimse yok.',
-  gaps_not_accepted: 'Onaylamadan önce kurala çevrilemeyen kısımları kabul etmelisiniz.',
+  gaps_not_accepted: 'Onaylamadan önce brief’in karşılanamayan kısımlarını kabul etmelisiniz.',
   invalid_rule: 'Hedef kitle kuralında hata var. Koşulları kontrol edip yeniden deneyin.',
   unclear_segment: 'Hedef kitle anlaşılamadığı için kampanya onaylanamaz.',
   unreachable: 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.',

@@ -152,6 +152,7 @@ func TestApprove(t *testing.T) {
 	}}}
 
 	withGap := Origin{Unsupported: []segment.Gap{{Quote: "kadın", Reason: segment.NotSelectable}}}
+	withWish := Origin{Unsupported: []segment.Gap{{Quote: "İngilizce olsun", Reason: segment.MessageLanguage}}}
 	cityDraft := Draft{
 		Rule:  segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}},
 		Texts: validTexts,
@@ -168,6 +169,8 @@ func TestApprove(t *testing.T) {
 		{"an older version", Campaign{Version: 4, Draft: Draft{Texts: validTexts}}, false, ErrVersionConflict, 0},
 		{"a text that is too long for somebody", Campaign{Version: 3, Draft: Draft{Texts: tooLong}}, false, ErrInvalidContent, 0},
 		{"everyone by accident", Campaign{Version: 3, Origin: withGap, Draft: Draft{Texts: validTexts}}, true, ErrUnclearSegment, 0},
+		{"a wish for a language, not accepted", Campaign{Version: 3, Origin: withWish, Draft: Draft{Texts: validTexts}}, false, ErrGapsNotAccepted, 0},
+		{"a wish for a language, accepted", Campaign{Version: 3, Origin: withWish, Draft: Draft{Texts: validTexts}}, true, nil, 1},
 		{"a gap that was not accepted", Campaign{Version: 3, Origin: withGap, Draft: cityDraft}, false, ErrGapsNotAccepted, 0},
 		{"a gap that was accepted", Campaign{Version: 3, Origin: withGap, Draft: cityDraft}, true, nil, 1},
 		{"the same version again", Campaign{Version: 3, ApprovedAt: &approvedAt}, false, nil, 0},

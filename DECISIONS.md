@@ -459,7 +459,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 **Alternatif:** Metinleri `campaigns` içinde JSON olarak tutmak daha az değişiklik isterdi, ama aynı dilde iki metni veritabanı engelleyemezdi.
 
 **Sınırlar:**
-- Brief başka bir dilde mesaj istese de müşterinin dili geçerlidir. Bu, #11'deki davranışı değiştirir.
+- Brief mesajların dilini açıkça söylese de müşterinin dili geçerlidir. Bu, #11'deki davranışı değiştirir. İstek karşılanamayan kısımlar arasında (`message_language`) gösterilir ve onayda kabul edilmesi gerekir. Kitleyle ilgisi olmadığı için "herkes yanlışlıkla seçildi" engeline takılmaz.
 - Ana dil ekranda elle değiştirilemez.
 - Kitleye, kontrol ile kuyruğa yazma arasındaki kısa sürede yeni bir dil girerse o kişi ana dildeki metni alır. Ana dilde metin yoksa onay geri alınır.
 

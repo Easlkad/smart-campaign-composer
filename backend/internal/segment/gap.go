@@ -33,10 +33,13 @@ const (
 	Alternative GapReason = "alternative"
 	// Instruction is text that does not describe customers at all.
 	Instruction GapReason = "instruction"
+	// MessageLanguage is a wish for the language of the messages. Customers
+	// get their own language instead, whatever the rule says.
+	MessageLanguage GapReason = "message_language"
 )
 
 // GapReasons lists every reason.
-var GapReasons = []GapReason{UnknownValue, NotSelectable, Alternative, Instruction}
+var GapReasons = []GapReason{UnknownValue, NotSelectable, Alternative, Instruction, MessageLanguage}
 
 // GapEffect compares the selected customers to those that the brief means.
 type GapEffect string
@@ -51,12 +54,21 @@ const (
 	Unchecked GapEffect = "unchecked"
 )
 
+// SelectsEveryoneByAccident tells a rule without conditions that was meant from
+// one that remains when the audience of the brief was not understood.
+func SelectsEveryoneByAccident(rule Rule, gaps []Gap) bool {
+	return len(rule.Conditions) == 0 && slices.ContainsFunc(gaps, func(gap Gap) bool { return gap.Reason != MessageLanguage })
+}
+
 // UncheckGaps keeps the gaps of a rule that the marketer has edited, without
 // the explanations that described the rule before.
 func UncheckGaps(gaps []Gap) []Gap {
 	unchecked := make([]Gap, len(gaps))
 	for i, gap := range gaps {
 		unchecked[i] = Gap{Quote: gap.Quote, Reason: gap.Reason, Effect: Unchecked}
+		if gap.Reason == MessageLanguage {
+			unchecked[i].Effect = NoEffect // No rule can cover it.
+		}
 	}
 	return unchecked
 }
@@ -77,6 +89,9 @@ func ResolveGaps(gaps []Gap, rule Rule) ([]Gap, error) {
 			problems.Add(path+".replaced_by", "must be the index of a condition or null")
 			continue
 		}
+		if gap.Reason == MessageLanguage {
+			gap.ReplacedBy = nil
+		}
 		gap.Effect = gap.effectOn(rule)
 		resolved[i] = gap
 	}
@@ -84,6 +99,9 @@ func ResolveGaps(gaps []Gap, rule Rule) ([]Gap, error) {
 }
 
 func (g Gap) effectOn(rule Rule) GapEffect {
+	if g.Reason == MessageLanguage {
+		return NoEffect
+	}
 	if g.Effect == Unchecked {
 		return Unchecked
 	}
