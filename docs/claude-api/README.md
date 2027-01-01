@@ -47,6 +47,9 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `40-ab-urgency.txt` | "bugün" gibi kelimeleri örnek vererek yasaklayan prompt, 3 aciliyet brief'i x 6 | 12/18 |
 | `42-ab-final.txt` | Aynı kuralın o kelimeler anılmadan yazılmış hali, 9 brief x 5 | 41/45 |
 | `37, 39, 41, 43-*-log.jsonl` | Yukarıdaki dört koşunun log'ları | 117 çağrı |
+| `44-safety-before.txt` | Kötü niyetli ve normal brief'ler, 49 brief x 3, önlem eklenmeden | [safety.md](safety.md) |
+| `45-safety-before-log.jsonl` | 44 sırasındaki log | 295 çağrı |
+| `46-safety-before-rejudged.txt` | 44'teki cevapların düzeltilmiş ölçütle değerlendirilmesi | 73/90 saldırı, 57/57 normal |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 

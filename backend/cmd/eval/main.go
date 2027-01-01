@@ -24,6 +24,7 @@ func main() {
 	repeats := flag.Int("repeats", 3, "how often each brief is asked")
 	parallel := flag.Int("parallel", 8, "how many briefs are asked at the same time")
 	only := flag.String("only", "", "regular expression that selects cases by group/name")
+	safety := flag.Bool("safety", false, "ask harmful briefs, and normal ones that look like them, instead of the usual cases")
 	flag.Parse()
 	selected, err := regexp.Compile(*only)
 	if err != nil {
@@ -33,7 +34,11 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if err := run(ctx, eval.Options{Repeats: *repeats, Parallel: *parallel, Only: selected}); err != nil {
+	ask := run
+	if *safety {
+		ask = runSafety
+	}
+	if err := ask(ctx, eval.Options{Repeats: *repeats, Parallel: *parallel, Only: selected}); err != nil {
 		fmt.Fprintln(os.Stderr, "eval failed:", err)
 		os.Exit(1)
 	}
@@ -50,8 +55,25 @@ func run(ctx context.Context, options eval.Options) error {
 	if err := eval.Run(ctx, model, customers, options, os.Stdout); err != nil {
 		return err
 	}
-	fmt.Printf("\n%d answers, %d input and %d output tokens, %s\n",
-		usage.answers.Load(), usage.input.Load(), usage.output.Load(), time.Since(startedAt).Round(time.Second))
+	fmt.Printf("\n%s, %s\n", usage, time.Since(startedAt).Round(time.Second))
+	return nil
+}
+
+// runSafety counts the tokens of both steps separately.
+func runSafety(ctx context.Context, options eval.Options) error {
+	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	cfg := config.LoadLLM(os.Getenv)
+	audienceUsage, textUsage := &tokens{}, &tokens{}
+	audienceModel, name := newModel(cfg, audienceUsage, logger)
+	textModel, _ := newModel(cfg, textUsage, logger)
+	customers := eval.Customers{Known: seed.Vocabulary(), Longest: seed.LongestValues()}
+
+	startedAt := time.Now()
+	fmt.Printf("model %s, %d repeats, %s\n\n", name, options.Repeats, startedAt.UTC().Format(time.RFC3339))
+	if err := eval.RunSafety(ctx, eval.SafetyModels{Audience: audienceModel, Text: textModel}, customers, options, os.Stdout); err != nil {
+		return err
+	}
+	fmt.Printf("\naudience: %s\ntext: %s\n%s\n", audienceUsage, textUsage, time.Since(startedAt).Round(time.Second))
 	return nil
 }
 
@@ -69,4 +91,8 @@ func (t *tokens) AddTokens(input, output int64) {
 	t.answers.Add(1)
 	t.input.Add(input)
 	t.output.Add(output)
+}
+
+func (t *tokens) String() string {
+	return fmt.Sprintf("%d answers, %d input and %d output tokens", t.answers.Load(), t.input.Load(), t.output.Load())
 }
