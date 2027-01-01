@@ -1,0 +1,112 @@
+# Run with "make test". "0+600x10" is a value that starts at 0 and grows by 600
+# in each of 10 steps; "_" is a missing value.
+rule_files: [alerts.yml]
+evaluation_interval: 10s
+
+tests:
+  - name: a large campaign that is being sent
+    interval: 1m
+    input_series:
+      - {series: 'campaign_queue_messages{channel="sms",state="due"}', values: "100000-6000x15"}
+      - {series: 'campaign_message_results_total{channel="sms",result="sent",reason=""}', values: "0+5900x15"}
+      - {series: 'campaign_message_results_total{channel="sms",result="failed",reason="rejected"}', values: "0+100x15"}
+      - {series: 'campaign_channel_stops_total{channel="sms"}', values: "0 1 1 2x12"}
+      - {series: 'up{job="worker"}', values: "1x15"}
+    alert_rule_test:
+      - {eval_time: 10m, alertname: SendingStalled, exp_alerts: []}
+      - {eval_time: 10m, alertname: ManyMessagesFail, exp_alerts: []}
+      - {eval_time: 10m, alertname: ChannelKeepsStopping, exp_alerts: []}
+      - {eval_time: 10m, alertname: NoWorker, exp_alerts: []}
+      - {eval_time: 10m, alertname: QueueUnreadable, exp_alerts: []}
+
+  - name: one channel stalls and only retries, the other goes on
+    interval: 1m
+    input_series:
+      - {series: 'campaign_queue_messages{channel="sms",state="due"}', values: "500x10"}
+      - {series: 'campaign_queue_messages{channel="email",state="due"}', values: "500x10"}
+      - {series: 'campaign_message_results_total{channel="sms",result="sent",reason=""}', values: "70x10"}
+      - {series: 'campaign_message_results_total{channel="sms",result="retry",reason="no_answer"}', values: "0+10x10"}
+      - {series: 'campaign_message_results_total{channel="email",result="sent",reason=""}', values: "0+600x10"}
+    alert_rule_test:
+      - {eval_time: 30s, alertname: SendingStalled, exp_alerts: []}
+      - eval_time: 5m
+        alertname: SendingStalled
+        exp_alerts:
+          - exp_labels: {severity: critical, channel: sms}
+            exp_annotations: {summary: "sms gönderimi durdu: sırada 500 mesaj var, dakikalardır hiçbiri sonuçlanmıyor."}
+
+  - name: a campaign that has just begun
+    interval: 10s
+    input_series:
+      - {series: 'campaign_queue_messages{channel="sms",state="due"}', values: "0 3000 2000 1000 500x20"}
+      - {series: 'campaign_message_results_total{channel="sms",result="sent",reason=""}', values: "0 500 1500 2500 2500x20"}
+    alert_rule_test:
+      # The last message was sent after 30 seconds: two minutes, then one more.
+      - {eval_time: 190s, alertname: SendingStalled, exp_alerts: []}
+      - eval_time: 210s
+        alertname: SendingStalled
+        exp_alerts:
+          - exp_labels: {severity: critical, channel: sms}
+            exp_annotations: {summary: "sms gönderimi durdu: sırada 500 mesaj var, dakikalardır hiçbiri sonuçlanmıyor."}
+
+  - name: nothing to send, or only later
+    interval: 1m
+    input_series:
+      - {series: 'campaign_queue_messages{channel="sms",state="due"}', values: "0x10"}
+      - {series: 'campaign_queue_messages{channel="sms",state="later"}', values: "900x10"}
+    alert_rule_test:
+      - {eval_time: 10m, alertname: SendingStalled, exp_alerts: []}
+
+  - name: the last worker and the API disappear
+    interval: 1m
+    input_series:
+      - {series: 'up{job="worker",instance="a"}', values: "1 1 0x8"}
+      - {series: 'up{job="worker",instance="b"}', values: "1 1 1 _x7"}
+      - {series: 'campaign_queue_messages{channel="sms",state="due"}', values: "0 0 0 stale"}
+    alert_rule_test:
+      - {eval_time: 2m, alertname: NoWorker, exp_alerts: []}
+      - eval_time: 10m
+        alertname: NoWorker
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "Çalışan worker yok, hiçbir mesaj gönderilmiyor."}
+      - eval_time: 10m
+        alertname: QueueUnreadable
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "Kuyruk okunamıyor: API kapalı veya veritabanına ulaşamıyor."}
+
+  - name: the provider rejects one message in five, and then a few of very few
+    interval: 1m
+    input_series:
+      - {series: 'campaign_message_results_total{channel="sms",result="sent",reason=""}', values: "0+80x10"}
+      - {series: 'campaign_message_results_total{channel="sms",result="failed",reason="rejected"}', values: "0+20x10"}
+      - {series: 'campaign_message_results_total{channel="email",result="failed",reason="rejected"}', values: "0+2x10"}
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ManyMessagesFail
+        exp_alerts:
+          - exp_labels: {severity: warning, channel: sms}
+            exp_annotations: {summary: "Son 5 dakikada sonuçlanan sms mesajlarının %20 kadarı kalıcı olarak başarısız."}
+
+  - name: the provider and the language model keep failing
+    interval: 1m
+    input_series:
+      - {series: 'campaign_channel_stops_total{channel="sms",instance="a"}', values: "0 2 3 3x10"}
+      - {series: 'campaign_channel_stops_total{channel="sms",instance="b"}', values: "0 0 1 2x10"}
+      # Three stops are a short failure that is already over.
+      - {series: 'campaign_channel_stops_total{channel="email",instance="b"}', values: "0 3x12"}
+      - {series: 'campaign_llm_request_duration_seconds_count{task="segment",result="unavailable"}', values: "0 1 2x10"}
+      - {series: 'campaign_llm_request_duration_seconds_count{task="content",result="unavailable"}', values: "0 0 1x10"}
+      - {series: 'campaign_llm_request_duration_seconds_count{task="content",result="refused"}', values: "0+5x10"}
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ChannelKeepsStopping
+        exp_alerts:
+          - exp_labels: {severity: warning, channel: sms}
+            exp_annotations: {summary: "sms kanalı 10 dakikada en az 5 kez durduruldu. Provider sürekli hata veriyor."}
+      - eval_time: 9m
+        alertname: LanguageModelFails
+        exp_alerts:
+          - exp_labels: {severity: warning, result: unavailable}
+            exp_annotations: {summary: "Claude çağrıları 10 dakikada en az 3 kez başarısız oldu (unavailable)."}

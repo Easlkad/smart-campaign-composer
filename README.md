@@ -104,6 +104,14 @@ docker compose exec --index 1 worker wget -qO- http://127.0.0.1:8080/metrics
 
 Worker'lar dışarı port açmaz. Metriklerin listesi [DECISIONS.md](DECISIONS.md) #20'de.
 
+Metrikleri toplayan ve alarmları hesaplayan Prometheus isteğe bağlıdır:
+
+```sh
+docker compose --profile monitoring up --build
+```
+
+Alarmlar: <http://localhost:18090/alerts>. Her birinin gerçek bir arızada çaldığı denendi: [docs/monitoring](docs/monitoring/README.md).
+
 ## Arayüzü geliştirmek
 `docker compose up` çalışırken, Node.js 24 ile:
 
@@ -128,7 +136,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 **Bilerek kapsam dışı bırakılanlar**
 - **Giriş ve yetki yok.** Adrese ulaşan herkes bütün kampanyaları görür ve onaylayabilir; kimin onayladığı kaydedilmez. Bu yüzden portlar yalnızca `127.0.0.1`'e açılır.
 - **Gerçek SMS/email provider'ı yok.** Gönderim yalnızca mock provider'a yapılır.
-- **Grafana, alarm ve tracing yok.** Metrikler Prometheus biçiminde sunulur, toplayan bir servis kurulu değildir.
+- **Alarmlar bildirim göndermez.** Prometheus ekranında görünürler; Slack veya email'e bağlı değildirler. Grafana panosu ve tracing yok ([#35](DECISIONS.md)).
 
 **Bilinen sınırlar**
 - "Veya" içeren bir kitlede mesaj bazen yalnızca bir gruba uyar: "90 gündür almayan ya da yeni üye olan" kitleye "sizi özledik" yazılabilir. Metni onaydan önce okumak gerekir ([ölçüm](docs/claude-api/rule-shapes.md)).

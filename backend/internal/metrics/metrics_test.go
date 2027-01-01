@@ -74,12 +74,10 @@ func TestQueueMetrics(t *testing.T) {
 func TestUnsavedResultsAreNotCounted(t *testing.T) {
 	registry := prometheus.NewRegistry()
 	queue := NewQueue(registry, fakeQueue{finishErr: errors.New("no database")})
-	if err := queue.Finish(t.Context(), delivery.Message{}, delivery.Result{Status: delivery.Sent}); err == nil {
+	if err := queue.Finish(t.Context(), delivery.Message{Channel: delivery.SMS}, delivery.Result{Status: delivery.Sent}); err == nil {
 		t.Error("the error was hidden")
 	}
-	if families, _ := registry.Gather(); len(families) != 0 {
-		t.Errorf("got %v", families)
-	}
+	expectMetrics(t, registry, `campaign_message_results_total{channel="sms",reason="",result="sent"} 0`)
 }
 
 type fakeProvider struct{}
@@ -179,4 +177,21 @@ func TestHTTPMetrics(t *testing.T) {
 	if families, _ := registry.Gather(); strings.Contains(families[0].String(), "/stream") {
 		t.Error("the duration of a stream was measured")
 	}
+}
+
+// Prometheus cannot tell a counter that appears with its first event from one
+// that had that value all along.
+func TestCountersOfAlertsStartAtZero(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	NewQueue(registry, nil)
+	NewBreaker(registry, nil)
+	NewLLM(registry, nil)
+
+	expectMetrics(t, registry,
+		`campaign_message_results_total{channel="sms",reason="",result="sent"} 0`,
+		`campaign_channel_stops_total{channel="sms"} 0`,
+		`campaign_channel_stops_total{channel="email"} 0`,
+		`campaign_llm_request_duration_seconds_count{result="unavailable",task="segment"} 0`,
+		`campaign_llm_request_duration_seconds_count{result="limited",task="content"} 0`,
+	)
 }

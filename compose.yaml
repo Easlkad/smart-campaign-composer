@@ -131,6 +131,22 @@ services:
       timeout: 3s
       retries: 10
 
+  # Collects the metrics and checks the alerts. Start it with --profile monitoring.
+  prometheus:
+    profiles: [monitoring]
+    image: &prometheus-image prom/prometheus:v3.17.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d"]
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-18090}:9090"
+    volumes:
+      - ./monitoring:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # Asks the language model a fixed set of briefs, see internal/eval.
   eval:
     profiles: [eval]
@@ -186,5 +202,14 @@ services:
       context: web
       target: test
 
+  alerts-test:
+    profiles: [test]
+    image: *prometheus-image
+    entrypoint: ["sh", "-c", "promtool check config prometheus.yml && promtool test rules alerts_test.yml"]
+    volumes:
+      - ./monitoring:/etc/prometheus:ro
+    working_dir: /etc/prometheus
+
 volumes:
   postgres-data:
+  prometheus-data:

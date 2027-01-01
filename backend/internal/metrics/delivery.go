@@ -24,10 +24,16 @@ type Queue struct {
 }
 
 func NewQueue(registry prometheus.Registerer, queue delivery.Queue) *Queue {
+	results := newCounter(registry, "message_results_total",
+		"Results of messages. A message that is tried again has several.", "channel", "result", "reason")
+	for _, channel := range delivery.Channels {
+		// Prometheus sees only a change. Without a zero before the first messages,
+		// a campaign that has just begun looks as if nothing were sent.
+		results.WithLabelValues(string(channel), string(delivery.Sent), "")
+	}
 	return &Queue{
-		Queue: queue,
-		results: newCounter(registry, "message_results_total",
-			"Results of messages. A message that is tried again has several.", "channel", "result", "reason"),
+		Queue:   queue,
+		results: results,
 		recovered: newCounter(registry, "messages_recovered_total",
 			"Messages whose worker has disappeared."),
 		cancelled: newCounter(registry, "messages_cancelled_total",
@@ -92,8 +98,13 @@ type Breaker struct {
 }
 
 func NewBreaker(registry prometheus.Registerer, breaker delivery.Breaker) *Breaker {
-	return &Breaker{Breaker: breaker, stops: newCounter(registry, "channel_stops_total",
-		"How often this worker has stopped a channel, because the provider kept failing.", "channel")}
+	stops := newCounter(registry, "channel_stops_total",
+		"How often this worker has stopped a channel, because the provider kept failing.", "channel")
+	for _, channel := range delivery.Channels {
+		// The first stop needs a zero before it as well.
+		stops.WithLabelValues(string(channel))
+	}
+	return &Breaker{Breaker: breaker, stops: stops}
 }
 
 func (b *Breaker) Report(ctx context.Context, channel delivery.Channel, healthy bool, retryAfter time.Duration) (time.Duration, error) {

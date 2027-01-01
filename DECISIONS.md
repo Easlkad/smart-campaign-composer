@@ -269,7 +269,7 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 
 **Güvenlik:** nginx `/api/metrics` adresini dışarı kapatır.
 
-**Sonra dönülecek:** Bonus aşamasında Prometheus + Grafana panosu, uyarı kuralları ve gerekirse OpenTelemetry ile trace.
+**Yeniden bakıldı:** Prometheus ve alarm kuralları #35'te.
 
 ## 21. Eval: beklenen kuralla karşılaştırma
 
@@ -567,3 +567,27 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 **Nerede tutulur:** Tarayıcıda (`localStorage`). Alternatif sunucuydu, ama bunlar gönderimi etkilemeyen kişisel tercihlerdir; sunucuya yazmak ayrı bir tablo ve kullanıcı kavramı isterdi.
 
 **Sınır:** Kapatma başka bir tarayıcıya veya kişiye taşınmaz. Yalnızca son 200 kapatma hatırlanır.
+
+## 35. İzleme: isteğe bağlı Prometheus ve test edilen alarmlar
+
+**Karar:** Prometheus ayrı bir Docker profilinde (`monitoring`) çalışır; `docker compose up` onu başlatmaz. Alarm kuralları `monitoring/alerts.yml` içindedir ve `make test` onları `promtool` ile sınar. Grafana panosu sonraki adımdır.
+
+| Alarm | Ne zaman çalar |
+|---|---|
+| `SendingStalled` | Bir kanalda zamanı gelmiş mesaj var, ama 2 dakikadır hiçbiri sonuçlanmıyor ve bu 1 dakika sürüyor |
+| `NoWorker` | 1 dakikadır hiçbir worker metrik vermiyor |
+| `QueueUnreadable` | 1 dakikadır kuyruk okunamıyor: API kapalı veya veritabanına ulaşamıyor |
+| `ChannelKeepsStopping` | Circuit breaker bir kanalı 10 dakikada en az 5 kez durdurdu |
+| `ManyMessagesFail` | Son 5 dakikada sonuçlananların %10'undan fazlası, en az 20 mesaj, kalıcı olarak başarısız |
+| `LanguageModelFails` | 10 dakikada en az 3 Claude çağrısı aynı nedenle başarısız |
+
+**"Kuyruk uzun" alarmı bilerek yok:** Kanal limiti saniyede 100 mesajdır; sağlıklı giden 100 bin kişilik bir kampanya da 17 dakika bekletir.
+
+**Denemenin gösterdiği hata:** Prometheus yalnızca değişimi görür. Sayaç ilk olayla birlikte ortaya çıkarsa o ilk artış kaybolur; yeni başlayan sağlıklı bir kampanya "hiç gönderilmiyor" görünüyordu. Alarmların baktığı sayaçlar bu yüzden sıfırdan başlatılır. Tek istisna kalıcı başarısızlık sayacıdır: nedenleri önceden bilinmediği için ilk okumadaki sayı hesaba girmez.
+
+**Alternatifler:**
+- Alertmanager: gruplama ve bildirim sağlar, ama bu projede bildirimi alacak bir yer yok. Kurallar değişmeden sonradan eklenebilir.
+- Grafana'nın kendi alarmları: kurallar Grafana'ya bağlanır ve `promtool` ile sınanamaz.
+- Trace: bir mesajın başına gelenler zaten satırındaki durum ve nedende yazar (#20).
+
+**Sınır:** Prometheus'un kendisi durursa bunu kimse haber vermez. Eşikler mock provider ile ayarlandı; gerçek bir provider'da yeniden bakılmalıdır.

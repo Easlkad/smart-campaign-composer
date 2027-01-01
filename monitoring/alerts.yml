@@ -1,0 +1,59 @@
+# The summaries are for the person who has to react, so they are in Turkish.
+# A long queue is no alert: 100,000 messages need 17 minutes at the limit of
+# 100 per second, and everything is fine.
+groups:
+  - name: campaign
+    rules:
+      - alert: SendingStalled
+        # Messages that are tried again do not count as progress.
+        expr: |
+          sum by (channel) (campaign_queue_messages{state="due"}) > 0
+          unless
+          sum by (channel) (increase(campaign_message_results_total{result!="retry"}[2m])) > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.channel }} gönderimi durdu: sırada {{ $value }} mesaj var, dakikalardır hiçbiri sonuçlanmıyor."
+
+      - alert: NoWorker
+        # A stopped container disappears from the DNS, so it has no "up" at all.
+        expr: absent(up{job="worker"} == 1)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Çalışan worker yok, hiçbir mesaj gönderilmiyor."
+
+      - alert: QueueUnreadable
+        # Covers a missing API as well as an API without its database.
+        expr: absent(campaign_queue_messages)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Kuyruk okunamıyor: API kapalı veya veritabanına ulaşamıyor."
+
+      - alert: ChannelKeepsStopping
+        # The pauses double from 2 seconds, so the fifth stop means that the
+        # provider has failed for half a minute. increase() estimates, so five
+        # stops can be 4.9.
+        expr: sum by (channel) (increase(campaign_channel_stops_total[10m])) > 4.5
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.channel }} kanalı 10 dakikada en az 5 kez durduruldu. Provider sürekli hata veriyor."
+
+      - alert: ManyMessagesFail
+        expr: |
+          100 * sum by (channel) (increase(campaign_message_results_total{result="failed"}[5m]))
+          /
+          sum by (channel) (increase(campaign_message_results_total{result=~"sent|failed|unknown"}[5m])) > 10
+          and
+          sum by (channel) (increase(campaign_message_results_total{result="failed"}[5m])) > 20
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "Son 5 dakikada sonuçlanan {{ $labels.channel }} mesajlarının %{{ $value | printf \"%.0f\" }} kadarı kalıcı olarak başarısız."
+
+      - alert: LanguageModelFails
+        expr: sum by (result) (increase(campaign_llm_request_duration_seconds_count{result=~"unavailable|limited|unusable|error"}[10m])) > 2.5
+        labels: {severity: warning}
+        annotations:
+          summary: "Claude çağrıları 10 dakikada en az 3 kez başarısız oldu ({{ $labels.result }})."

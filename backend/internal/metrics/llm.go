@@ -17,6 +17,16 @@ const (
 	taskContent = "content"
 )
 
+// The results of calls that did not help the marketer, see monitoring/alerts.yml.
+const (
+	resultUnusable    = "unusable"
+	resultLimited     = "limited"
+	resultUnavailable = "unavailable"
+	resultError       = "error"
+)
+
+var failedResults = []string{resultUnusable, resultLimited, resultUnavailable, resultError}
+
 // Model is everything that the application asks a language model for.
 type Model interface {
 	compose.SegmentModel
@@ -31,10 +41,17 @@ type LLM struct {
 }
 
 func NewLLM(registry prometheus.Registerer, model Model) *LLM {
+	duration := newHistogram(registry, "llm_request_duration_seconds",
+		"Time until an answer of the language model was complete.", llmBuckets, "task", "result")
+	for _, task := range []string{taskSegment, taskContent} {
+		for _, result := range failedResults {
+			// Prometheus sees only a change, so the first failure needs a zero before it.
+			duration.WithLabelValues(task, result)
+		}
+	}
 	return &LLM{
-		model: model,
-		duration: newHistogram(registry, "llm_request_duration_seconds",
-			"Time until an answer of the language model was complete.", llmBuckets, "task", "result"),
+		model:    model,
+		duration: duration,
 		firstText: newHistogram(registry, "llm_first_text_seconds",
 			"Time until the first text of a streamed answer.", llmBuckets),
 	}
@@ -74,13 +91,13 @@ func llmResult(ctx context.Context, err error) string {
 	case errors.Is(err, compose.ErrRefused):
 		return "refused"
 	case errors.Is(err, compose.ErrUnusableAnswer):
-		return "unusable"
+		return resultUnusable
 	case errors.Is(err, compose.ErrModelLimit):
-		return "limited"
+		return resultLimited
 	case errors.Is(err, compose.ErrModelUnavailable):
-		return "unavailable"
+		return resultUnavailable
 	default:
-		return "error"
+		return resultError
 	}
 }
 
