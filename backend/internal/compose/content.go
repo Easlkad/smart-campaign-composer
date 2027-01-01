@@ -12,6 +12,8 @@ import (
 	"smart-campaign-composer/internal/validation"
 )
 
+var ErrInvalidAngle = errors.New("the angle of an alternative text is unknown")
+
 // ContentRequest is everything the model may know. It never contains customer
 // data. The rule is needed beside the brief, because the marketer may have
 // edited it.
@@ -20,6 +22,15 @@ type ContentRequest struct {
 	Rule  segment.Rule
 	// Language is the one to write in, which may differ from the brief's.
 	Language string
+	// Alternative is set for text B of an A/B test.
+	Alternative *Alternative
+}
+
+// Alternative asks for a text that differs from another one by its angle.
+type Alternative struct {
+	Angle content.Angle `json:"angle"`
+	// Original is text A in the same language. It comes from the browser.
+	Original content.Content `json:"original"`
 }
 
 // ContentModel writes a content.Content as JSON and passes on every piece of
@@ -46,6 +57,7 @@ type Task struct {
 	Brief string
 	Rule  segment.Rule
 	content.Readers
+	Alternative *Alternative
 }
 
 func (t Task) checkLanguages() error {
@@ -108,12 +120,15 @@ func (c *ContentComposer) Compose(
 	if err != nil {
 		return ContentDraft{}, err
 	}
+	if task.Alternative != nil && !task.Alternative.Angle.Known() {
+		return ContentDraft{}, ErrInvalidAngle
+	}
 	customers, err := c.findCustomers(ctx, task)
 	if err != nil {
 		return ContentDraft{}, err
 	}
 
-	request := ContentRequest{Brief: brief, Rule: task.Rule, Language: task.Language}
+	request := ContentRequest{Brief: brief, Rule: task.Rule, Language: task.Language, Alternative: task.Alternative}
 	answer := &partialAnswer{longest: customers.longest}
 	err = c.model.WriteContent(ctx, request, func(piece string) error {
 		for _, progress := range answer.add(piece) {

@@ -39,6 +39,7 @@ func logFailure(ctx context.Context, logger *slog.Logger, status int, body apiEr
 func describeError(err error) (int, apiError) {
 	var invalid *validation.Error
 	var missing *campaign.MissingTextsError
+	var missingB *campaign.MissingVariantError
 	hasProblems := errors.As(err, &invalid)
 	switch {
 	case hasProblems && errors.Is(err, campaign.ErrInvalidContent):
@@ -47,6 +48,10 @@ func describeError(err error) (int, apiError) {
 		}
 	case errors.As(err, &missing):
 		return http.StatusUnprocessableEntity, apiError{Code: "missing_texts", Message: missing.Error(), Details: missing.Languages}
+	case errors.As(err, &missingB):
+		return http.StatusUnprocessableEntity, apiError{Code: "missing_variant", Message: missingB.Error(), Details: missingB.Languages}
+	case errors.Is(err, compose.ErrInvalidAngle):
+		return http.StatusUnprocessableEntity, apiError{Code: "invalid_angle", Message: compose.ErrInvalidAngle.Error()}
 	case errors.Is(err, compose.ErrInvalidLanguage) && !errors.Is(err, compose.ErrUnusableAnswer):
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_language", Message: compose.ErrInvalidLanguage.Error()}
 	case errors.Is(err, campaign.ErrNotFound):

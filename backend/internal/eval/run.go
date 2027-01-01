@@ -80,8 +80,7 @@ func Run(ctx context.Context, model Model, customers Customers, options Options,
 	})
 	contentComposer := compose.NewContentComposer(model, customers)
 	contentTrials := repeat(contents, options, func(c ContentCase) trial {
-		task := compose.Task{Brief: c.Brief, Rule: c.Rule, Readers: content.Readers{Language: c.Language, MainLanguage: c.Language}}
-		draft, err := contentComposer.Compose(ctx, task, func(compose.ContentProgress) error { return nil })
+		draft, err := contentComposer.Compose(ctx, c.task(), func(compose.ContentProgress) error { return nil })
 		return newContentTrial(c, draft, err)
 	})
 	if ctx.Err() != nil {

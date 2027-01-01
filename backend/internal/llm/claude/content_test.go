@@ -15,6 +15,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
 	"smart-campaign-composer/internal/compose"
+	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
 
@@ -79,6 +80,23 @@ func TestWriteContentPassesOnOnlyTheAnswerText(t *testing.T) {
 	body := string(*sent)
 	if strings.Index(body, `"sms":{`) > strings.Index(body, `"email_body":{`) {
 		t.Error("the schema does not start with the sms")
+	}
+}
+
+func TestOnlyTextBLearnsAboutTheTest(t *testing.T) {
+	request := compose.ContentRequest{Brief: "brief", Language: "tr"}
+	for _, alternative := range []*compose.Alternative{nil, {Angle: content.Urgency, Original: content.Content{SMS: "Metin A"}}} {
+		model, sent := newStreamingModel(t, "end_turn")
+		request.Alternative = alternative
+		if err := model.WriteContent(t.Context(), request, func(string) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		wanted := alternative != nil
+		for _, part := range []string{"A/B test", `\"angle\":\"urgency\"`, `\"sms\":\"Metin A\"`} {
+			if strings.Contains(string(*sent), part) != wanted {
+				t.Errorf("with alternative %t: %s is in the request: %t", wanted, part, !wanted)
+			}
+		}
 	}
 }
 

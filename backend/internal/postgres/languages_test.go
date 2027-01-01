@@ -109,7 +109,7 @@ func TestOldCampaignsKeepTheirTexts(t *testing.T) {
 
 	campaigns := NewCampaigns(pool)
 	draft, err := campaigns.Get(t.Context(), "00000000-0000-7000-8000-00000000000a")
-	want := []content.Text{{Language: "tr", Content: content.Content{SMS: "Taslak", EmailSubject: "Konu 1", EmailBody: "Metin 1"}}}
+	want := []content.Text{{Language: "tr", Variant: content.A, Content: content.Content{SMS: "Taslak", EmailSubject: "Konu 1", EmailBody: "Metin 1"}}}
 	if err != nil || draft.Version != 3 || draft.Language != "tr" || !slices.Equal(draft.Texts, want) {
 		t.Errorf("got draft %+v, error %v", draft, err)
 	}

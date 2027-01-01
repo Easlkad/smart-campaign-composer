@@ -32,7 +32,7 @@ const claimQuery = `
 	SET status = 'sending', claims = claims + 1, lease_until = now() + $3::interval,
 		first_attempt_at = coalesce(first_attempt_at, now())
 	FROM due WHERE m.id = due.id
-	RETURNING m.id, m.campaign_id, m.customer_id, m.language, m.claims, m.attempts,
+	RETURNING m.id, m.campaign_id, m.customer_id, m.language, m.variant, m.claims, m.attempts,
 		extract(epoch FROM now() - m.first_attempt_at)::float8`
 
 // Messages implements delivery.Queue.
@@ -50,6 +50,7 @@ type claimedRow struct {
 	CampaignID      pgtype.UUID
 	CustomerID      pgtype.UUID
 	Language        string
+	Variant         content.Variant
 	Claims          int
 	Attempts        int
 	RetryingSeconds float64
@@ -134,9 +135,13 @@ func checkCustomers(ctx context.Context, tx pgx.Tx, channel delivery.Channel, ca
 	if err != nil {
 		return delivery.Batch{}, fmt.Errorf("read campaign: %w", err)
 	}
-	texts := map[string]content.Content{}
+	type textKey struct {
+		language string
+		variant  content.Variant
+	}
+	texts := map[textKey]content.Content{}
 	for _, text := range approved.Texts {
-		texts[text.Language] = text.Content
+		texts[textKey{text.Language, text.Variant}] = text.Content
 	}
 	if approved.StoppedAt != nil {
 		return cancelClaimed(ctx, tx, claimed)
@@ -160,7 +165,7 @@ func checkCustomers(ctx context.Context, tx pgx.Tx, channel delivery.Channel, ca
 			ID:          row.ID.String(),
 			Channel:     channel,
 			To:          customer.address,
-			Content:     texts[row.Language],
+			Content:     texts[textKey{row.Language, row.Variant}],
 			Recipient:   customer.recipient,
 			Claims:      row.Claims,
 			Attempts:    row.Attempts,

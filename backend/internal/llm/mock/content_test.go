@@ -50,6 +50,33 @@ func TestMockContentIsReadyToSend(t *testing.T) {
 	}
 }
 
+func TestMockWritesEveryAngleInBothLanguages(t *testing.T) {
+	composer := compose.NewContentComposer(Model{}, contentStore{})
+	ignore := func(compose.ContentProgress) error { return nil }
+	for _, language := range []string{"tr", "en"} {
+		for _, brief := range []string{"%30 indirim duyur", "Yeni sezonu duyur"} {
+			task := compose.Task{Brief: brief, Readers: content.Readers{Language: language, MainLanguage: "tr"}}
+			original, err := composer.Compose(t.Context(), task, ignore)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seen := map[string]bool{original.Content.SMS: true}
+			for _, angle := range content.Angles {
+				task.Alternative = &compose.Alternative{Angle: angle, Original: original.Content}
+				draft, err := composer.Compose(t.Context(), task, ignore)
+				if err != nil || len(draft.Problems)+len(draft.Warnings) != 0 || seen[draft.Content.SMS] {
+					t.Errorf("%s in %s: got %+v, error %v", angle, language, draft, err)
+				}
+				seen[draft.Content.SMS] = true
+			}
+		}
+	}
+	unknown := compose.Task{Brief: "x", Readers: content.Readers{Language: "tr", MainLanguage: "tr"}, Alternative: &compose.Alternative{Angle: "fear"}}
+	if _, err := composer.Compose(t.Context(), unknown, ignore); !errors.Is(err, compose.ErrInvalidAngle) {
+		t.Errorf("unknown angle: got error %v", err)
+	}
+}
+
 func TestMockStopsWhenTheRequestIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

@@ -59,6 +59,9 @@ func TestCasesAreValid(t *testing.T) {
 		if len(commonWords[c.Language]) == 0 || slices.ContainsFunc(c.Require, func(fact string) bool { return !strings.Contains(c.Brief, fact) }) {
 			t.Errorf("%s has an unknown language or requires more than the brief says", c.Name)
 		}
+		if c.Angle != "" && (!c.Angle.Known() || c.Original.Validate(content.Recipient{}) != nil) {
+			t.Errorf("%s has an unknown angle or no original", c.Name)
+		}
 	}
 }
 
@@ -138,6 +141,23 @@ func TestContentFaults(t *testing.T) {
 				t.Errorf("got %q, want %q", faults, tt.want)
 			}
 		})
+	}
+}
+
+func TestASynonymIsNoOtherAngle(t *testing.T) {
+	original := content.Content{
+		SMS: "Merhaba, %20 indirim seni bekliyor, hemen göz at", EmailSubject: "%20 indirim", EmailBody: "Bu indirim senin için hazır",
+	}
+	c := ContentCase{Language: "tr", Brief: "%20 indirim", Angle: content.Curiosity, Original: original}
+	synonym, other := original, original
+	synonym.SMS = "Selam, %20 indirim seni bekliyor, hemen göz at"
+	other.SMS = "Sepetinde unuttuğun bir şey var mı? Bu hafta %20 daha az öde"
+
+	if got := c.checkDifference(synonym); !slices.Contains(got, "sms shares 75% of its words with the original") {
+		t.Errorf("synonym: got %q", got)
+	}
+	if got := c.checkDifference(other); slices.ContainsFunc(got, func(fault string) bool { return strings.HasPrefix(fault, "sms") }) {
+		t.Errorf("another text: got %q", got)
 	}
 }
 

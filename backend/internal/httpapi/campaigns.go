@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -18,6 +19,7 @@ type CampaignService interface {
 	Update(ctx context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error)
 	Approve(ctx context.Context, id string, approval campaign.Approval) (campaign.Campaign, error)
 	Stop(ctx context.Context, id string) (campaign.Campaign, error)
+	CountVariants(ctx context.Context, id string) (campaign.VariantCounts, error)
 }
 
 type campaignHandler struct {
@@ -30,13 +32,19 @@ type campaignHandler struct {
 type draftRequest struct {
 	Rule  *segment.Rule  `json:"rule"`
 	Texts []content.Text `json:"texts"`
+	// AngleB is empty or missing without an A/B test.
+	AngleB content.Angle `json:"angle_b"`
 }
 
 func (r draftRequest) draft() (campaign.Draft, error) {
 	if r.Rule == nil || len(r.Texts) == 0 {
 		return campaign.Draft{}, errors.New("rule and texts are required")
 	}
-	return campaign.Draft{Rule: *r.Rule, Texts: r.Texts}, nil
+	for i, text := range r.Texts {
+		// Without an A/B test nobody has to know about variants.
+		r.Texts[i].Variant = cmp.Or(text.Variant, content.A)
+	}
+	return campaign.Draft{Rule: *r.Rule, Texts: r.Texts, AngleB: r.AngleB}, nil
 }
 
 type createCampaignRequest struct {
@@ -112,6 +120,15 @@ func (h campaignHandler) approve(w http.ResponseWriter, r *http.Request) {
 func (h campaignHandler) stop(w http.ResponseWriter, r *http.Request) {
 	stopped, err := h.service.Stop(r.Context(), r.PathValue("id"))
 	h.respond(w, r, http.StatusOK, stopped, err)
+}
+
+func (h campaignHandler) countVariants(w http.ResponseWriter, r *http.Request) {
+	counts, err := h.service.CountVariants(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeError(r.Context(), w, h.logger, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, counts)
 }
 
 func (h campaignHandler) respond(w http.ResponseWriter, r *http.Request, status int, body campaign.Campaign, err error) {

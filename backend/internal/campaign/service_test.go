@@ -30,6 +30,10 @@ func (*fakeStore) Stop(context.Context, string) (Campaign, error) { return Campa
 
 func (s *fakeStore) List(context.Context, int) ([]Summary, error) { return nil, nil }
 
+func (*fakeStore) CountVariants(context.Context, Campaign) (VariantCounts, error) {
+	return VariantCounts{}, nil
+}
+
 func (s *fakeStore) Update(_ context.Context, _ string, _ int, draft Draft, unsupported []segment.Gap) (Campaign, error) {
 	s.changes++
 	s.saved.Draft, s.saved.Unsupported = draft, unsupported
@@ -63,14 +67,14 @@ func (fakeAudience) LongestValues(context.Context, segment.Rule) (content.Recipi
 
 var (
 	validContent = content.Content{SMS: "Merhaba {{first_name}}", EmailSubject: "Konu", EmailBody: "Metin"}
-	validTexts   = []content.Text{{Language: "tr", Content: validContent}}
+	validTexts   = []content.Text{{Language: "tr", Variant: content.A, Content: validContent}}
 	unknownCity  = segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Atlantis"}}}}
 )
 
 func TestDraftsMayHaveProblemsInTheirContent(t *testing.T) {
 	store := &fakeStore{}
 
-	got, err := NewService(store, fakeAudience{}).Create(t.Context(), Origin{Brief: " brief ", Language: "tr"}, Draft{Texts: []content.Text{{Language: "en"}}})
+	got, err := NewService(store, fakeAudience{}).Create(t.Context(), Origin{Brief: " brief ", Language: "tr"}, Draft{Texts: []content.Text{{Language: "en", Variant: content.A}}})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -103,7 +107,7 @@ func TestInvalidDraftsAreNotSaved(t *testing.T) {
 	for name, languages := range map[string][]string{"a language nobody writes": {"tr", "fr"}, "a language twice": {"tr", "tr"}} {
 		var texts []content.Text
 		for _, language := range languages {
-			texts = append(texts, content.Text{Language: language})
+			texts = append(texts, content.Text{Language: language, Variant: content.A})
 		}
 		if _, err := service.Create(t.Context(), Origin{Brief: "brief", Language: "tr"}, Draft{Texts: texts}); !errors.Is(err, ErrInvalidContent) {
 			t.Errorf("%s: got error %v", name, err)
@@ -147,7 +151,7 @@ func TestEditingTheRuleUnchecksItsGaps(t *testing.T) {
 func TestApprove(t *testing.T) {
 	approvedAt := time.Now()
 	// 153 characters for "Can", but 161 for "Abdurrahman".
-	tooLong := []content.Text{validTexts[0], {Language: "en", Content: content.Content{
+	tooLong := []content.Text{validTexts[0], {Language: "en", Variant: content.A, Content: content.Content{
 		SMS: strings.Repeat("a", 150) + "{{first_name}}", EmailSubject: "Konu", EmailBody: "Metin",
 	}}}
 

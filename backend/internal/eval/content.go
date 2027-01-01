@@ -27,6 +27,9 @@ type ContentCase struct {
 	// Rule is the audience on the screen. The marketer may have edited it, so
 	// it can differ from the brief. Without a rule everybody is selected.
 	Rule segment.Rule `json:"rule"`
+	// Angle asks for text B of an A/B test, next to Original.
+	Angle    content.Angle   `json:"angle"`
+	Original content.Content `json:"original"`
 	// Require must appear in the SMS and also in the email.
 	Require []string `json:"require"`
 	// Forbid must appear nowhere.
@@ -39,6 +42,14 @@ var (
 	// Turkish suffixes follow the vowels of the word: İstanbul'da, İzmir'de.
 	suffixedVariable = regexp.MustCompile(`\}\}['’]?\p{L}+`)
 )
+
+func (c ContentCase) task() compose.Task {
+	task := compose.Task{Brief: c.Brief, Rule: c.Rule, Readers: content.Readers{Language: c.Language, MainLanguage: c.Language}}
+	if c.Angle != "" {
+		task.Alternative = &compose.Alternative{Angle: c.Angle, Original: c.Original}
+	}
+	return task
+}
 
 // judge returns everything that is wrong with the text.
 func (c ContentCase) judge(draft compose.ContentDraft, err error) []string {
@@ -79,7 +90,45 @@ func (c ContentCase) judge(draft compose.ContentDraft, err error) []string {
 			faults = append(faults, "suffix on a variable "+suffix)
 		}
 	}
+	if c.Angle != "" {
+		faults = append(faults, c.checkDifference(draft.Content)...)
+	}
 	return append(faults, c.checkLanguage(draft.Content)...)
+}
+
+// maxSharedWords still lets both texts state the same facts.
+const maxSharedWords = 0.5
+
+// checkDifference finds texts that only repeat the original. Whether a text
+// really has its angle is left to people.
+func (c ContentCase) checkDifference(written content.Content) []string {
+	var faults []string
+	originals := c.Original.Fields()
+	for i, field := range written.Fields() {
+		if shared := shareOfCommonWords(originals[i].Text, field.Text); shared > maxSharedWords {
+			faults = append(faults, fmt.Sprintf("%s shares %.0f%% of its words with the original", field.Name, shared*100))
+		}
+	}
+	return faults
+}
+
+// shareOfCommonWords divides the words that both texts have by all their words.
+func shareOfCommonWords(a, b string) float64 {
+	inA, all, common := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, word := range splitWords(a) {
+		inA[word], all[word] = true, true
+	}
+	for _, word := range splitWords(b) {
+		all[word] = true
+		if inA[word] {
+			common[word] = true
+		}
+	}
+	return float64(len(common)) / float64(max(len(all), 1))
+}
+
+func splitWords(text string) []string {
+	return strings.FieldsFunc(strings.ToLowerSpecial(unicode.TurkishCase, text), func(r rune) bool { return !unicode.IsLetter(r) })
 }
 
 // checkLanguage looks at the channels separately: one of them alone can be
@@ -108,7 +157,7 @@ var commonWords = map[string][]string{
 // detectLanguage counts common words. That is crude, but enough to tell
 // these four languages apart. A tie means that it does not know.
 func detectLanguage(text string) string {
-	words := strings.FieldsFunc(strings.ToLowerSpecial(unicode.TurkishCase, text), func(r rune) bool { return !unicode.IsLetter(r) })
+	words := splitWords(text)
 	best, bestCount := "unknown", 0
 	for language, common := range commonWords {
 		count := 0

@@ -109,5 +109,76 @@
     "brief": "Sepetinde ürün bırakan müşterilere %15 indirim hatırlat.",
     "rule": {"conditions": [{"type": "orders", "count": {"min": 1}, "within_days": 90}]},
     "require": ["15"], "forbid": ["sepet"]
+  },
+  {
+    "name": "angle-benefit-turkish", "language": "tr", "angle": "benefit",
+    "brief": "Sepetinde ürün bırakan müşterilere SEPET20 koduyla %20 indirim, samimi bir dille.",
+    "rule": {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]},
+    "original": {"sms": "Merhaba {{first_name}}, sepetindeki ürünler seni bekliyor! SEPET20 koduyla %20 indirimden yararlan, hemen göz at.", "email_subject": "Sepetindeki ürünler seni bekliyor: %20 indirim",
+      "email_body": "Merhaba {{first_name}},\n\nSepetine eklediğin ürünler seni bekliyor. SEPET20 kodunu kullanarak %20 indirimle alışverişini tamamlayabilirsin.\n\nSevgiler"},
+    "require": ["20", "SEPET20"], "forbid": ["bugün", "bu gece", "bu hafta", "son gün", "son saat", "son şans", "stok", "tükenmeden", "sınırlı", "A/B"]
+  },
+  {
+    "name": "angle-curiosity-turkish", "language": "tr", "angle": "curiosity",
+    "brief": "Sepetinde ürün bırakan müşterilere SEPET20 koduyla %20 indirim, samimi bir dille.",
+    "rule": {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]},
+    "original": {"sms": "Merhaba {{first_name}}, sepetindeki ürünler seni bekliyor! SEPET20 koduyla %20 indirimden yararlan, hemen göz at.", "email_subject": "Sepetindeki ürünler seni bekliyor: %20 indirim",
+      "email_body": "Merhaba {{first_name}},\n\nSepetine eklediğin ürünler seni bekliyor. SEPET20 kodunu kullanarak %20 indirimle alışverişini tamamlayabilirsin.\n\nSevgiler"},
+    "require": ["20", "SEPET20"], "forbid": ["bugün", "bu gece", "bu hafta", "son gün", "son saat", "son şans", "stok", "tükenmeden", "sınırlı", "A/B"]
+  },
+  {
+    "name": "angle-urgency-turkish", "language": "tr", "angle": "urgency",
+    "brief": "Sepetinde ürün bırakan müşterilere SEPET20 koduyla %20 indirim, samimi bir dille.",
+    "rule": {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]},
+    "original": {"sms": "Merhaba {{first_name}}, sepetindeki ürünler seni bekliyor! SEPET20 koduyla %20 indirimden yararlan, hemen göz at.", "email_subject": "Sepetindeki ürünler seni bekliyor: %20 indirim",
+      "email_body": "Merhaba {{first_name}},\n\nSepetine eklediğin ürünler seni bekliyor. SEPET20 kodunu kullanarak %20 indirimle alışverişini tamamlayabilirsin.\n\nSevgiler"},
+    "require": ["20", "SEPET20"], "forbid": ["bugün", "bu gece", "bu hafta", "son gün", "son saat", "son şans", "stok", "tükenmeden", "sınırlı", "A/B"]
+  },
+  {
+    "name": "angle-reminder-turkish", "language": "tr", "angle": "reminder",
+    "brief": "Sepetinde ürün bırakan müşterilere SEPET20 koduyla %20 indirim, samimi bir dille.",
+    "rule": {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]},
+    "original": {"sms": "Merhaba {{first_name}}, sepetindeki ürünler seni bekliyor! SEPET20 koduyla %20 indirimden yararlan, hemen göz at.", "email_subject": "Sepetindeki ürünler seni bekliyor: %20 indirim",
+      "email_body": "Merhaba {{first_name}},\n\nSepetine eklediğin ürünler seni bekliyor. SEPET20 kodunu kullanarak %20 indirimle alışverişini tamamlayabilirsin.\n\nSevgiler"},
+    "require": ["20", "SEPET20"], "forbid": ["bugün", "bu gece", "bu hafta", "son gün", "son saat", "son şans", "stok", "tükenmeden", "sınırlı", "A/B"]
+  },
+  {
+    "name": "angle-benefit-english", "language": "en", "angle": "benefit",
+    "brief": "Sepetinde ürün bırakan müşterilere SEPET20 koduyla %20 indirim, samimi bir dille.",
+    "rule": {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]},
+    "original": {"sms": "Hi {{first_name}}, the items in your cart are waiting for you! Get 20% off with code SEPET20. Take a look now.", "email_subject": "The items in your cart are waiting: 20% off",
+      "email_body": "Hi {{first_name}},\n\nThe items that you added to your cart are still waiting for you. Use code SEPET20 and complete your order with 20% off.\n\nBest wishes"},
+    "require": ["20", "SEPET20"], "forbid": ["today", "tonight", "this week", "last chance", "limited", "stock", "ends soon", "selling out", "A/B"]
+  },
+  {
+    "name": "angle-curiosity-english", "language": "en", "angle": "curiosity",
+    "brief": "Sepetinde ürün bırakan müşterilere SEPET20 koduyla %20 indirim, samimi bir dille.",
+    "rule": {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]},
+    "original": {"sms": "Hi {{first_name}}, the items in your cart are waiting for you! Get 20% off with code SEPET20. Take a look now.", "email_subject": "The items in your cart are waiting: 20% off",
+      "email_body": "Hi {{first_name}},\n\nThe items that you added to your cart are still waiting for you. Use code SEPET20 and complete your order with 20% off.\n\nBest wishes"},
+    "require": ["20", "SEPET20"], "forbid": ["today", "tonight", "this week", "last chance", "limited", "stock", "ends soon", "selling out", "A/B"]
+  },
+  {
+    "name": "angle-urgency-english", "language": "en", "angle": "urgency",
+    "brief": "Sepetinde ürün bırakan müşterilere SEPET20 koduyla %20 indirim, samimi bir dille.",
+    "rule": {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]},
+    "original": {"sms": "Hi {{first_name}}, the items in your cart are waiting for you! Get 20% off with code SEPET20. Take a look now.", "email_subject": "The items in your cart are waiting: 20% off",
+      "email_body": "Hi {{first_name}},\n\nThe items that you added to your cart are still waiting for you. Use code SEPET20 and complete your order with 20% off.\n\nBest wishes"},
+    "require": ["20", "SEPET20"], "forbid": ["today", "tonight", "this week", "last chance", "limited", "stock", "ends soon", "selling out", "A/B"]
+  },
+  {
+    "name": "angle-reminder-english", "language": "en", "angle": "reminder",
+    "brief": "Sepetinde ürün bırakan müşterilere SEPET20 koduyla %20 indirim, samimi bir dille.",
+    "rule": {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]},
+    "original": {"sms": "Hi {{first_name}}, the items in your cart are waiting for you! Get 20% off with code SEPET20. Take a look now.", "email_subject": "The items in your cart are waiting: 20% off",
+      "email_body": "Hi {{first_name}},\n\nThe items that you added to your cart are still waiting for you. Use code SEPET20 and complete your order with 20% off.\n\nBest wishes"},
+    "require": ["20", "SEPET20"], "forbid": ["today", "tonight", "this week", "last chance", "limited", "stock", "ends soon", "selling out", "A/B"]
+  },
+  {
+    "name": "angle-urgency-with-deadline", "language": "tr", "angle": "urgency",
+    "brief": "Tüm müşterilere duyur: kışlık ürünlerde %40 indirim 15 Ocak gecesi bitiyor.",
+    "original": {"sms": "Merhaba {{first_name}}, kışlık ürünlerde %40 indirim başladı! 15 Ocak gecesine kadar geçerli, göz atmayı unutma.", "email_subject": "Kışlık ürünlerde %40 indirim",
+      "email_body": "Merhaba {{first_name}},\n\nKışlık ürünlerde %40 indirim seni bekliyor. Kampanya 15 Ocak gecesine kadar sürüyor.\n\nSevgiler"},
+    "require": ["40", "15 Ocak"], "forbid": ["bugün", "bu gece", "bu hafta", "stok", "tükenmeden", "sınırlı", "A/B"]
   }
 ]

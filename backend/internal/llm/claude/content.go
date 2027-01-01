@@ -11,15 +11,26 @@ import (
 //go:embed content_prompt.md
 var contentPrompt string
 
+// variantPrompt is added for text B only, so that an ordinary text is written
+// exactly as without A/B tests.
+//
+//go:embed variant_prompt.md
+var variantPrompt string
+
 type contentInput struct {
 	Brief    string       `json:"brief"`
 	Audience segment.Rule `json:"audience"`
 	Language string       `json:"language"`
+	*compose.Alternative
 }
 
 func (m *Model) WriteContent(ctx context.Context, request compose.ContentRequest, onPiece func(string) error) error {
-	input := contentInput{Brief: request.Brief, Audience: request.Rule, Language: request.Language}
-	return m.streamJSON(ctx, contentPrompt, input, contentSchema(), onPiece)
+	input := contentInput{Brief: request.Brief, Audience: request.Rule, Language: request.Language, Alternative: request.Alternative}
+	prompt := contentPrompt
+	if request.Alternative != nil {
+		prompt += variantPrompt
+	}
+	return m.streamJSON(ctx, prompt, input, contentSchema(), onPiece)
 }
 
 // contentSchema describes the JSON shape of content.Content. The model writes

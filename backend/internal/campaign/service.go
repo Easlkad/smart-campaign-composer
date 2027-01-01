@@ -18,6 +18,9 @@ type Store interface {
 	Get(ctx context.Context, id string) (Campaign, error)
 	// List returns the newest campaigns first.
 	List(ctx context.Context, limit int) ([]Summary, error)
+	// CountVariants divides the recipients. Before the approval these are the
+	// customers whom the rule selects now, afterwards those with a message.
+	CountVariants(ctx context.Context, campaign Campaign) (VariantCounts, error)
 	// Update fails with ErrVersionConflict or ErrAlreadyApproved when the
 	// campaign is no longer the draft that the caller has read.
 	Update(ctx context.Context, id string, version int, draft Draft, unsupported []segment.Gap) (Campaign, error)
@@ -57,7 +60,7 @@ func (s *Service) Create(ctx context.Context, origin Origin, draft Draft) (Campa
 		return Campaign{}, err
 	}
 	origin.Brief = brief
-	if err := checkLanguages(origin.Language, draft.Texts); err != nil {
+	if err := checkTexts(origin.Language, draft); err != nil {
 		return Campaign{}, err
 	}
 	if err := s.checkRule(ctx, draft.Rule); err != nil {
@@ -74,6 +77,15 @@ func (s *Service) Get(ctx context.Context, id string) (Campaign, error) {
 	return s.store.Get(ctx, id)
 }
 
+// CountVariants tells how many customers each text of an A/B test reaches.
+func (s *Service) CountVariants(ctx context.Context, id string) (VariantCounts, error) {
+	saved, err := s.store.Get(ctx, id)
+	if err != nil {
+		return VariantCounts{}, err
+	}
+	return s.store.CountVariants(ctx, saved)
+}
+
 func (s *Service) List(ctx context.Context) ([]Summary, error) {
 	return s.store.List(ctx, listLength)
 }
@@ -86,7 +98,7 @@ func (s *Service) Update(ctx context.Context, id string, version int, draft Draf
 	if err != nil {
 		return Campaign{}, err
 	}
-	if err := checkLanguages(saved.Language, draft.Texts); err != nil {
+	if err := checkTexts(saved.Language, draft); err != nil {
 		return Campaign{}, err
 	}
 	unsupported := saved.Unsupported
@@ -127,6 +139,9 @@ func (s *Service) Approve(ctx context.Context, id string, approval Approval) (Ca
 	}
 	if missing := saved.findMissingTexts(audience, approval.FallbacksAccepted); len(missing) > 0 {
 		return Campaign{}, &MissingTextsError{Languages: missing}
+	}
+	if missing := saved.findMissingVariants(); len(missing) > 0 {
+		return Campaign{}, &MissingVariantError{Languages: missing}
 	}
 	longest, err := s.audience.LongestValues(ctx, saved.Rule)
 	if err != nil {

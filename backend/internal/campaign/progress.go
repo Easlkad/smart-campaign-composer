@@ -11,10 +11,22 @@ type Progress struct {
 	Started bool            `json:"started"`
 	SMS     ChannelProgress `json:"sms"`
 	Email   ChannelProgress `json:"email"`
+	// Variants splits the same numbers in an A/B test and is nil without one.
+	Variants *VariantProgress `json:"variants"`
 	// Finished is true when no message is waiting anymore.
 	Finished bool `json:"finished"`
 	// Stopped is true as soon as the marketer has stopped the campaign.
 	Stopped bool `json:"stopped"`
+}
+
+type VariantProgress struct {
+	A ChannelsProgress `json:"a"`
+	B ChannelsProgress `json:"b"`
+}
+
+type ChannelsProgress struct {
+	SMS   ChannelProgress `json:"sms"`
+	Email ChannelProgress `json:"email"`
 }
 
 type ChannelProgress struct {

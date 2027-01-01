@@ -10,10 +10,11 @@ var writtenLanguages = []string{"tr", "en"}
 
 var languageCode = regexp.MustCompile(`^[a-z]{2}$`)
 
-// Text is what a campaign says in one language.
+// Text is what one variant of a campaign says in one language.
 type Text struct {
 	// Language is a two-letter code, such as "tr".
-	Language string `json:"language"`
+	Language string  `json:"language"`
+	Variant  Variant `json:"variant"`
 	Content
 }
 

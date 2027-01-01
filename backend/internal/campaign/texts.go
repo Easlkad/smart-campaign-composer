@@ -19,19 +19,34 @@ func (e *MissingTextsError) Error() string {
 	return "texts are missing for these languages: " + strings.Join(e.Languages, ", ")
 }
 
-// checkLanguages runs on every save, because the texts come from the browser.
-func checkLanguages(mainLanguage string, texts []content.Text) error {
+// MissingVariantError says that the A/B test has no text B in some languages.
+// Nobody can accept that: the test would compare languages, not texts.
+type MissingVariantError struct{ Languages []string }
+
+func (e *MissingVariantError) Error() string {
+	return "text B is missing for these languages: " + strings.Join(e.Languages, ", ")
+}
+
+// checkTexts runs on every save, because the texts come from the browser.
+func checkTexts(mainLanguage string, draft Draft) error {
 	if !content.IsLanguage(mainLanguage) {
 		return compose.ErrInvalidLanguage
 	}
 	var problems validation.Problems
+	if draft.AngleB != "" && !draft.AngleB.Known() {
+		problems.AddCoded("angle_b", "angle", "", "unknown value %q", draft.AngleB)
+	}
 	allowed := content.LanguagesOf(mainLanguage)
-	seen := map[string]bool{}
-	for _, text := range texts {
-		if seen[text.Language] || !slices.Contains(allowed, text.Language) {
-			problems.AddCoded(text.Language, "language", "", "must appear once and be one of: %s", strings.Join(allowed, ", "))
+	seen := map[textKey]bool{}
+	for _, text := range draft.Texts {
+		key := textKey{text.Language, text.Variant}
+		if seen[key] || !slices.Contains(allowed, text.Language) {
+			problems.AddCoded(text.Language, "language", "", "must appear once for each variant and be one of: %s", strings.Join(allowed, ", "))
 		}
-		seen[text.Language] = true
+		if text.Variant != content.A && (text.Variant != content.B || draft.AngleB == "") {
+			problems.AddCoded(text.Language, "variant", "", "must be a, or b in a campaign with an angle for it")
+		}
+		seen[key] = true
 	}
 	if err := problems.Err(); err != nil {
 		return errors.Join(ErrInvalidContent, err)
@@ -39,13 +54,32 @@ func checkLanguages(mainLanguage string, texts []content.Text) error {
 	return nil
 }
 
-// TextLanguages lists the languages that the campaign has a text in.
-func (c Campaign) TextLanguages() []string {
-	languages := make([]string, len(c.Texts))
-	for i, text := range c.Texts {
-		languages[i] = text.Language
+type textKey struct {
+	language string
+	variant  content.Variant
+}
+
+// TextLanguages lists the languages that the campaign has a text in. Text A
+// decides that, because text B never stands alone.
+func (c Campaign) TextLanguages() []string { return c.languagesOf(content.A) }
+
+func (c Campaign) languagesOf(variant content.Variant) []string {
+	languages := []string{}
+	for _, text := range c.Texts {
+		if text.Variant == variant {
+			languages = append(languages, text.Language)
+		}
 	}
 	return languages
+}
+
+// findMissingVariants lists the languages that have only text A in an A/B test.
+func (c Campaign) findMissingVariants() []string {
+	if c.AngleB == "" {
+		return nil
+	}
+	written := c.languagesOf(content.B)
+	return slices.DeleteFunc(c.TextLanguages(), func(language string) bool { return slices.Contains(written, language) })
 }
 
 // findMissingTexts lists the languages that a recipient needs. The main one
@@ -68,14 +102,14 @@ func (c Campaign) findMissingTexts(audience segment.Audience, fallbacksAccepted 
 	return missing
 }
 
-// validateTexts puts the language in front of the path of every problem.
+// validateTexts puts the language and the variant in front of the path of every problem.
 func validateTexts(texts []content.Text, longest content.Recipient) error {
 	all := &validation.Error{}
 	for _, text := range texts {
 		err := text.Validate(longest)
 		if invalid, ok := errors.AsType[*validation.Error](err); ok {
 			for _, problem := range invalid.Problems {
-				problem.Path = text.Language + "." + problem.Path
+				problem.Path = text.Language + "." + string(text.Variant) + "." + problem.Path
 				all.Problems = append(all.Problems, problem)
 			}
 		}

@@ -9,7 +9,9 @@ import (
 )
 
 func TestAMissingTextMustBeAccepted(t *testing.T) {
-	text := func(language string) content.Text { return content.Text{Language: language, Content: validContent} }
+	text := func(language string) content.Text {
+		return content.Text{Language: language, Variant: content.A, Content: validContent}
+	}
 
 	tests := []struct {
 		name     string
@@ -45,5 +47,69 @@ func TestAMissingTextMustBeAccepted(t *testing.T) {
 				t.Errorf("got %q missing and %d changes, want %q", got, store.changes, tt.want)
 			}
 		})
+	}
+}
+
+func TestTextBMustExistInEveryLanguage(t *testing.T) {
+	text := func(language string, variant content.Variant) content.Text {
+		return content.Text{Language: language, Variant: variant, Content: validContent}
+	}
+	tr, en, trB, enB := text("tr", content.A), text("en", content.A), text("tr", content.B), text("en", content.B)
+
+	tests := []struct {
+		name     string
+		angle    content.Angle
+		texts    []content.Text
+		accepted []string
+		want     []string
+	}{
+		{"no test", "", []content.Text{tr, en}, nil, nil},
+		{"all texts are there", content.Urgency, []content.Text{tr, trB, en, enB}, nil, nil},
+		{"the English text B failed", content.Urgency, []content.Text{tr, trB, en}, nil, []string{"en"}},
+		{"accepting a fallback does not help", content.Urgency, []content.Text{tr, trB, en}, []string{"en"}, []string{"en"}},
+		{"every text B failed", content.Urgency, []content.Text{tr, en}, nil, []string{"tr", "en"}},
+		{"English gets both main texts", content.Urgency, []content.Text{tr, trB}, []string{"en"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts, AngleB: tt.angle}}}
+			_, err := NewService(store, fakeAudience{languages: []string{"tr", "en"}}).
+				Approve(t.Context(), "id", Approval{Version: 1, FallbacksAccepted: tt.accepted})
+
+			var got []string
+			if missing, ok := errors.AsType[*MissingVariantError](err); ok {
+				got = missing.Languages
+			} else if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !slices.Equal(got, tt.want) || (store.changes == 1) != (tt.want == nil) {
+				t.Errorf("got %q missing and %d changes, want %q", got, store.changes, tt.want)
+			}
+		})
+	}
+}
+
+func TestInvalidVariantsAreNotSaved(t *testing.T) {
+	a, b := validTexts[0], validTexts[0]
+	b.Variant = content.B
+	unnamed := validTexts[0]
+	unnamed.Variant = "c"
+
+	for name, tt := range map[string]struct {
+		draft Draft
+		valid bool
+	}{
+		"a test":              {Draft{Texts: []content.Text{a, b}, AngleB: content.Reminder}, true},
+		"B without an angle":  {Draft{Texts: []content.Text{a, b}}, false},
+		"an unknown angle":    {Draft{Texts: []content.Text{a}, AngleB: "fear"}, false},
+		"text B twice":        {Draft{Texts: []content.Text{a, b, b}, AngleB: content.Reminder}, false},
+		"an unknown variant":  {Draft{Texts: []content.Text{a, unnamed}, AngleB: content.Reminder}, false},
+		"text B is not there": {Draft{Texts: []content.Text{a}, AngleB: content.Reminder}, true},
+	} {
+		store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}}}
+		_, err := NewService(store, fakeAudience{}).Update(t.Context(), "id", 1, tt.draft)
+		if tt.valid != (err == nil) || !tt.valid && !errors.Is(err, ErrInvalidContent) {
+			t.Errorf("%s: got error %v", name, err)
+		}
 	}
 }

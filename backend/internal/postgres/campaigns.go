@@ -17,10 +17,10 @@ import (
 const campaignColumns = `
 	id::text, brief, language, unsupported, rule,
 	(
-		SELECT coalesce(jsonb_agg(to_jsonb(text) ORDER BY text.language <> campaigns.language, text.language), '[]')
-		FROM (SELECT language, sms, email_subject, email_body FROM campaign_contents WHERE campaign_id = campaigns.id) text
+		SELECT coalesce(jsonb_agg(to_jsonb(text) ORDER BY text.language <> campaigns.language, text.language, text.variant), '[]')
+		FROM (SELECT language, variant, sms, email_subject, email_body FROM campaign_contents WHERE campaign_id = campaigns.id) text
 	),
-	version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at`
+	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at`
 
 const getCampaignQuery = `SELECT ` + campaignColumns + ` FROM campaigns WHERE id = $1`
 
@@ -37,12 +37,12 @@ func NewCampaigns(pool *pgxpool.Pool) *Campaigns {
 }
 
 func (c *Campaigns) Create(ctx context.Context, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error) {
-	const query = `INSERT INTO campaigns (brief, language, unsupported, rule) VALUES ($1, $2, $3, $4) RETURNING id`
+	const query = `INSERT INTO campaigns (brief, language, unsupported, rule, angle_b) VALUES ($1, $2, $3, $4, $5) RETURNING id`
 
 	var created campaign.Campaign
 	err := pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
 		var campaignID pgtype.UUID
-		err := tx.QueryRow(ctx, query, origin.Brief, origin.Language, origin.Unsupported, draft.Rule).Scan(&campaignID)
+		err := tx.QueryRow(ctx, query, origin.Brief, origin.Language, origin.Unsupported, draft.Rule, draft.AngleB).Scan(&campaignID)
 		if err != nil {
 			return err
 		}
@@ -122,13 +122,13 @@ func (c *Campaigns) Update(ctx context.Context, id string, version int, draft ca
 	// The conditions make reading, comparing and writing a single step. The
 	// row stays locked while the texts change, so an approval sees all or none.
 	const query = `
-		UPDATE campaigns SET rule = $3, unsupported = $4, version = version + 1
+		UPDATE campaigns SET rule = $3, unsupported = $4, angle_b = $5, version = version + 1
 		WHERE id = $1 AND version = $2 AND approved_at IS NULL
 		RETURNING id`
 
 	var updated campaign.Campaign
 	err = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, query, campaignID, version, draft.Rule, unsupported).Scan(&campaignID); err != nil {
+		if err := tx.QueryRow(ctx, query, campaignID, version, draft.Rule, unsupported, draft.AngleB).Scan(&campaignID); err != nil {
 			return err
 		}
 		updated, err = writeTexts(ctx, tx, campaignID, draft.Texts)
@@ -148,9 +148,9 @@ func writeTexts(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, texts []
 	if _, err := tx.Exec(ctx, "DELETE FROM campaign_contents WHERE campaign_id = $1", campaignID); err != nil {
 		return campaign.Campaign{}, fmt.Errorf("delete old texts: %w", err)
 	}
-	columns := []string{"campaign_id", "language", "sms", "email_subject", "email_body"}
+	columns := []string{"campaign_id", "language", "variant", "sms", "email_subject", "email_body"}
 	err := copyRows(ctx, tx, "campaign_contents", columns, texts, func(text content.Text) []any {
-		return []any{campaignID, text.Language, text.SMS, text.EmailSubject, text.EmailBody}
+		return []any{campaignID, text.Language, text.Variant, text.SMS, text.EmailSubject, text.EmailBody}
 	})
 	if err != nil {
 		return campaign.Campaign{}, err
@@ -213,7 +213,7 @@ func markApproved(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, approv
 }
 
 // queueMessages makes the messages due at the scheduled time. The queue itself
-// is the timer. Every message keeps the language of its text for good.
+// is the timer. Every message keeps the language and the variant of its text for good.
 func queueMessages(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) error {
 	filter, args, err := buildSegmentFilter(approved.Rule, *approved.ApprovedAt)
 	if err != nil {
@@ -222,17 +222,21 @@ func queueMessages(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) e
 
 	args = append(args, approved.ID, approved.ScheduledAt, approved.TextLanguages(), approved.Language)
 	places := len(args)
+	variant := "'a'"
+	if approved.AngleB != "" {
+		variant = variantOf(places - 3)
+	}
 	query := fmt.Sprintf(`
 		WITH queued AS (
-			INSERT INTO messages (campaign_id, customer_id, channel, next_attempt_at, language)
-			SELECT $%[1]d::uuid, c.id, consent.channel, coalesce($%[2]d::timestamptz, now()), %[4]s
+			INSERT INTO messages (campaign_id, customer_id, channel, next_attempt_at, language, variant)
+			SELECT $%[1]d::uuid, c.id, consent.channel, coalesce($%[2]d::timestamptz, now()), %[4]s, %[6]s
 			FROM customers c
 			JOIN channel_consents consent ON consent.customer_id = c.id AND consent.granted
 			WHERE %[5]s
 			RETURNING language
 		)
 		SELECT count(*), count(*) FILTER (WHERE language <> ALL ($%[3]d)) FROM queued`,
-		places-3, places-2, places-1, textLanguage(places-1, places), filter)
+		places-3, places-2, places-1, textLanguage(places-1, places), filter, variant)
 
 	var queued, withoutText int
 	if err := tx.QueryRow(ctx, query, args...).Scan(&queued, &withoutText); err != nil {
@@ -251,7 +255,7 @@ func queueMessages(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) e
 func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
 	err := row.Scan(&c.ID, &c.Brief, &c.Language, &c.Unsupported, &c.Rule, &c.Texts,
-		&c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt)
+		&c.AngleB, &c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt)
 	return c, err
 }
 

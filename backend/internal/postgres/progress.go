@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/delivery"
 )
 
@@ -18,59 +19,84 @@ func (c *Campaigns) Progress(ctx context.Context, id string) (campaign.Progress,
 	if err != nil {
 		return campaign.Progress{}, err
 	}
-	started, stopped, err := c.readPhase(ctx, campaignID)
+	phase, err := c.readPhase(ctx, campaignID)
 	if err != nil {
 		return campaign.Progress{}, err
 	}
-	if !started && !stopped {
+	if !phase.started && !phase.stopped {
 		return campaign.Progress{}, nil // Counting would only find waiting messages.
 	}
 
 	const query = `
-		SELECT channel, status, coalesce(reason, ''), count(*)
+		SELECT channel, variant, status, coalesce(reason, ''), count(*)
 		FROM messages WHERE campaign_id = $1
-		GROUP BY channel, status, reason`
+		GROUP BY channel, variant, status, reason`
 	rows, err := c.pool.Query(ctx, query, campaignID)
 	if err != nil {
 		return campaign.Progress{}, fmt.Errorf("count progress: %w", err)
 	}
 
-	channels := map[delivery.Channel]*campaign.ChannelProgress{
-		delivery.SMS:   {Reasons: map[string]int{}},
-		delivery.Email: {Reasons: map[string]int{}},
-	}
+	all, a, b := newChannels(), newChannels(), newChannels()
+	byVariant := map[content.Variant]channelCounts{content.A: a, content.B: b}
 	var channel delivery.Channel
+	var variant content.Variant
 	var status delivery.Status
 	var reason string
 	var count int
-	_, err = pgx.ForEachRow(rows, []any{&channel, &status, &reason, &count}, func() error {
-		addCount(channels[channel], status, reason, count)
+	_, err = pgx.ForEachRow(rows, []any{&channel, &variant, &status, &reason, &count}, func() error {
+		addCount(all[channel], status, reason, count)
+		addCount(byVariant[variant][channel], status, reason, count)
 		return nil
 	})
 	if err != nil {
 		return campaign.Progress{}, fmt.Errorf("count progress: %w", err)
 	}
-	sms, email := *channels[delivery.SMS], *channels[delivery.Email]
-	return campaign.Progress{
-		Started: started, SMS: sms, Email: email, Finished: sms.Waiting+email.Waiting == 0, Stopped: stopped,
-	}, nil
+	total := all.channels()
+	progress := campaign.Progress{
+		Started: phase.started, SMS: total.SMS, Email: total.Email,
+		Finished: total.SMS.Waiting+total.Email.Waiting == 0, Stopped: phase.stopped,
+	}
+	if phase.testing {
+		progress.Variants = &campaign.VariantProgress{A: a.channels(), B: b.channels()}
+	}
+	return progress, nil
+}
+
+type channelCounts map[delivery.Channel]*campaign.ChannelProgress
+
+func newChannels() channelCounts {
+	return channelCounts{delivery.SMS: {Reasons: map[string]int{}}, delivery.Email: {Reasons: map[string]int{}}}
+}
+
+func (c channelCounts) channels() campaign.ChannelsProgress {
+	return campaign.ChannelsProgress{SMS: *c[delivery.SMS], Email: *c[delivery.Email]}
+}
+
+// phase says what there is to count.
+type phase struct {
+	started, stopped bool
+	// testing is true in an A/B test.
+	testing bool
 }
 
 // readPhase fails for a draft, which has no messages to count.
-func (c *Campaigns) readPhase(ctx context.Context, campaignID pgtype.UUID) (started, stopped bool, err error) {
-	const query = `SELECT approved_at IS NOT NULL, ` + hasStarted + `, stopped_at IS NOT NULL FROM campaigns WHERE id = $1`
+func (c *Campaigns) readPhase(ctx context.Context, campaignID pgtype.UUID) (phase, error) {
+	const query = `
+		SELECT approved_at IS NOT NULL, ` + hasStarted + `, stopped_at IS NOT NULL, angle_b <> ''
+		FROM campaigns WHERE id = $1`
 
 	var approved bool
-	err = c.pool.QueryRow(ctx, query, campaignID).Scan(&approved, &started, &stopped)
+	var found phase
+	err := c.pool.QueryRow(ctx, query, campaignID).Scan(&approved, &found.started, &found.stopped, &found.testing)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return false, false, campaign.ErrNotFound
+		return phase{}, campaign.ErrNotFound
 	case err != nil:
-		return false, false, fmt.Errorf("read phase: %w", err)
+		return phase{}, fmt.Errorf("read phase: %w", err)
 	case !approved:
-		return false, false, campaign.ErrNotApproved
+		return phase{}, campaign.ErrNotApproved
 	default:
-		return started, stopped, nil
+		return found, nil
 	}
 }
 

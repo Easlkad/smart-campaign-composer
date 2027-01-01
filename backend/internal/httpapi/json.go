@@ -5,7 +5,8 @@ import (
 	"net/http"
 )
 
-const maxBodyBytes = 64 << 10
+// maxBodyBytes has room for two texts in three languages with the longest emails.
+const maxBodyBytes = 128 << 10
 
 func readJSON(w http.ResponseWriter, r *http.Request, target any) error {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))

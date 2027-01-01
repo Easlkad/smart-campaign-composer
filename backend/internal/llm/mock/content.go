@@ -19,6 +19,11 @@ func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest,
 	if request.Language == "tr" {
 		write = writeTurkish
 	}
+	if request.Alternative != nil {
+		write = func(discount string) content.Content {
+			return writeAngle(request.Alternative.Angle, request.Language, discount)
+		}
+	}
 	answer, err := json.Marshal(write(findDiscount(request.Brief)))
 	if err != nil {
 		return err
@@ -36,10 +41,7 @@ func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest,
 }
 
 func writeTurkish(discount string) content.Content {
-	offer := "sana özel fırsatlar"
-	if discount != "" {
-		offer = "%" + discount + " indirim"
-	}
+	offer := turkishOffer(discount)
 	return content.Content{
 		SMS:          "Merhaba {{first_name}}, " + offer + " seni bekliyor! Kaçırmadan göz at.",
 		EmailSubject: "{{first_name}}, " + offer + " seni bekliyor",
@@ -50,16 +52,27 @@ func writeTurkish(discount string) content.Content {
 
 // writeEnglish also serves the languages that the mock does not know.
 func writeEnglish(discount string) content.Content {
-	offer := "a special offer"
-	if discount != "" {
-		offer = discount + "% off"
-	}
+	offer := englishOffer(discount)
 	return content.Content{
 		SMS:          "Hi {{first_name}}, " + offer + " is waiting for you! Take a look.",
 		EmailSubject: "{{first_name}}, " + offer + " is waiting for you",
 		EmailBody: "Hi {{first_name}},\n\nWe would love to see you again: " + offer +
 			" is waiting for you.\n\nBest wishes",
 	}
+}
+
+func turkishOffer(discount string) string {
+	if discount == "" {
+		return "sana özel fırsatlar"
+	}
+	return "%" + discount + " indirim"
+}
+
+func englishOffer(discount string) string {
+	if discount == "" {
+		return "a special offer"
+	}
+	return discount + "% off"
 }
 
 func wait(ctx context.Context, delay time.Duration) error {

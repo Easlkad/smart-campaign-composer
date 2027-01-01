@@ -30,6 +30,8 @@ type composeContentRequest struct {
 	// Language is the one of this text, MainLanguage the one of the brief.
 	Language     string `json:"language"`
 	MainLanguage string `json:"main_language"`
+	// Alternative asks for text B of an A/B test.
+	Alternative *compose.Alternative `json:"alternative"`
 }
 
 func (r composeContentRequest) task() (compose.Task, error) {
@@ -38,7 +40,8 @@ func (r composeContentRequest) task() (compose.Task, error) {
 	}
 	return compose.Task{
 		Brief: r.Brief, Rule: *r.Rule,
-		Readers: content.Readers{Language: r.Language, MainLanguage: r.MainLanguage},
+		Readers:     content.Readers{Language: r.Language, MainLanguage: r.MainLanguage},
+		Alternative: r.Alternative,
 	}, nil
 }
 

@@ -20,8 +20,8 @@ var everyone = campaign.Draft{
 }
 
 var (
-	turkishText = content.Text{Language: "tr", Content: content.Content{SMS: "Selam {{first_name}}", EmailSubject: "Konu", EmailBody: "Metin"}}
-	englishText = content.Text{Language: "en", Content: content.Content{SMS: "Hi {{first_name}}", EmailSubject: "Subject", EmailBody: "Body"}}
+	turkishText = content.Text{Language: "tr", Variant: content.A, Content: content.Content{SMS: "Selam {{first_name}}", EmailSubject: "Konu", EmailBody: "Metin"}}
+	englishText = content.Text{Language: "en", Variant: content.A, Content: content.Content{SMS: "Hi {{first_name}}", EmailSubject: "Subject", EmailBody: "Body"}}
 )
 
 func createCampaign(t *testing.T, campaigns *Campaigns, draft campaign.Draft) campaign.Campaign {

@@ -24,8 +24,12 @@ var (
 // Draft is the part of a campaign that can change until the approval.
 type Draft struct {
 	Rule segment.Rule `json:"rule"`
-	// Texts has at most one text for each language, the main one first.
+	// Texts has at most one text for each language and variant, those in the
+	// main language first.
 	Texts []content.Text `json:"texts"`
+	// AngleB starts an A/B test. It is the angle of text B in every language,
+	// and empty without a test.
+	AngleB content.Angle `json:"angle_b"`
 }
 
 // Origin is where a campaign came from.
@@ -58,6 +62,19 @@ type Campaign struct {
 	FallbacksAccepted []string `json:"fallbacks_accepted"`
 	// Messages stays empty until the approval.
 	Messages MessageCount `json:"messages"`
+}
+
+// VariantCounts shows how an A/B test divides the customers.
+type VariantCounts struct {
+	A VariantCount `json:"a"`
+	B VariantCount `json:"b"`
+}
+
+type VariantCount struct {
+	// People counts a customer once, also when both channels reach them.
+	People int `json:"people"`
+	SMS    int `json:"sms"`
+	Email  int `json:"email"`
 }
 
 // MessageCount is the number of messages that were queued on each channel.

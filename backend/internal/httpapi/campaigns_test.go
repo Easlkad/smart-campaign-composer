@@ -45,6 +45,10 @@ func (f fakeCampaigns) Stop(_ context.Context, id string) (campaign.Campaign, er
 	return campaign.Campaign{ID: id, StoppedAt: new(time.Unix(0, 0).UTC())}, f.err
 }
 
+func (f fakeCampaigns) CountVariants(context.Context, string) (campaign.VariantCounts, error) {
+	return campaign.VariantCounts{A: campaign.VariantCount{People: 2, SMS: 1, Email: 2}}, f.err
+}
+
 func requestCampaign(service CampaignService, method, path, body string) *httptest.ResponseRecorder {
 	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), Campaigns: service, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
@@ -60,7 +64,9 @@ func TestCampaignEndpoints(t *testing.T) {
 		wantStatus         int
 		wantInBody         string
 	}{
-		{"POST", "/campaigns", `{"brief":"x","unsupported":[],` + draft + `}`, http.StatusCreated, `"texts":[{"language":"tr","sms":"Selam"`},
+		{"POST", "/campaigns", `{"brief":"x","unsupported":[],` + draft + `}`, http.StatusCreated, `"texts":[{"language":"tr","variant":"a","sms":"Selam"`},
+		{"PUT", "/campaigns/7", `{"version":2,"angle_b":"urgency",` + draft + `}`, http.StatusOK, `"angle_b":"urgency"`},
+		{"GET", "/campaigns/7/variants", ``, http.StatusOK, `{"a":{"people":2,"sms":1,"email":2},"b":{"people":0,"sms":0,"email":0}}`},
 		{"GET", "/campaigns", ``, http.StatusOK, `{"campaigns":[{"id":"7",`},
 		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
@@ -97,6 +103,7 @@ func TestCampaignErrors(t *testing.T) {
 		{campaign.ErrInvalidSchedule, http.StatusUnprocessableEntity, "invalid_schedule"},
 		{campaign.ErrGapsNotAccepted, http.StatusUnprocessableEntity, "gaps_not_accepted"},
 		{&campaign.MissingTextsError{Languages: []string{"en"}}, http.StatusUnprocessableEntity, "missing_texts"},
+		{&campaign.MissingVariantError{Languages: []string{"en"}}, http.StatusUnprocessableEntity, "missing_variant"},
 		{campaign.ErrUnclearSegment, http.StatusUnprocessableEntity, "unclear_segment"},
 		{fmt.Errorf("approve: %w", campaign.ErrNoRecipients), http.StatusUnprocessableEntity, "no_recipients"},
 		{fmt.Errorf("%w: %w", campaign.ErrInvalidContent, invalidContent), http.StatusUnprocessableEntity, "invalid_content"},
