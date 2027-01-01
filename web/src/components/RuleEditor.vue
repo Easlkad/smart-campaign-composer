@@ -3,13 +3,21 @@ import { computed, onMounted, ref } from 'vue'
 
 import { errorMessage } from '../api/errorMessage.ts'
 import { getVocabulary } from '../api/segments.ts'
+import { formatNumber } from '../format.ts'
 import { conditionLabels } from '../segment/describeCondition.ts'
-import type { Condition, Rule, Vocabulary } from '../segment/rule.ts'
+import type { Audience, Condition, Rule, Vocabulary } from '../segment/rule.ts'
 import { findProblem, maxConditions, newCondition, toForm, toRule } from '../segment/ruleForm.ts'
+import { describeChange } from '../segment/describeChange.ts'
+import { useAudiencePreview, type PreviewPhase } from '../segment/useAudiencePreview.ts'
+import AudienceNumbers from './AudienceNumbers.vue'
 import ConditionEditor from './ConditionEditor.vue'
 
 const props = defineProps<{
   rule: Rule
+  /** The main language of the campaign. */
+  language: string
+  /** The customers of the rule before the edit. */
+  audience: Audience
   busy: boolean
   /** Why the last attempt to apply the rule failed. */
   error: string
@@ -22,9 +30,21 @@ const form = ref(toForm(props.rule))
 const vocabulary = ref<Vocabulary>()
 const loadError = ref('')
 const problems = computed(() => form.value.map(findProblem))
-const canApply = computed(
-  () => !props.busy && vocabulary.value !== undefined && problems.value.every((problem) => problem === undefined),
-)
+const edited = computed(() => (problems.value.every((problem) => problem === undefined) ? toRule(form.value) : undefined))
+const canApply = computed(() => !props.busy && vocabulary.value !== undefined && edited.value !== undefined)
+
+const { phase, audience: preview } = useAudiencePreview(() => edited.value, props.language, props.audience)
+const previewStatus = computed(() => {
+  const before = formatNumber(props.audience.total)
+  const texts: Record<PreviewPhase, string> = {
+    unchanged: 'Koşulları değiştirdikçe kişi sayısı burada güncellenir.',
+    counting: 'Sayılıyor…',
+    counted: `Önceki kitle ${before} kişiydi, ${describeChange(props.audience.total, preview.value.total)}. Değişiklik, siz uygulayana kadar geçerli olmaz.`,
+    invalid: 'Kişi sayısı, koşullardaki hata düzelince güncellenir.',
+    failed: 'Bu kuralın kişi sayısı hesaplanamadı. Yine de uygulamayı deneyebilirsiniz.',
+  }
+  return texts[phase.value]
+})
 
 onMounted(loadVocabulary)
 
@@ -38,8 +58,8 @@ async function loadVocabulary() {
 }
 
 function apply() {
-  if (canApply.value) {
-    emit('apply', toRule(form.value))
+  if (canApply.value && edited.value) {
+    emit('apply', edited.value)
   }
 }
 </script>
@@ -67,6 +87,11 @@ function apply() {
         </button>
       </div>
     </template>
+
+    <div>
+      <AudienceNumbers :audience="preview" :outdated="phase !== 'counted' && phase !== 'unchanged'" />
+      <p class="hint" role="status">{{ previewStatus }}</p>
+    </div>
 
     <p v-if="error" class="notice notice-danger" role="alert">{{ error }}</p>
     <div class="actions">

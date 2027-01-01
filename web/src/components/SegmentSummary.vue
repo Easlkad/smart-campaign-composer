@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 
 import type { SegmentProposal } from '../api/segments.ts'
-import { formatNumber } from '../format.ts'
 import { nameLanguage, planLanguages } from '../segment/languages.ts'
 import { describeCondition } from '../segment/describeCondition.ts'
 import { selectsEveryoneByAccident } from '../segment/obstacle.ts'
 import type { Rule } from '../segment/rule.ts'
+import AudienceNumbers from './AudienceNumbers.vue'
 import GapList from './GapList.vue'
 import RuleEditor from './RuleEditor.vue'
 
@@ -40,6 +40,8 @@ const selectsEveryone = computed(() => conditions.value.length === 0)
     <RuleEditor
       v-if="editing"
       :rule="proposal.rule"
+      :language="proposal.language"
+      :audience="proposal.audience"
       :busy="applying"
       :error="editError"
       @apply="(rule) => $emit('apply', rule)"
@@ -53,20 +55,7 @@ const selectsEveryone = computed(() => conditions.value.length === 0)
       </div>
     </dl>
 
-    <dl v-if="!editing" class="audience">
-      <div>
-        <dt>Kişi</dt>
-        <dd>{{ formatNumber(proposal.audience.total) }}</dd>
-      </div>
-      <div>
-        <dt>SMS izni olan</dt>
-        <dd>{{ formatNumber(proposal.audience.sms) }}</dd>
-      </div>
-      <div>
-        <dt>Email izni olan</dt>
-        <dd>{{ formatNumber(proposal.audience.email) }}</dd>
-      </div>
-    </dl>
+    <AudienceNumbers v-if="!editing" :audience="proposal.audience" />
     <p v-if="!editing && textLanguages" class="languages">
       Bu kitle için metin dilleri: {{ textLanguages }}. Ana dil, brief’in dilidir ({{ nameLanguage(proposal.language) }}).
     </p>

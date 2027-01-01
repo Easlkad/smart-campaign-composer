@@ -315,7 +315,9 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 
 **Backend neyi garanti eder:** Kayıtlı bir kampanyada kural değişirse eski açıklamaları backend siler; tarayıcının bunu hatırlaması gerekmez.
 
-**Yeniden bakıldı:** Eski kitleye göre yazılmış metinler artık kalıcı olarak işaretleniyor (#33).
+**Yeniden bakıldı:**
+- Eski kitleye göre yazılmış metinler artık kalıcı olarak işaretleniyor (#33).
+- **Kişi sayısı düzenlerken canlı görünür, kural yine "Uygula" ile geçer.** Yazma durduktan 500 ms sonra yalnızca sayım istenir; metinler, kayıt ve uyarılar değişmez. Yeni değişiklik eski isteği iptal eder, hatalı kural sayılmaz. Fark sayı ve yüzde olarak yazılır. Kuralı kendiliğinden uygulamak her ara değeri kaydeder ("30" yazarken "3 gün"), metinleri gereksiz yere işaretler ve ayrı bir geri alma isterdi; şimdi "Vazgeç" yeterli.
 
 ## 24. Ölçekleme: önce ölçüm
 
