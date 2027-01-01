@@ -223,26 +223,68 @@ services:
     environment:
       TEST_DATABASE_URL: postgres://test:test@postgres-test:5432/test?sslmode=disable
       TEST_REDIS_ADDR: redis-test:6379
+    volumes: &go-cache
+      # CI sets a folder, which it can keep for the next run.
+      - ${GO_CACHE:-go-cache}:/root/.cache
     depends_on:
       postgres-test:
         condition: service_healthy
       redis-test:
         condition: service_healthy
 
+  # Without a network, suites that start together do not race to create one.
   web-test:
     profiles: [test]
     build:
       context: web
       target: test
+    network_mode: none
 
   alerts-test:
     profiles: [test]
     image: *prometheus-image
+    network_mode: none
     entrypoint: ["sh", "-c", "promtool check config prometheus.yml && promtool test rules alerts_test.yml"]
     volumes:
       - ./monitoring:/etc/prometheus:ro
     working_dir: /etc/prometheus
 
+  static-check:
+    profiles: [check]
+    build:
+      context: backend
+      target: static
+    volumes: *go-cache
+    network_mode: none
+
+  # The lists of known vulnerabilities are always read from the internet.
+  go-vulnerabilities-check:
+    profiles: [check]
+    build:
+      context: backend
+      target: vulnerabilities
+    volumes: *go-cache
+    network_mode: bridge
+
+  npm-vulnerabilities-check:
+    profiles: [check]
+    image: node:24-alpine
+    working_dir: /src
+    command: ["npm", "audit", "--audit-level=critical"]
+    volumes:
+      - ./web:/src:ro
+    network_mode: bridge
+
+  # Reads every commit. Without a network, nothing that it finds can leave.
+  secrets-check:
+    profiles: [check]
+    image: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    command: ["git", "/repo", "--redact", "--verbose", "--no-banner"]
+    volumes:
+      - ./.git:/repo/.git:ro
+    network_mode: none
+
 volumes:
   postgres-data:
   prometheus-data:
+  go-cache:

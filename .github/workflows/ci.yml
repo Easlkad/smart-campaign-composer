@@ -14,14 +14,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Each target gets its own machine, so all of them run at the same time.
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [test-web, test-backend, test-alerts, check-static]
+    name: ${{ matrix.target }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      GO_CACHE: /tmp/go-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: make test
+      # Compiling takes most of the time of these two. Every test still runs.
+      - if: matrix.target == 'test-backend' || matrix.target == 'check-static'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GO_CACHE }}
+          key: go-${{ matrix.target }}-${{ hashFiles('backend/**') }}
+          restore-keys: go-${{ matrix.target }}-
+      - run: make ${{ matrix.target }}
 
   # There is no .env file here, just like after a fresh clone.
   start:

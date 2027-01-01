@@ -1,4 +1,7 @@
-.PHONY: up down test eval
+tests := test-web test-backend test-alerts
+checks := check-static check-go-vulnerabilities check-npm-vulnerabilities check-secrets
+
+.PHONY: up down test check eval $(tests) $(checks)
 
 up:
 	docker compose up --build
@@ -6,16 +9,36 @@ up:
 down:
 	docker compose down
 
-# Runs every test suite, even when one fails.
+# Runs all of them at the same time, even when one fails.
 test:
-	docker compose run --rm --build web-test; \
-	web=$$?; \
+	$(MAKE) --jobs --keep-going $(tests)
+
+check:
+	$(MAKE) --jobs --keep-going $(checks)
+
+test-web:
+	docker compose run --rm --build web-test
+
+test-backend:
 	docker compose run --rm --build backend-test; \
-	backend=$$?; \
-	docker compose run --rm alerts-test; \
-	alerts=$$?; \
+	result=$$?; \
 	docker compose rm --stop --force --volumes postgres-test redis-test; \
-	test $$web -eq 0 && test $$backend -eq 0 && test $$alerts -eq 0
+	exit $$result
+
+test-alerts:
+	docker compose run --rm alerts-test
+
+check-static:
+	docker compose run --rm --build static-check
+
+check-go-vulnerabilities:
+	docker compose run --rm --build go-vulnerabilities-check
+
+check-npm-vulnerabilities:
+	docker compose run --rm npm-vulnerabilities-check
+
+check-secrets:
+	docker compose run --rm secrets-check
 
 # Uses the real Claude API when ANTHROPIC_API_KEY is set in .env.
 eval:

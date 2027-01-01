@@ -77,7 +77,9 @@ make test
 
 `make` yoksa: `docker compose run --rm --build backend-test` ve `docker compose run --rm --build web-test`. API key gerekmez; veritabanı testleri ayrı, geçici Postgres ve Redis'te koşar.
 
-GitHub Actions, `main`'e her push'ta ve her pull request'te aynı testleri koşar, ayrıca uygulamayı `.env` olmadan açıp dener ([ci.yml](.github/workflows/ci.yml)).
+`make check` kodu `staticcheck` ile inceler, Go ve npm paketlerinde bilinen açık (npm'de yalnızca kritik olanlar), git geçmişinde de anahtar arar. İkisi de işlerini aynı anda koşar.
+
+GitHub Actions, `main`'e her push'ta ve her pull request'te bunların hepsini koşar, ayrıca uygulamayı `.env` olmadan açıp dener ([ci.yml](.github/workflows/ci.yml), [security.yml](.github/workflows/security.yml)). Açık taraması her pazartesi de koşar ([#27](DECISIONS.md)).
 
 ## Gönderim
 Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sınırıyla gönderir. Mock provider bilerek hata üretir; ne gördüğünü `curl http://localhost:18082/stats` gösterir. `.env` içindeki `PROVIDER_IDEMPOTENT` ve `PROVIDER_FAILURES` davranışını değiştirir.

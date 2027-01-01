@@ -374,15 +374,23 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 
 ## 27. CI: GitHub Actions
 
-**Karar:** `main`'e her push'ta ve her pull request'te iki iş aynı anda koşar:
-- **test:** `make test`. CI'ın kendi test tarifi yoktur; yerelde geçen, orada da aynı Docker imajlarıyla koşar.
+**Karar:** `main`'e her push'ta ve her pull request'te şu işler ayrı makinelerde, aynı anda koşar:
+- **test-web, test-backend, test-alerts:** `make test`'in parçaları. CI'ın kendi test tarifi yoktur; yerelde geçen, orada da aynı Docker imajlarıyla koşar. Backend testleri `go vet` ve `-race` ile koşar.
+- **check-static:** `staticcheck`. `golangci-lint` onlarca aracı birleştirir, ama kural listesi seçmek ve bakmak gerekir.
+- **check-go-vulnerabilities, check-npm-vulnerabilities:** `govulncheck` yalnızca kodun gerçekten çağırdığı açıkta hata verir; Trivy kullanılmayan paketler için de uyarırdı. npm'de yalnızca kritik açık hata sayılır, çünkü paketlerin çoğu yalnızca derlemede kullanılır.
+- **check-secrets:** `gitleaks` bütün git geçmişini internetsiz tarar ve bulduğunu log'da gizler. TruffleHog anahtarı denemek için ilgili servise gönderirdi.
 - **start:** Uygulamayı `.env` olmadan açar, bütün servislerin sağlıklı olmasını bekler ve nginx üzerinden bir brief'in kitlesini sorar. Testler servislerin birbirine doğru bağlandığını göstermez, bu iş gösterir.
 
 **Claude:** CI gerçek API'yi çağırmaz. Anahtar saklamak gerekmez, eval maliyeti her push'ta tekrarlanmaz. Prompt değişince `make eval` elle koşulur.
 
-**Güvenlik:** İşlerin yalnızca okuma yetkisi var. Kullanılan tek hazır adım (`actions/checkout`) etikete değil commit'e sabitlendi, çünkü etiket sonradan başka koda taşınabilir.
+**Güvenlik:** İşlerin yalnızca okuma yetkisi var. Kullanılan iki hazır adım (`actions/checkout`, `actions/cache`) etikete değil commit'e sabitlendi, çünkü etiket sonradan başka koda taşınabilir. Tarama araçlarının sürümü de sabittir. Açık ve anahtar taramaları ayrı bir dosyadadır (`security.yml`) ve her pazartesi de koşar: yeni açıklar kod değişmeden duyurulur, CI'ın rozetini de bozmaz.
 
-**Sınır:** Docker katmanları CI'da saklanmaz, her koşu imajları baştan derler.
+**Hız:** Sürenin çoğu Go derlemesiydi. Derleme önbelleği saklanınca yerelde `make test` 111 saniyeden 23 saniyeye indi. Test sonuçları önbellekten alınmaz (`-count=1`).
+
+**Sınırlar:**
+- Docker katmanları CI'da saklanmaz, her koşu imajları baştan derler.
+- Anahtar taraması push'tan sonra koşar. Bulursa anahtar sızmış sayılır ve hemen iptal edilmelidir.
+- GitHub, 60 gün hareketsiz kalan herkese açık repoda haftalık koşuyu durdurur.
 
 ## 28. Kampanyayı durdurmak: önce işaret, sonra parça parça iptal
 

@@ -5,7 +5,22 @@ RUN go mod download
 COPY . .
 
 FROM source AS test
-CMD ["sh", "-c", "go vet ./... && go test -race ./..."]
+# The build cache is kept between runs. -count=1 still runs every test.
+CMD ["sh", "-c", "go vet ./... && go test -race -count=1 ./..."]
+
+FROM golang:1.27 AS staticcheck
+RUN go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+
+FROM source AS static
+COPY --from=staticcheck /go/bin/staticcheck /usr/local/bin/staticcheck
+CMD ["staticcheck", "./..."]
+
+FROM golang:1.27 AS govulncheck
+RUN go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+FROM source AS vulnerabilities
+COPY --from=govulncheck /go/bin/govulncheck /usr/local/bin/govulncheck
+CMD ["govulncheck", "./..."]
 
 FROM source AS build
 RUN CGO_ENABLED=0 go build -o /out/ ./cmd/...
