@@ -13,7 +13,7 @@ type Progress struct {
 	Email   ChannelProgress `json:"email"`
 	// Variants splits the same numbers in an A/B test and is nil without one.
 	Variants *VariantProgress `json:"variants"`
-	// Finished is true when no message is waiting anymore.
+	// Finished is true when no message is preparing or waiting anymore.
 	Finished bool `json:"finished"`
 	// Stopped is true as soon as the marketer has stopped the campaign.
 	Stopped bool `json:"stopped"`
@@ -30,6 +30,8 @@ type ChannelsProgress struct {
 }
 
 type ChannelProgress struct {
+	// Preparing counts recipients whose message is still to be written.
+	Preparing int `json:"preparing"`
 	// Waiting includes messages that will be tried again.
 	Waiting int `json:"waiting"`
 	Sent    int `json:"sent"`
@@ -40,3 +42,6 @@ type ChannelProgress struct {
 	// Reasons counts why messages have failed or were skipped.
 	Reasons map[string]int `json:"reasons"`
 }
+
+// Open counts the messages that still have to be dealt with.
+func (p ChannelProgress) Open() int { return p.Preparing + p.Waiting }

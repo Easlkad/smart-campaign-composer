@@ -57,7 +57,7 @@ flowchart LR
 
 1. **Hedef kitle:** Claude, brief'i sabit bir şemaya uyan JSON kurala çevirir. Backend kuralı doğrular ve parametreli SQL'e kendisi dönüştürür; modelin yazdığı hiçbir şey SQL olarak çalışmaz. Çevrilemeyen kısımlar nedeniyle birlikte gösterilir ve açıkça kabul edilmeden kampanya onaylanamaz.
 2. **İçerik:** SMS ve email yazıldıkça ekrana akar (SSE). Uzunluk ve değişkenler hem ekranda hem backend'de denetlenir. Önizlemeyi backend, gönderimde kullandığı kodla üretir.
-3. **Onay:** Alıcılar o anda dondurulur ve her mesaj Postgres'te bir satır olur. Aynı kampanyayı iki kez onaylamak ikinci bir liste oluşturmaz.
+3. **Onay:** Alıcılar o anda dondurulur. Her mesajı Postgres'te bir satır olarak worker'lar arka planda yazar; ilk mesajlar çıkarken kalanlar hazırlanır ([#39](DECISIONS.md)). Aynı kampanyayı iki kez onaylamak ikinci bir liste oluşturmaz.
 4. **Gönderim:** Worker'lar satırları `FOR UPDATE SKIP LOCKED` ile paylaşır. İzin ve kural, gönderimden hemen önce tekrar kontrol edilir. Hız limiti Redis'te ortaktır. Geçici hatalar artan beklemeyle yeniden denenir, provider çökerse devre kesici gönderimi durdurur.
 5. **İzleme:** Durum SSE ile saniyede bir yenilenir. Sayım Redis'te paylaşılır, izleyen sayısı veritabanı yükünü artırmaz.
 

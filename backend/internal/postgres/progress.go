@@ -13,6 +13,9 @@ import (
 	"smart-campaign-composer/internal/delivery"
 )
 
+// preparing is no status of a message: there is only a recipient so far.
+const preparing = "preparing"
+
 // Progress counts the messages of an approved campaign.
 func (c *Campaigns) Progress(ctx context.Context, id string) (campaign.Progress, error) {
 	campaignID, err := parseID(id)
@@ -27,10 +30,16 @@ func (c *Campaigns) Progress(ctx context.Context, id string) (campaign.Progress,
 		return campaign.Progress{}, nil // Counting would only find waiting messages.
 	}
 
+	// One query sees one moment, so a part that becomes messages right now is
+	// neither missing nor counted twice.
 	const query = `
 		SELECT channel, variant, status, coalesce(reason, ''), count(*)
 		FROM messages WHERE campaign_id = $1
-		GROUP BY channel, variant, status, reason`
+		GROUP BY channel, variant, status, reason
+		UNION ALL
+		SELECT channel, variant, '` + preparing + `', '', sum(size)
+		FROM recipient_parts WHERE campaign_id = $1
+		GROUP BY channel, variant`
 	rows, err := c.pool.Query(ctx, query, campaignID)
 	if err != nil {
 		return campaign.Progress{}, fmt.Errorf("count progress: %w", err)
@@ -54,7 +63,7 @@ func (c *Campaigns) Progress(ctx context.Context, id string) (campaign.Progress,
 	total := all.channels()
 	progress := campaign.Progress{
 		Started: phase.started, SMS: total.SMS, Email: total.Email,
-		Finished: total.SMS.Waiting+total.Email.Waiting == 0, Stopped: phase.stopped,
+		Finished: total.SMS.Open()+total.Email.Open() == 0, Stopped: phase.stopped,
 	}
 	if phase.testing {
 		progress.Variants = &campaign.VariantProgress{A: a.channels(), B: b.channels()}
@@ -102,6 +111,9 @@ func (c *Campaigns) readPhase(ctx context.Context, campaignID pgtype.UUID) (phas
 
 func addCount(progress *campaign.ChannelProgress, status delivery.Status, reason string, count int) {
 	switch status {
+	case preparing:
+		progress.Preparing += count
+		return
 	case delivery.Sent:
 		progress.Sent += count
 		return

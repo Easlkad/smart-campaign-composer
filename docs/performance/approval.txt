@@ -30,3 +30,17 @@ run 3: approved in 23.257069s, status 200
 01a2d107-f6e0-7b97-82d4-4b1d790cb881 b 499868
 01a2d108-509d-748a-97ce-167fb00f543d a 499796
 01a2d108-509d-748a-97ce-167fb00f543d b 500204
+
+# after: the approval saves only the recipients, texts in two languages
+up exit 0
+INSERT 0 1000000
+run 1: approved in 2.535534s, status 200
+run 2: approved in 2.498676s, status 200
+run 3: approved in 2.552365s, status 200
+
+# the same with an A/B test
+up exit 0
+INSERT 0 1000000
+run 1: approved in 3.443328s, status 200
+run 2: approved in 3.457768s, status 200
+run 3: approved in 3.367400s, status 200

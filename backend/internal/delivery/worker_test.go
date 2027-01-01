@@ -23,6 +23,8 @@ type fakeQueue struct {
 	results  map[string]Result
 	// toCancel is what each step of CancelStopped finds.
 	toCancel []int
+	// toPrepare is what each step of Prepare finds.
+	toPrepare []int
 	// stuck never answers, like a database behind a broken network.
 	stuck bool
 }
@@ -67,6 +69,20 @@ func (q *fakeQueue) Finish(ctx context.Context, message Message, result Result) 
 }
 
 func (q *fakeQueue) Recover(ctx context.Context, _ bool) (int, error) { return 0, q.waitIfStuck(ctx) }
+
+func (q *fakeQueue) Prepare(ctx context.Context) (Prepared, error) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+	if len(q.toPrepare) == 0 {
+		return Prepared{}, ctx.Err()
+	}
+	messages := q.toPrepare[0]
+	q.toPrepare = q.toPrepare[1:]
+	if messages < 0 {
+		return Prepared{}, errors.New("no database")
+	}
+	return Prepared{Messages: messages}, ctx.Err()
+}
 
 func (q *fakeQueue) CancelStopped(ctx context.Context) (int, error) {
 	q.mutex.Lock()
@@ -307,6 +323,28 @@ func TestStoppedCampaignsAreCancelledStepByStep(t *testing.T) {
 		}
 		if reserved.Load() != 1 {
 			t.Errorf("cancelling took %d turns at the limiter", reserved.Load()-1)
+		}
+	})
+}
+
+func TestMessagesArePreparedPartByPart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const failure = -1
+		queue := &fakeQueue{results: map[string]Result{}, toPrepare: []int{1000, 1000, 0, 7, failure, 5}}
+		gate := fakeGate{reserved: new(atomic.Int32)}
+		worker := NewWorker(queue, &fakeProvider{}, gate, gate, Options{MessagesPerSecond: 100}, slog.New(slog.DiscardHandler))
+		ctx, cancel := context.WithTimeout(t.Context(), prepareInterval+errorPause/2)
+		defer cancel()
+		worker.Run(ctx)
+		if len(queue.toPrepare) != 1 {
+			t.Errorf("%d steps are left, want 1 behind the pause after the failure", len(queue.toPrepare))
+		}
+
+		again, cancelAgain := context.WithTimeout(t.Context(), prepareInterval)
+		defer cancelAgain()
+		worker.Run(again)
+		if len(queue.toPrepare) != 0 {
+			t.Error("the worker does not go on after a failure")
 		}
 	})
 }

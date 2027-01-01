@@ -7,7 +7,7 @@ import type { ChannelProgress, Progress } from './progress.ts'
 const counts = { a: { people: 1200, sms: 900, email: 1000 }, b: { people: 1100, sms: 800, email: 950 } }
 
 function channel(sent: number, waiting: number): ChannelProgress {
-  return { waiting, sent, failed: 0, skipped: 1, unknown: 0, reasons: {} }
+  return { preparing: 0, waiting, sent, failed: 0, skipped: 1, unknown: 0, reasons: {} }
 }
 
 const all = channel(0, 0)

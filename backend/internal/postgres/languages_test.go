@@ -25,6 +25,7 @@ func TestEverybodyGetsTheTextOfTheirLanguage(t *testing.T) {
 	}
 	// What somebody speaks later does not change what they were promised.
 	execute(t, pool, `UPDATE customers SET language = 'en'`)
+	prepareAll(t, pool)
 
 	// Derya speaks German, so she gets the main language.
 	want := map[string]content.Content{"Ada": turkishText.Content, "Bora": englishText.Content, "Derya": turkishText.Content}
@@ -57,7 +58,7 @@ func TestNoMessageIsQueuedWithoutAText(t *testing.T) {
 	if missing, ok := errors.AsType[*campaign.MissingTextsError](err); !ok || !slices.Equal(missing.Languages, []string{"tr"}) {
 		t.Errorf("got error %v, want the Turkish text to be missing", err)
 	}
-	assertRowCount(t, pool, "messages", 0)
+	assertRowCount(t, pool, "recipient_parts", 0)
 }
 
 func TestAcceptedFallbacksAreRemembered(t *testing.T) {

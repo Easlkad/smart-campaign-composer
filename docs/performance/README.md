@@ -73,8 +73,24 @@ Ham çıktı: [queue.txt](queue.txt).
 
 Eski sorgunun yavaşlığı her zaman görülmez: istatistikler güncelken 0,5 ms sürdü. Yeni onaylanan kampanyayı henüz tanımazken yanlış indeksi seçiyordu (#38).
 
+## Onay listesi ve arka planda hazırlık
+250 bin kişi, 500 bin mesaj, 2 worker. Büyük kampanyanın hemen ardından 993 mesajlık küçük bir kampanya onaylandı, sonra büyük olan durduruldu. Her sürümde 3 tur; 3. turda hazırlık (eski sürümde gönderim) sürerken bir worker öldürüldü. Betik: [prepare.sh](prepare.sh), çıktı: [prepare.txt](prepare.txt).
+
+| | Onay her mesajı yazar (önce) | Onay listeyi yazar (sonra) |
+|---|---|---|
+| Onayın süresi | 11,9 / 12,6 / 11,9 sn | 1,2 / 1,2 / 1,2 sn |
+| İlk mesaj, onaydan sonra | 11,7 / 12,2 / 11,7 sn | 1,2 / 1,4 / 1,6 sn |
+| Son mesajın yazılması | onayla birlikte | 7,6 / 8,3 / 14,3 sn (sonuncuda tek worker) |
+| Küçük kampanyanın bitişi | 14,6 / 17,0 / 15,7 sn | 13,8 / 14,0 / 12,9 sn |
+| Durdurmanın tamamlanması | 4,0 / 4,7 / 19,7 sn | 4,6 / 4,1 / 6,4 sn |
+| İki kez giden | 0 | 0 |
+
+Öldürülen worker hiçbir mesajı kaybettirmedi: her turda 500.000 mesajın hepsinin sonucu var. Eski sürümün 19,7 saniyesi, ölen worker'ın elindeki mesajların süresinin dolmasını beklemesidir; yeni sürümde worker'ın elinde mesaj yokken öldürüldü, yani bu satır bir kazanç göstermez.
+
+Aynı değişiklik, aşağıdaki 1 milyon mesajlık denemede iki dilli onayı ortalama 23,4 saniyeden 2,5'e, A/B testli onayı 23,1'den 3,4'e indirdi.
+
 ## Onayın süresi
-1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
+Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi [approval.txt](approval.txt) dosyasının sonundadır. 1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
 
 | Sürüm | Süreler | Ortalama |
 |---|---|---|
@@ -87,6 +103,6 @@ Eski sorgunun yavaşlığı her zaman görülmez: istatistikler güncelken 0,5 m
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
 
-`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh` güncel şemayla çalışır.
+`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh` ve `approval.sh` güncel şemayla çalışır.
 
 Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler. Sonuna `ab` eklenirse A/B testli kampanyaları onaylar.

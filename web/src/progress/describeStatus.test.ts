@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import type { Campaign } from '../campaign/campaign.ts'
 import { askToStop, describeStatus } from './describeStatus.ts'
-import type { ChannelProgress, Progress } from './progress.ts'
+import { countAll, countOpen, type ChannelProgress, type Progress } from './progress.ts'
 
 const campaign: Campaign = {
   id: '1', brief: 'x', language: 'tr', unsupported: [], rule: { conditions: [] }, texts: [], angle_b: '',
@@ -11,11 +11,11 @@ const campaign: Campaign = {
   gaps_accepted: false, fallbacks_accepted: [], messages: { sms: 1000, email: 500 },
 }
 
-const channel: ChannelProgress = { waiting: 0, sent: 0, failed: 0, skipped: 0, unknown: 0, reasons: {} }
+const channel: ChannelProgress = { preparing: 0, waiting: 0, sent: 0, failed: 0, skipped: 0, unknown: 0, reasons: {} }
 
 function progress(sms: Partial<ChannelProgress>, email: Partial<ChannelProgress>): Progress {
   const all = { sms: { ...channel, ...sms }, email: { ...channel, ...email } }
-  return { started: true, ...all, variants: null, finished: all.sms.waiting + all.email.waiting === 0, stopped: false }
+  return { started: true, ...all, variants: null, finished: countOpen(all.sms) + countOpen(all.email) === 0, stopped: false }
 }
 
 test('a stopped campaign shows what was really cancelled and sent', () => {
@@ -34,10 +34,18 @@ test('no numbers are promised while messages are still waiting', () => {
   assert.match(askToStop(campaign, sending), /yaklaşık 2\.003 mesaj/)
 })
 
+test('messages that are still to be written are not forgotten', () => {
+  const both = progress({ preparing: 1000, waiting: 20, sent: 5 }, { sent: 7 })
+  assert.equal(describeStatus(campaign, both, false), 'Gönderiliyor, kalan mesajlar hazırlanıyor…')
+  assert.match(askToStop(campaign, both), /yaklaşık 1\.020 mesaj/)
+  assert.equal(countAll(both.sms), 1025)
+  assert.equal(describeStatus(campaign, both, true), 'Durduruluyor, bekleyen mesajlar iptal ediliyor…')
+})
+
 test('before the start a campaign is scheduled or cancelled, never sending', () => {
   const ahead = { ...progress({}, {}), started: false, finished: false }
   assert.equal(describeStatus(campaign, ahead, false), 'Zamanlandı: 2 Oca 2027 10:00 (Türkiye saati)')
-  assert.match(askToStop(campaign, ahead), /iptal edilsin mi.*1\.500 mesaj hazır\. 2 Oca 2027 10:00/s)
+  assert.match(askToStop(campaign, ahead), /iptal edilsin mi.*1\.500 mesaj planlandı\. 2 Oca 2027 10:00/s)
   assert.equal(describeStatus(campaign, ahead, true), 'İptal ediliyor…')
 
   const cancelled = { ...progress({ reasons: { campaign_stopped: 1000 } }, { reasons: { campaign_stopped: 500 } }), started: false }

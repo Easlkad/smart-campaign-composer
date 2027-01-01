@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Breaks a temporary stack in one way and waits for the alert.
-# Usage: docs/monitoring/trial.sh healthy|provider|rejects|services first-port
+# Usage: docs/monitoring/trial.sh healthy|provider|rejects|services|prepare first-port
 # Remove the stack with: docker compose -p sccmon-<name> --profile monitoring down -v
 name=$1; base=$2
 cd "$(dirname "$0")/../.." || exit 1
@@ -58,4 +58,17 @@ services)
   docker compose start worker >/dev/null 2>&1; at "the workers are back"; ends NoWorker
   docker compose pause postgres >/dev/null 2>&1; at "the database is frozen"; fires QueueUnreadable
   docker compose unpause postgres >/dev/null 2>&1; at "the database is back"; ends QueueUnreadable ;;
+prepare)
+  approve '{"type":"city","cities":["Ankara"]}'; sleep 15
+  at "a healthy campaign is prepared, left: $(sql "SELECT count(*) FROM recipient_parts") parts, alerts: $(alerts 'pending|firing')"
+  # The same person twice breaks the unique key of the messages every time.
+  sql "INSERT INTO recipient_parts (campaign_id, channel, language, variant, position, customer_ids)
+    SELECT campaign_id, 'sms', 'tr', 'a', -1, ARRAY[customer_id, customer_id] FROM messages LIMIT 1" >/dev/null
+  began=$(date +%s); at "a broken part is the first in the queue"
+  approve '{"type":"city","cities":["Bursa"]}'
+  fires PreparationStalled; at "all alerts: $(alerts firing)"
+  echo "worker: $(docker compose logs worker --no-log-prefix 2>/dev/null | grep 'cannot prepare' | tail -1 | grep -o '"msg".*')"
+  sql "DELETE FROM recipient_parts WHERE position = -1" >/dev/null; at "the broken part is removed"; ends PreparationStalled
+  for _ in $(seq 60); do [ "$(left)$(sql "SELECT count(*) FROM recipient_parts")" = 00 ] && break; sleep 2; done
+  at "left: $(left) messages, $(sql "SELECT count(*) FROM recipient_parts") parts" ;;
 esac

@@ -24,6 +24,9 @@ Her satır ayrı ve geçici bir Docker ortamında bir kez koştu ([trial.sh](tri
 | Provider her mesajı `400` ile reddetti ([çıktı](rejects.txt)) | `ManyMessagesFail` | 41 sn |
 | İki worker da durduruldu ([çıktı](services.txt)) | `NoWorker` | 80 sn; worker'lar dönünce 8 sn |
 | Postgres donduruldu ([çıktı](services.txt)) | `QueueUnreadable` | 81 sn; Postgres dönünce 10 sn |
+| Sıranın başına, hazırlanamayan bozuk bir parça kondu ([çıktı](prepare.txt)) | `PreparationStalled` | 168 sn; parça silinince 10 sn |
+
+Son denemede öncesinde hazırlanan sağlıklı kampanya alarm çıkarmadı. Bozuk parça, arkasından onaylanan kampanyayı da bekletti; silinince o kampanyanın bütün mesajları sonuçlandı.
 
 Provider denemesi, `ChannelKeepsStopping` eşiği 3'ten 5 duruşa çıkarıldıktan sonra yeniden koştu: ilk koşuda alarm, sistemin kendi toparlayacağı kısa bir kesinti kadar sürede (16 sn) çalmıştı. Sağlıklı koşu ve reddetme denemesi, sayaçlar sıfırdan başlatıldıktan sonra yenilendi. Worker ve Postgres denemesi ikisinden de öncedir ve etkilenmez.
 

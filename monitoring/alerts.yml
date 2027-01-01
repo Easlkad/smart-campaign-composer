@@ -15,6 +15,16 @@ groups:
         annotations:
           summary: "{{ $labels.channel }} gönderimi durdu: sırada {{ $value }} mesaj var, dakikalardır hiçbiri sonuçlanmıyor."
 
+      - alert: PreparationStalled
+        expr: |
+          sum(campaign_queue_messages{state="preparing"}) > 0
+          unless
+          sum(increase(campaign_messages_prepared_total[2m])) > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Mesajlar hazırlanamıyor: {{ $value }} mesaj bekliyor, dakikalardır hiçbiri yazılmadı."
+
       - alert: NoWorker
         # A stopped container disappears from the DNS, so it has no "up" at all.
         expr: absent(up{job="worker"} == 1)

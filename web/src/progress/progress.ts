@@ -3,6 +3,8 @@
 import type { Variant } from '../content/variants.ts'
 
 export interface ChannelProgress {
+  /** Recipients whose message is still to be written. */
+  preparing: number
   waiting: number
   sent: number
   failed: number
@@ -28,7 +30,12 @@ export interface Progress {
 }
 
 export function countAll(channel: ChannelProgress): number {
-  return channel.waiting + countDone(channel)
+  return countOpen(channel) + countDone(channel)
+}
+
+/** Every message that is still to be written or sent. */
+export function countOpen(channel: ChannelProgress): number {
+  return channel.preparing + channel.waiting
 }
 
 /** Every message that nobody will touch anymore, delivered or not. */

@@ -29,7 +29,7 @@ const label = computed(() =>
     <span class="state" :class="state">{{ label }}</span>
     <span class="details">
       {{ formatDateTime(campaign.created_at) }}
-      <template v-if="state === 'scheduled'">· {{ formatNumber(campaign.messages) }} mesaj hazır</template>
+      <template v-if="state === 'scheduled'">· {{ formatNumber(campaign.messages) }} mesaj planlandı</template>
       <template v-else-if="state !== 'draft' && state !== 'declined'">
         · {{ formatNumber(campaign.sent) }} / {{ formatNumber(campaign.messages) }} mesaj gönderildi
       </template>

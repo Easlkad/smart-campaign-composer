@@ -149,7 +149,7 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 ## 15. Onay: sunucuda taslak ve sürüm numarası
 
-**Karar:** Kampanya sunucuda taslak olarak durur, her düzenleme sürümünü artırır. Onay isteği hangi sürümü onayladığını söyler. Onay ile mesajların kuyruğa yazılması tek transaction'dır.
+**Karar:** Kampanya sunucuda taslak olarak durur, her düzenleme sürümünü artırır. Onay isteği hangi sürümü onayladığını söyler. Onay ile alıcı listesinin yazılması tek transaction'dır.
 
 **Çift onay:** Taslak, veritabanında tek koşullu `UPDATE` ile onaylanır. Aynı anda gelen ikinci istek satır kilidinde bekler, taslak kalmadığını görür ve yeni mesaj üretmeden aynı kampanyayı döner. Son güvence, `messages` tablosundaki kampanya + kişi + kanal tekilliğidir.
 
@@ -161,7 +161,7 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Bedeli:** Sürüm çakışmasını arayüzün anlatması gerekir. Onaylanmayan taslaklar veritabanında birikir. Kullanıcı girişi olmadığı için onaylayan kişi kaydedilmez.
 
-**Sınır, çok büyük kampanya:** Bütün mesajlar tek HTTP isteğinde ve tek `INSERT` ile yazılır. 700 bin mesaj denemede yaklaşık 15 saniye sürdü ([ölçüm](docs/performance/README.md)); nginx 100 saniyede keser. Milyonlarca kişi için onay yalnızca durumu değiştirmeli, mesajları arka planda parça parça bir iş yazmalı.
+**Çok büyük kampanya:** Onay yalnızca alıcı listesini yazar, mesajları worker'lar hazırlar (#39).
 
 ## 16. Belirsiz gönderim: tekrar anahtarı, yoksa göndermemek
 
@@ -416,17 +416,17 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 
 **Sayılar:** Onay penceresindeki sayı tahmindir, çünkü gönderim sürer. Kesin iptal ve gönderim sayıları, bekleyen mesaj kalmayınca gösterilir.
 
-**Zamanlanmış gönderim için hazırlık:** Durdurma, onaylanmış olmaya bakar; gönderimin başlamış olmasına veya mesajların zaten oluşturulmasına değil. İleri tarihli ve hiç mesajı olmayan kampanya testlerde durduruldu. Mesajlar sonradan oluşturulacaksa, o adım da `stopped_at`'e bakmalı.
+**Zamanlanmış gönderim için hazırlık:** Durdurma, onaylanmış olmaya bakar; gönderimin başlamış olmasına veya mesajların zaten oluşturulmasına değil. İleri tarihli ve hiç mesajı olmayan kampanya testlerde durduruldu. Mesajları sonradan hazırlayan adım da `stopped_at`'e bakar (#39).
 
 **Alternatif:** Duraklat ve devam ettir. Duraklatılan mesajların kuyrukta beklemesi ve günler sonra eskimiş teklif gönderme riski vardı. Asıl ihtiyaç hatalı kampanyayı kesmek.
 
-**Bedeli:** Açık mesajlar için bir indeks daha (`messages_open_idx`). Olmasaydı her adım, kampanyanın bitmiş mesajlarını baştan okurdu.
+**Bedeli:** İptal de kuyruğun indeksini kullanır (#38). Kullanmasaydı her adım, kampanyanın bitmiş mesajlarını baştan okurdu.
 
 **Kanıt:** 1 milyon mesajlık denemede durdurma isteği 0,14 saniye, iptalin tamamı 13 saniye sürdü ([docs/delivery](docs/delivery/README.md#kampanyayı-durdurmak)).
 
 ## 29. Zamanlanmış gönderim: kuyruğun kendisi zamanlayıcı
 
-**Karar:** Mesajlar onayda, `next_attempt_at = scheduled_at` ile kuyruğa yazılır. Worker'lar zaten yalnızca zamanı gelmiş mesajı alıyordu; ayrı bir zamanlayıcı servis yok. Böylece başlatma işinin çökmesi veya iki kez çalışması diye bir sorun da yok.
+**Karar:** Mesajlar onaydan hemen sonra, `next_attempt_at = scheduled_at` ile kuyruğa yazılır. Worker'lar zaten yalnızca zamanı gelmiş mesajı alıyordu; ayrı bir zamanlayıcı servis yok. Böylece başlatma işinin çökmesi veya iki kez çalışması diye bir sorun da yok.
 
 **Sınırlar sunucuda:** Başlama saati ileride ve en fazla 30 gün sonra olmalı, yoksa `422`. 30 gün, onayda seçilen kitlenin ne kadar eskiyebileceğini de sınırlar.
 
@@ -583,6 +583,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 | Alarm | Ne zaman çalar |
 |---|---|
 | `SendingStalled` | Bir kanalda zamanı gelmiş mesaj var, ama 2 dakikadır hiçbiri sonuçlanmıyor ve bu 1 dakika sürüyor |
+| `PreparationStalled` | Onaylanan kampanyada hazırlanacak mesaj var, ama 2 dakikadır hiçbiri yazılmıyor ve bu 1 dakika sürüyor |
 | `NoWorker` | 1 dakikadır hiçbir worker metrik vermiyor |
 | `QueueUnreadable` | 1 dakikadır kuyruk okunamıyor: API kapalı veya veritabanına ulaşamıyor |
 | `ChannelKeepsStopping` | Circuit breaker bir kanalı 10 dakikada en az 5 kez durdurdu |
@@ -678,3 +679,30 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Aynı anda giden kampanyalar birbirini yavaşlatır: iki büyük kampanyada her biri yaklaşık yarı hızla gider.
 - Pay kampanya başınadır, kişi sayısına bakmaz. Çok sayıda küçük kampanya büyüğün payını küçültür, ama sıfırlamaz.
 - Her parti, bekleyen kampanya sayısı kadar kısa indeks araması yapar. 31 kampanyada 0,8 ms; binlercesi aynı anda beklerse yeniden ölçülmeli.
+
+## 39. Onay listeyi dondurur, mesajları worker'lar hazırlar
+
+**Sorun:** Onay, bütün mesajları tek istekte yazıyordu: 500 bin mesajda 12, 1 milyonda 23 saniye. Sürenin çoğu yabancı anahtar kontrolüydü, ama o anahtarlar kalmalı.
+
+**Karar:** Onay yalnızca kişi listesini `recipient_parts` tablosuna yazar. Her parça en fazla 1.000 kişidir ve tek kanal, dil ve A/B metni taşır. Worker'lar parçaları arka planda gerçek mesajlara çevirir; gönderim, hepsinin bitmesini beklemez.
+
+**Sonuç** ([ölçüm](docs/performance/README.md#onay-listesi-ve-arka-planda-hazırlık)): 500 bin mesajlık onay 1,2 saniye, ilk mesaj 1,2-1,6 saniyede çıkıyor.
+
+**Garantiler:**
+- **Ya hep ya hiç:** Onay ve liste tek transaction'dadır. Kimin, hangi dilde ve hangi metni alacağı o anda kesinleşir.
+- **Kayıp ve tekrar yok:** Parçayı silmek ve mesajlarını yazmak tek SQL cümlesidir. Worker o sırada çökerse parça durur, başkası alır. Mesajlardaki yabancı anahtarlar ve tekillik kuralı aynen çalışır.
+- **Durdurma:** Durdurulan kampanyanın kalan parçaları doğrudan "iptal" olarak yazılır. Parça varken durdurma tamamlanmış sayılmaz.
+- **Sıra:** Önce her kampanyanın ilk parçası hazırlanır. Küçük kampanya büyüğün hazırlığını beklemez.
+- **Sayılar:** Panel "Hazırlanıyor" ve "Bekliyor" sayılarını ayrı gösterir. İkisi tek sorguda okunur; o sırada mesaja dönüşen parça ne eksik ne çift sayılır.
+- **Geri alma:** Migration geri alınırsa kalan parçalar önce mesaja çevrilir, kimse kaybolmaz.
+
+**Alternatifler:**
+- Yalnızca kampanyayı işaretleyip listeyi de arka planda hesaplamak: daha hızlı görünür, ama onaydan sonra kitleye giren biri eklenebilir ve kesin sayı onayda bilinmez.
+- 4 bağlantıyla paralel yazmak: 4,7 saniye sürdü ve tek transaction değil, yarım onay kalabilir.
+- Yabancı anahtarları kaldırmak: en az iş, ama veri bütünlüğü yalnızca koda kalırdı.
+
+**Bedeli ve sınırlar:**
+- Toplam iş azalmadı, arka plana geçti: 500 bin mesajın hazırlanması 2 worker'la yaklaşık 8 saniye.
+- Çalışan worker yoksa onay yine hemen döner, ama mesajlar hazırlanmaz. `NoWorker` ve `PreparationStalled` alarmları bunun içindir.
+- Listedeki kişilerde yabancı anahtar yoktur. Hazırlıktan önce silinen müşteri atlanır ve toplam o kadar azalır.
+- Sürekli hata veren bir parça sıranın başında kalıp diğerlerini bekletir. Bilerek bozulan bir parçayla denendi: `PreparationStalled` 168 saniyede çaldı ([kanıt](docs/monitoring/README.md)), ama parça silinene kadar sonraki kampanya da bekledi.

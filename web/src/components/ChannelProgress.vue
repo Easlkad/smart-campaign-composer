@@ -12,6 +12,8 @@ const done = computed(() => countDone(props.channel))
 const reasons = computed(() => describeReasons(props.channel.reasons))
 const numbers = computed(() => [
   { label: 'Gönderildi', value: props.channel.sent },
+  // Only shown for the few seconds in which there is something to prepare.
+  ...(props.channel.preparing > 0 ? [{ label: 'Hazırlanıyor', value: props.channel.preparing }] : []),
   { label: 'Bekliyor', value: props.channel.waiting },
   { label: 'Atlandı', value: props.channel.skipped },
   { label: 'Başarısız', value: props.channel.failed },

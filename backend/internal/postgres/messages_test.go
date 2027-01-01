@@ -24,6 +24,7 @@ func approveFor(t *testing.T, pool *pgxpool.Pool, conditions ...segment.Conditio
 	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1, GapsAccepted: true}); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
+	prepareAll(t, pool)
 	return id
 }
 

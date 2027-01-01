@@ -20,7 +20,10 @@ func variantOf(campaignID int) string {
 
 // CountVariants implements campaign.Store.
 func (c *Campaigns) CountVariants(ctx context.Context, counted campaign.Campaign) (campaign.VariantCounts, error) {
-	recipients, args := `SELECT variant, customer_id, channel FROM messages WHERE campaign_id = $1`, []any{counted.ID}
+	recipients, args := `
+		SELECT variant, customer_id, channel FROM messages WHERE campaign_id = $1
+		UNION ALL
+		SELECT variant, unnest(customer_ids), channel FROM recipient_parts WHERE campaign_id = $1`, []any{counted.ID}
 	if counted.ApprovedAt == nil {
 		filter, filterArgs, err := buildSegmentFilter(counted.Rule, time.Now())
 		if err != nil {

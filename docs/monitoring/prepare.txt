@@ -1,0 +1,12 @@
+up exit 0
+0s: collected from:  api=1 worker=1 worker=1
+0s: approved, status 200
+15s: a healthy campaign is prepared, left: 0 parts, alerts: 
+0s: a broken part is the first in the queue
+0s: approved, status 200
+168s: PreparationStalled fires: "Mesajlar hazırlanamıyor: 570 mesaj bekliyor, dakikalardır hiçbiri yazılmadı." 
+168s: all alerts: PreparationStalled 
+worker: "msg":"cannot prepare messages","error":"prepare messages: ERROR: duplicate key value violates unique constraint \"messages_campaign_id_customer_id_channel_key\" (SQLSTATE 23505)"}
+168s: the broken part is removed
+178s: PreparationStalled has ended
+179s: left: 0 messages, 0 parts

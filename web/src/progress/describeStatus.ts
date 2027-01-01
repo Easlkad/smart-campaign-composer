@@ -1,6 +1,6 @@
 import type { Campaign } from '../campaign/campaign.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
-import type { Progress } from './progress.ts'
+import { countOpen, type Progress } from './progress.ts'
 
 export function describeStatus(campaign: Campaign, progress: Progress | undefined, stopped: boolean): string {
   if (!progress) {
@@ -10,9 +10,14 @@ export function describeStatus(campaign: Campaign, progress: Progress | undefine
     return stopped ? describeCancellation(progress) : `Zamanlandı: ${formatDateTime(campaign.scheduled_at!)} (Türkiye saati)`
   }
   if (!stopped) {
-    return progress.finished ? 'Gönderim tamamlandı.' : 'Gönderiliyor…'
+    return progress.finished ? 'Gönderim tamamlandı.' : describeSending(progress)
   }
   return progress.finished ? describeStop(progress) : 'Durduruluyor, bekleyen mesajlar iptal ediliyor…'
+}
+
+/** The first messages leave while the others are still being written. */
+function describeSending({ sms, email }: Progress): string {
+  return sms.preparing + email.preparing > 0 ? 'Gönderiliyor, kalan mesajlar hazırlanıyor…' : 'Gönderiliyor…'
 }
 
 function describeCancellation(progress: Progress): string {
@@ -44,12 +49,12 @@ export function askToStop(campaign: Campaign, { started, sms, email }: Progress)
     const { messages } = campaign
     return [
       'Zamanlanmış kampanya iptal edilsin mi? Bu işlem geri alınamaz.',
-      `${formatNumber(messages.sms + messages.email)} mesaj hazır. ${formatDateTime(campaign.scheduled_at!)} saatinden önce iptal ederseniz hiçbiri gönderilmez.`,
+      `${formatNumber(messages.sms + messages.email)} mesaj planlandı. ${formatDateTime(campaign.scheduled_at!)} saatinden önce iptal ederseniz hiçbiri gönderilmez.`,
     ].join('\n\n')
   }
   return [
     'Kampanya durdurulsun mu? Bu işlem geri alınamaz.',
-    `Şu anda yaklaşık ${formatNumber(sms.waiting + email.waiting)} mesaj bekliyor. Siz karar verirken gönderim sürer, kesin sayı durdurduktan sonra gösterilir.`,
+    `Şu anda yaklaşık ${formatNumber(countOpen(sms) + countOpen(email))} mesaj bekliyor. Siz karar verirken gönderim sürer, kesin sayı durdurduktan sonra gösterilir.`,
     'Gönderilmiş mesajlar geri çekilemez.',
   ].join('\n\n')
 }

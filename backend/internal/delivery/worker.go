@@ -12,6 +12,9 @@ import (
 
 // Queue holds the messages of approved campaigns.
 type Queue interface {
+	// Prepare writes the messages for some recipients of an approved campaign.
+	// No messages mean that nobody is left for now.
+	Prepare(ctx context.Context) (Prepared, error)
 	// HasDue says whether there is anything to claim.
 	HasDue(ctx context.Context, channel Channel) (bool, error)
 	// Claim takes messages that are due. It skips and closes those whose
@@ -64,6 +67,9 @@ const (
 	longestWait     = time.Second
 	recoverInterval = 10 * time.Second
 	cancelInterval  = time.Second
+	// prepareInterval is short, because the first message of a campaign waits
+	// for it.
+	prepareInterval = 250 * time.Millisecond
 	// queueTimeout keeps a stuck database from holding up the worker, and its
 	// shutdown, forever. With the request to the provider it stays below the
 	// lease of a message.
@@ -98,6 +104,7 @@ func (w *Worker) Run(ctx context.Context) {
 	for _, channel := range Channels {
 		loops.Go(func() { w.serve(ctx, channel) })
 	}
+	loops.Go(func() { w.prepareRegularly(ctx) })
 	loops.Go(func() { w.recoverRegularly(ctx) })
 	loops.Go(func() { w.cancelRegularly(ctx) })
 	loops.Wait()
@@ -234,6 +241,24 @@ func (w *Worker) report(ctx context.Context, channel Channel, outcome Outcome) {
 	if pause > 0 {
 		w.logger.WarnContext(ctx, "channel stopped, the provider keeps failing", "channel", channel, "outcome", outcome.Kind.String(), "pause_ms", pause.Milliseconds())
 	}
+}
+
+func (w *Worker) prepareRegularly(ctx context.Context) {
+	for ctx.Err() == nil {
+		prepared, err := w.prepare(ctx)
+		if err != nil && ctx.Err() == nil {
+			w.logger.ErrorContext(ctx, "cannot prepare messages", "error", err)
+			sleep(ctx, errorPause)
+		} else if prepared.Messages == 0 {
+			sleep(ctx, prepareInterval)
+		}
+	}
+}
+
+func (w *Worker) prepare(ctx context.Context) (Prepared, error) {
+	ctx, cancel := context.WithTimeout(ctx, queueTimeout)
+	defer cancel()
+	return w.queue.Prepare(ctx)
 }
 
 func (w *Worker) recoverRegularly(ctx context.Context) {

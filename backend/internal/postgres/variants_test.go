@@ -69,12 +69,17 @@ func TestHalfOfThePeopleGetTextB(t *testing.T) {
 	if after, err := campaigns.CountVariants(t.Context(), approved); err != nil || after != before {
 		t.Errorf("got %+v and error %v after the approval, want what was announced: %+v", after, err, before)
 	}
+	prepare(t, pool)
+	if after, err := campaigns.CountVariants(t.Context(), approved); err != nil || after != before {
+		t.Errorf("got %+v and error %v after the first messages, want %+v", after, err, before)
+	}
 
 	// Another campaign does not pick the same people for B again.
 	second := createCampaign(t, campaigns, testDraft())
 	if _, err := campaigns.Approve(t.Context(), second.ID, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
 	}
+	prepareAll(t, pool)
 	var twice int
 	err = pool.QueryRow(t.Context(), `
 		SELECT count(*) FROM messages a JOIN messages b USING (customer_id, channel)
@@ -106,6 +111,7 @@ func TestEverybodyKeepsTheirVariant(t *testing.T) {
 	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
 	}
+	prepareAll(t, pool)
 	texts := map[content.Content]bool{}
 	for _, text := range testDraft().Texts {
 		texts[text.Content] = true
@@ -142,6 +148,10 @@ func TestProgressOfATest(t *testing.T) {
 	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
 	}
+	if early := progressOf(t, pool, id).Variants; early.A.Email.Preparing+early.B.Email.Preparing != 30 {
+		t.Errorf("got %+v, want 30 emails to prepare", *early)
+	}
+	prepareAll(t, pool)
 	execute(t, pool, `UPDATE messages SET status = 'sent' WHERE variant = 'b' AND channel = 'sms'`)
 
 	got, err := campaigns.Progress(t.Context(), id)

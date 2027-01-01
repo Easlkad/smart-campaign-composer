@@ -25,6 +25,7 @@ func scheduleFor(t *testing.T, pool *pgxpool.Pool, at time.Time, conditions ...s
 	if err != nil || approved.ScheduledAt == nil || !approved.ScheduledAt.Equal(at.Truncate(time.Microsecond)) {
 		t.Fatalf("got %+v, error %v", approved, err)
 	}
+	prepareAll(t, pool)
 	return id
 }
 

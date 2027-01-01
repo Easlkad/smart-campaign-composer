@@ -22,6 +22,7 @@ func TestProgress(t *testing.T) {
 	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1, GapsAccepted: true}); err != nil {
 		t.Fatal(err)
 	}
+	prepareAll(t, pool)
 
 	// The fixture has consent for one sms and three emails.
 	setStatus := func(name, channel, status, reason string) {

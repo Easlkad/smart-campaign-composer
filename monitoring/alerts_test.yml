@@ -49,6 +49,28 @@ tests:
           - exp_labels: {severity: critical, channel: sms}
             exp_annotations: {summary: "sms gönderimi durdu: sırada 500 mesaj var, dakikalardır hiçbiri sonuçlanmıyor."}
 
+  - name: messages are being prepared
+    interval: 1m
+    input_series:
+      - {series: 'campaign_queue_messages{channel="sms",state="preparing"}', values: "90000-9000x8"}
+      - {series: 'campaign_messages_prepared_total', values: "0+9000x8"}
+    alert_rule_test:
+      - {eval_time: 8m, alertname: PreparationStalled, exp_alerts: []}
+
+  - name: nobody prepares the messages
+    interval: 1m
+    input_series:
+      - {series: 'campaign_queue_messages{channel="sms",state="preparing"}', values: "2000x8"}
+      - {series: 'campaign_queue_messages{channel="email",state="preparing"}', values: "1000x8"}
+      - {series: 'campaign_messages_prepared_total', values: "500x8"}
+    alert_rule_test:
+      - {eval_time: 30s, alertname: PreparationStalled, exp_alerts: []}
+      - eval_time: 5m
+        alertname: PreparationStalled
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "Mesajlar hazırlanamıyor: 3000 mesaj bekliyor, dakikalardır hiçbiri yazılmadı."}
+
   - name: nothing to send, or only later
     interval: 1m
     input_series:

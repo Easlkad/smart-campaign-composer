@@ -106,13 +106,15 @@ func (m *Messages) cancelWaiting(ctx context.Context, channel delivery.Channel, 
 	return cancelled, err
 }
 
-// completeStop waits for the messages that are being sent right now.
+// completeStop waits for the messages that are being sent right now, and for the
+// recipients who have no message yet.
 func (m *Messages) completeStop(ctx context.Context, campaignID pgtype.UUID) error {
 	const query = `
 		UPDATE campaigns SET stop_completed_at = now()
 		WHERE id = $1 AND stop_completed_at IS NULL
 			AND NOT EXISTS (SELECT 1 FROM messages WHERE campaign_id = $1 AND status = 'pending' AND channel = ANY ($2))
-			AND NOT EXISTS (SELECT 1 FROM messages WHERE campaign_id = $1 AND status = 'sending')`
+			AND NOT EXISTS (SELECT 1 FROM messages WHERE campaign_id = $1 AND status = 'sending')
+			AND NOT EXISTS (SELECT 1 FROM recipient_parts WHERE campaign_id = $1)`
 	_, err := m.pool.Exec(ctx, query, campaignID, delivery.Channels)
 	return err
 }

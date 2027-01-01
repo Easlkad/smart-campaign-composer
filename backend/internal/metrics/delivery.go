@@ -33,6 +33,7 @@ var knownResults = map[string][]string{
 type Queue struct {
 	delivery.Queue
 	results   *prometheus.CounterVec
+	prepared  *prometheus.CounterVec
 	recovered *prometheus.CounterVec
 	cancelled *prometheus.CounterVec
 }
@@ -50,11 +51,20 @@ func NewQueue(registry prometheus.Registerer, queue delivery.Queue) *Queue {
 	return &Queue{
 		Queue:   queue,
 		results: results,
+		prepared: newCounter(registry, "messages_prepared_total",
+			"Messages that were written for the recipients of approved campaigns."),
 		recovered: newCounter(registry, "messages_recovered_total",
 			"Messages whose worker has disappeared."),
 		cancelled: newCounter(registry, "messages_cancelled_total",
 			"Waiting messages that were closed because their campaign was stopped."),
 	}
+}
+
+func (q *Queue) Prepare(ctx context.Context) (delivery.Prepared, error) {
+	prepared, err := q.Queue.Prepare(ctx)
+	q.prepared.WithLabelValues().Add(float64(prepared.Messages))
+	q.cancelled.WithLabelValues().Add(float64(prepared.Cancelled))
+	return prepared, err
 }
 
 func (q *Queue) Claim(ctx context.Context, channel delivery.Channel, limit int) (delivery.Batch, error) {

@@ -79,7 +79,7 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, error) {
 	const query = `
 		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, c.declined, ` + hasStarted + `,
-			count.all_messages, count.waiting, count.sent
+			count.all_messages + unprepared.size, count.waiting + unprepared.size, count.sent
 		FROM (SELECT * FROM campaigns ORDER BY id DESC LIMIT $1) c
 		CROSS JOIN LATERAL (
 			SELECT
@@ -88,6 +88,7 @@ func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, er
 				count(*) FILTER (WHERE status = 'sent') AS sent
 			FROM messages WHERE campaign_id = c.id
 		) count
+		CROSS JOIN LATERAL (SELECT coalesce(sum(size), 0) AS size FROM recipient_parts WHERE campaign_id = c.id) unprepared
 		ORDER BY c.id DESC`
 
 	rows, err := c.pool.Query(ctx, query, limit)
@@ -103,8 +104,12 @@ func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, er
 
 func (c *Campaigns) countMessages(ctx context.Context, campaignID pgtype.UUID) (campaign.MessageCount, error) {
 	const query = `
-		SELECT count(*) FILTER (WHERE channel = 'sms'), count(*) FILTER (WHERE channel = 'email')
-		FROM messages WHERE campaign_id = $1`
+		SELECT coalesce(sum(size) FILTER (WHERE channel = 'sms'), 0), coalesce(sum(size) FILTER (WHERE channel = 'email'), 0)
+		FROM (
+			SELECT channel, count(*) AS size FROM messages WHERE campaign_id = $1 GROUP BY channel
+			UNION ALL
+			SELECT channel, size FROM recipient_parts WHERE campaign_id = $1
+		) counted`
 
 	var count campaign.MessageCount
 	if err := c.pool.QueryRow(ctx, query, campaignID).Scan(&count.SMS, &count.Email); err != nil {
@@ -182,8 +187,9 @@ func (c *Campaigns) Decline(ctx context.Context, id string, reason compose.Decli
 	return nil
 }
 
-// Approve marks the campaign and queues its messages in one transaction, so
-// there is never an approved campaign without messages or the other way round.
+// Approve marks the campaign and saves its recipients in one transaction, so
+// there is never an approved campaign without recipients or the other way
+// round. The workers turn the recipients into messages.
 func (c *Campaigns) Approve(ctx context.Context, id string, approval campaign.Approval) (campaign.Campaign, error) {
 	campaignID, err := parseID(id)
 	if err != nil {
@@ -198,7 +204,7 @@ func (c *Campaigns) Approve(ctx context.Context, id string, approval campaign.Ap
 		if err != nil {
 			return err
 		}
-		return queueMessages(ctx, tx, approved)
+		return saveRecipients(ctx, tx, approved)
 	})
 	if err != nil {
 		return campaign.Campaign{}, fmt.Errorf("approve campaign: %w", err)
@@ -223,46 +229,6 @@ func markApproved(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, approv
 		RETURNING ` + campaignColumns
 
 	return scanCampaign(tx.QueryRow(ctx, query, campaignID, approval.Version, approval.GapsAccepted, approval.ScheduledAt, approval.FallbacksAccepted))
-}
-
-// queueMessages makes the messages due at the scheduled time. The queue itself
-// is the timer. Every message keeps the language and the variant of its text for good.
-func queueMessages(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) error {
-	filter, args, err := buildSegmentFilter(approved.Rule, *approved.ApprovedAt)
-	if err != nil {
-		return err
-	}
-
-	args = append(args, approved.ID, approved.ScheduledAt, approved.TextLanguages(), approved.Language)
-	places := len(args)
-	variant := "'a'"
-	if approved.AngleB != "" {
-		variant = variantOf(places - 3)
-	}
-	query := fmt.Sprintf(`
-		WITH queued AS (
-			INSERT INTO messages (campaign_id, customer_id, channel, next_attempt_at, language, variant)
-			SELECT $%[1]d::uuid, c.id, consent.channel, coalesce($%[2]d::timestamptz, now()), %[4]s, %[6]s
-			FROM customers c
-			JOIN channel_consents consent ON consent.customer_id = c.id AND consent.granted
-			WHERE %[5]s
-			RETURNING language
-		)
-		SELECT count(*), count(*) FILTER (WHERE language <> ALL ($%[3]d)) FROM queued`,
-		places-3, places-2, places-1, textLanguage(places-1, places), filter, variant)
-
-	var queued, withoutText int
-	if err := tx.QueryRow(ctx, query, args...).Scan(&queued, &withoutText); err != nil {
-		return fmt.Errorf("queue messages: %w", err)
-	}
-	if queued == 0 {
-		return campaign.ErrNoRecipients
-	}
-	if withoutText > 0 {
-		// Somebody has joined the audience since the service checked it.
-		return &campaign.MissingTextsError{Languages: []string{approved.Language}}
-	}
-	return nil
 }
 
 func scanCampaign(row pgx.Row) (campaign.Campaign, error) {

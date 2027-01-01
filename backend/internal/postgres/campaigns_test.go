@@ -123,6 +123,7 @@ func TestSimultaneousApprovalsQueueEachMessageOnce(t *testing.T) {
 			t.Errorf("request %d: got %+v approved at %v", i, results[i].Messages, results[i].ApprovedAt)
 		}
 	}
+	prepareAll(t, pool)
 	var queued int
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM messages").Scan(&queued); err != nil {
 		t.Fatal(err)

@@ -48,9 +48,18 @@ type Batch struct {
 // empty means that nothing was due.
 func (b Batch) empty() bool { return len(b.Messages)+len(b.Skipped) == 0 }
 
+// Prepared is the result of turning some recipients into messages.
+type Prepared struct {
+	Messages int
+	// Cancelled messages belong to a stopped campaign and are closed already.
+	Cancelled int
+}
+
 // Backlog describes the waiting messages of a channel.
 type Backlog struct {
-	Due int
+	// Preparing counts recipients whose message is still to be written.
+	Preparing int
+	Due       int
 	// Later counts messages of scheduled campaigns and pauses between retries.
 	Later int
 	// Delay is how long the oldest message is overdue.
