@@ -18,23 +18,6 @@ import (
 // the worker of a message counts as lost.
 const lease = 30 * time.Second
 
-// firstDue is the start of the queue. Messages of the future do not slow it
-// down, because the index ends the search at now().
-const firstDue = `
-	WHERE channel = $1 AND status = 'pending' AND next_attempt_at <= now() AND ` + notStopping + `
-	ORDER BY (claims = 0), next_attempt_at, id`
-
-const hasDueQuery = `SELECT count(*) > 0 FROM (SELECT 1 FROM messages ` + firstDue + ` LIMIT 1) AS first`
-
-const claimQuery = `
-	WITH due AS (SELECT id FROM messages ` + firstDue + ` LIMIT $2 FOR UPDATE SKIP LOCKED)
-	UPDATE messages m
-	SET status = 'sending', claims = claims + 1, lease_until = now() + $3::interval,
-		first_attempt_at = coalesce(first_attempt_at, now())
-	FROM due WHERE m.id = due.id
-	RETURNING m.id, m.campaign_id, m.customer_id, m.language, m.variant, m.claims, m.attempts,
-		extract(epoch FROM now() - m.first_attempt_at)::float8`
-
 // Messages implements delivery.Queue.
 type Messages struct {
 	pool *pgxpool.Pool
@@ -75,12 +58,9 @@ func (s customerState) reasonToSkip() string {
 	}
 }
 
-// HasDue asks for the first message in the order of the queue, which the index
-// answers at once. EXISTS would ignore the order, and Postgres might then read
-// the whole table to find out that nothing is due.
 func (m *Messages) HasDue(ctx context.Context, channel delivery.Channel) (bool, error) {
 	var due bool
-	if err := m.pool.QueryRow(ctx, hasDueQuery, channel).Scan(&due); err != nil {
+	if err := m.pool.QueryRow(ctx, `SELECT count(*) > 0 FROM (`+dueCampaigns+` LIMIT 1) AS first`, channel).Scan(&due); err != nil {
 		return false, fmt.Errorf("look for due messages: %w", err)
 	}
 	return due, nil
@@ -107,17 +87,6 @@ func (m *Messages) Claim(ctx context.Context, channel delivery.Channel, limit in
 		return delivery.Batch{}, fmt.Errorf("claim messages: %w", err)
 	}
 	return batch, nil
-}
-
-// claimDue lets several workers take messages at the same time: SKIP LOCKED
-// passes over the rows that another worker is taking right now. A message that
-// was taken before goes first, as soon as its pause is over.
-func claimDue(ctx context.Context, tx pgx.Tx, channel delivery.Channel, limit int) ([]claimedRow, error) {
-	rows, err := tx.Query(ctx, claimQuery, channel, limit, lease)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[claimedRow])
 }
 
 func groupByCampaign(rows []claimedRow) map[pgtype.UUID][]claimedRow {

@@ -134,15 +134,15 @@ func TestMessagesOfTheFutureDoNotSlowTheQueueDown(t *testing.T) {
 	const customers = 20_000
 	pool := newSegmentTestPool(t)
 	addCustomersFromRize(t, pool, customers)
-	scheduleFor(t, pool, time.Now().Add(time.Hour), fromRize)
+	id := scheduleFor(t, pool, time.Now().Add(time.Hour), fromRize)
 	execute(t, pool, `VACUUM ANALYZE messages`)
 
 	for name, query := range map[string]struct {
 		sql  string
 		args []any
 	}{
-		"HasDue": {hasDueQuery, []any{delivery.SMS}},
-		"Claim":  {claimQuery, []any{delivery.SMS, 10, lease}},
+		"due campaigns": {dueCampaigns, []any{delivery.SMS}},
+		"claim":         {claimQuery, []any{delivery.SMS, id, 10, lease}},
 	} {
 		if pages := countPages(t, pool, query.sql, query.args...); pages > 50 {
 			t.Errorf("%s reads %d pages to find nothing", name, pages)

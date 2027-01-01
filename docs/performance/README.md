@@ -61,6 +61,18 @@ Ham çıktı: [queue.txt](queue.txt).
 
 İndeks araması `now()` noktasında biter, ileri tarihli mesajlar okunmaz.
 
+## Kampanyaların paylaşımı
+2 worker, 500 bin mesajlık bir kampanya gönderirken önce 993 mesajlık bir kampanya, sonra 30 tane daha onaylandı. Betik: [fair-queue.sh](fair-queue.sh), çıktı: [fair-queue.txt](fair-queue.txt). Her sürüm bir kez koştu.
+
+| | Eskiden yeniye (önce) | Paylaşarak (sonra) |
+|---|---|---|
+| Küçük kampanya | 40 saniyede 0 mesaj | 993 mesajın tamamı 12,3 saniyede |
+| 31 kampanyadan son 10 saniyede gönderen | 1 | 31 |
+| İki kanalda toplam hız | 175,5/sn | 175,0/sn |
+| Kuyruktan alma sorgusu | 114-118 ms | 0,3-0,5 ms |
+
+Eski sorgunun yavaşlığı her zaman görülmez: istatistikler güncelken 0,5 ms sürdü. Yeni onaylanan kampanyayı henüz tanımazken yanlış indeksi seçiyordu (#38).
+
 ## Onayın süresi
 1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
 
@@ -75,6 +87,6 @@ Ham çıktı: [queue.txt](queue.txt).
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
 
-`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz.
+`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh` güncel şemayla çalışır.
 
 Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler. Sonuna `ab` eklenirse A/B testli kampanyaları onaylar.

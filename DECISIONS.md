@@ -210,7 +210,7 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 
 Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı aştı) geri verilir. Yoksa kanal 10 saniye boşuna beklerdi.
 
-**Sıra:** Bekleme süresi dolan tekrarlar yeni mesajlardan önce alınır. Yalnızca zamana göre sıralasaydık, "1 saniye sonra dene" denen mesaj onaydan beri bekleyen bütün kampanyanın arkasına düşerdi: 700 bin mesajlık denemede önünde yaklaşık 345 bin mesaj vardı, yani 95/sn hızla yaklaşık bir saat ([ölçüm](docs/performance/README.md)).
+**Sıra:** Bekleme süresi dolan tekrarlar, kendi kampanyalarının yeni mesajlarından önce alınır; kampanyalar arasındaki sıra #38'dedir. Yalnızca zamana göre sıralasaydık, "1 saniye sonra dene" denen mesaj onaydan beri bekleyen bütün kampanyanın arkasına düşerdi: 700 bin mesajlık denemede önünde yaklaşık 345 bin mesaj vardı, yani 95/sn hızla yaklaşık bir saat ([ölçüm](docs/performance/README.md)).
 
 **`401` / `403` neden 24 saatle sınırlı:** Anahtarı düzeltmek için bir geceye yeter. Bazı provider'lar tek bir alıcı için de `403` dönebilir; sınırsız olsaydı o mesaj hiç bitmezdi. Bedeli: böyle bir alıcı kanalı kısa süre durdurabilir.
 
@@ -654,3 +654,27 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Adı veya şehri link gibi yazılmış gerçek bir müşteri ("Ali.Can") mesajı almaz.
 - Siteyi listeye geri eklemek, o arada gönderilmeyen mesajları geri getirmez.
 - Brief'te link `https://` olmadan yazılırsa Claude aynen kopyalayabilir; pazarlamacı başına ekler.
+
+## 38. Kampanyalar gönderim hızını paylaşır
+
+**Sorun:** Kuyruk eskiden yeniye gidiyordu. 250 bin kişilik bir kampanya gönderilirken onaylanan küçük kampanya, öndekinin bitmesini bekliyordu: 95/sn hızla yaklaşık 45 dakika.
+
+**Karar:** Worker her partide (10 mesaj) göndermeye hazır kampanyaları rastgele dizer ve yerleri aralarında eşit böler. Bir kampanyanın kullanamadığı yer diğerlerine geçer. Kampanya sayısı yerden çoksa kimin gireceğini şans belirler.
+
+**Neden rastgele:** Sırayı saklamak gerekmez; worker çökse, yenisi gelse veya Redis silinse de pay bozulmaz. Tek partide fark en fazla bir mesajdır, zamanla eşitlenir.
+
+**Sonuç** ([ölçüm](docs/performance/README.md#kampanyaların-paylaşımı)): 993 mesajlık kampanya, büyüğün yanında 40 saniyede hiç gönderemezken 12,3 saniyede bitti. Toplam hız değişmedi.
+
+**Değişmeyen garantiler:** Mesajı almak, izin ve kitle kontrolü aynı işlemdedir; `SKIP LOCKED` ile iki worker aynı mesajı almaz. Ortak hız limiti, zamanlama, durdurma ve tekrarların önceliği aynıdır.
+
+**İndeks:** `messages_queue_idx` ve `messages_open_idx` yerine tek `messages_campaign_queue_idx`. İkincisi yeni onaylanan kampanyada tuzaktı: istatistikler kampanyayı henüz tanımazken Postgres onu seçip her partide bütün kampanyayı sıralıyordu (0,1 ms yerine yaklaşık 100 ms). Test bu durumu kurar.
+
+**Alternatifler:**
+- Az mesajı kalanı öne almak: küçükler en hızlı biter, ama sürekli yenisi gelirse büyük kampanya hiç bitmeyebilir.
+- Pazarlamacının seçtiği öncelik: herkes "acil" seçerse sorun geri gelir.
+- Kampanya başına ayrı hız limiti: tek kampanya varken hızın bir kısmı boşa giderdi.
+
+**Bedeli ve sınırlar:**
+- Aynı anda giden kampanyalar birbirini yavaşlatır: iki büyük kampanyada her biri yaklaşık yarı hızla gider.
+- Pay kampanya başınadır, kişi sayısına bakmaz. Çok sayıda küçük kampanya büyüğün payını küçültür, ama sıfırlamaz.
+- Her parti, bekleyen kampanya sayısı kadar kısa indeks araması yapar. 31 kampanyada 0,8 ms; binlercesi aynı anda beklerse yeniden ölçülmeli.

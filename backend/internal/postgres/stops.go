@@ -63,9 +63,13 @@ func (m *Messages) CancelStopped(ctx context.Context) (int, error) {
 
 	total := 0
 	for _, campaignID := range stopping {
-		cancelled, err := m.cancelWaiting(ctx, campaignID)
-		if err != nil {
-			return total, fmt.Errorf("cancel messages: %w", err)
+		cancelled := 0
+		for _, channel := range delivery.Channels {
+			count, err := m.cancelWaiting(ctx, channel, campaignID)
+			if err != nil {
+				return total + cancelled, fmt.Errorf("cancel messages: %w", err)
+			}
+			cancelled += count
 		}
 		total += cancelled
 		if cancelled == 0 {
@@ -77,14 +81,18 @@ func (m *Messages) CancelStopped(ctx context.Context) (int, error) {
 	return total, nil
 }
 
-func (m *Messages) cancelWaiting(ctx context.Context, campaignID pgtype.UUID) (int, error) {
-	const query = `
-		SELECT id FROM messages WHERE campaign_id = $1 AND status = 'pending'
-		LIMIT $2 FOR UPDATE SKIP LOCKED`
+// waitingQuery needs no order, but asks for the one of the queue. Otherwise
+// Postgres may choose an index that also holds the finished messages, and every
+// step would read them again.
+const waitingQuery = `
+	SELECT id FROM messages WHERE channel = $1 AND campaign_id = $2 AND status = 'pending'
+	ORDER BY (claims = 0), next_attempt_at, id
+	LIMIT $3 FOR UPDATE SKIP LOCKED`
 
+func (m *Messages) cancelWaiting(ctx context.Context, channel delivery.Channel, campaignID pgtype.UUID) (int, error) {
 	cancelled := 0
 	err := pgx.BeginFunc(ctx, m.pool, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, query, campaignID, cancelStep)
+		rows, err := tx.Query(ctx, waitingQuery, channel, campaignID, cancelStep)
 		if err != nil {
 			return err
 		}
@@ -102,10 +110,10 @@ func (m *Messages) cancelWaiting(ctx context.Context, campaignID pgtype.UUID) (i
 func (m *Messages) completeStop(ctx context.Context, campaignID pgtype.UUID) error {
 	const query = `
 		UPDATE campaigns SET stop_completed_at = now()
-		WHERE id = $1 AND stop_completed_at IS NULL AND NOT EXISTS (
-			SELECT 1 FROM messages WHERE campaign_id = $1 AND status IN ('pending', 'sending')
-		)`
-	_, err := m.pool.Exec(ctx, query, campaignID)
+		WHERE id = $1 AND stop_completed_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM messages WHERE campaign_id = $1 AND status = 'pending' AND channel = ANY ($2))
+			AND NOT EXISTS (SELECT 1 FROM messages WHERE campaign_id = $1 AND status = 'sending')`
+	_, err := m.pool.Exec(ctx, query, campaignID, delivery.Channels)
 	return err
 }
 

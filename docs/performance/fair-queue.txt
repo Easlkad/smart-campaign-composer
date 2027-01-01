@@ -1,0 +1,33 @@
+# before: b7847d8, oldest message first
+up exit 0
+approved Rize in 12.926705s, status 200
+## only the big campaign
+email | 84.8 per second
+sms | 86.3 per second
+## a small campaign next to it
+approved Ankara in 0.087366s, status 200
+small campaign: 993 messages, 0 finished after - s, 95% of them after - s
+888 | 113.58 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND 
+## 30 more campaigns at once
+both channels, all campaigns: 175.5 finished per second
+campaigns with a sent message in the last 10 s: 1
+294 | 118.12 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND 
+provider: {"delivered":14245,"delivered_twice":0,"repeated":146,"over_limit":37,"throttled":338,"failed":796,"rejected":155}
+
+# after: campaigns share every batch
+up exit 0
+approved Rize in 12.243018s, status 200
+## only the big campaign
+email | 86.1 per second
+sms | 87.9 per second
+## a small campaign next to it
+approved Ankara in 0.070905s, status 200
+small campaign: 993 messages, 993 finished after 12.3 s, 95% of them after 10.9 s
+468 | 0.34 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND 
+246 | 0.21 ms | WITH RECURSIVE waiting AS ( (SELECT campaign_id FROM message
+## 30 more campaigns at once
+both channels, all campaigns: 175.0 finished per second
+campaigns with a sent message in the last 10 s: 31
+2980 | 0.51 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND 
+298 | 0.81 ms | WITH RECURSIVE waiting AS ( (SELECT campaign_id FROM message
+provider: {"delivered":8343,"delivered_twice":0,"repeated":85,"over_limit":4,"throttled":190,"failed":402,"rejected":104}

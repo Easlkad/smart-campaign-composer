@@ -36,3 +36,5 @@ Tekrarlamak için: `docs/delivery/trial.sh true 28080`. Ortamı silmek için: `d
 - **Diğer kampanya:** Arkada bekleyen 568 mesajlık kampanyanın ilk mesajı, 900 binden fazla iptal beklerken, durdurmadan en geç 0,8 saniye sonra gitti.
 - **Provider ile fark yok:** Bizde 1.492 gönderildi, provider'da 1.492 teslim; iki kez giden 0.
 - Durdurma isteği ikinci kez gelince zamanlar değişmedi.
+
+**Kampanyalar hızı paylaşmaya başladıktan sonra** ([çıktı](stop-shared-queue.txt)) aynı deneme bir kez daha koştu: durdurma 15 saniyede tamamlandı, iki kez giden 0. Küçük kampanya bu kez beklemedi; durdurmadan önce 454 mesajı gitmişti. Bizde 1.086, provider'da 1.088 teslim var: aradaki 2 mesaj, cevabı alınamadan durdurulduğu için "belirsiz" yazıyor.
