@@ -57,6 +57,8 @@ func TestNothingIsClaimedAboutAPartOfAnOr(t *testing.T) {
 		"Ankara'daki kadın müşterilere":     Wider,
 		"Kadın veya Ankara'daki müşteriler": Unclear,
 		"KADIN YA DA ANKARA":                Unclear,
+		"Kadın yada Ankara'daki müşteriler": Unclear,
+		"Kadın ya  da Ankara'dakiler":       Unclear,
 		"Women or customers in Ankara":      Unclear,
 		"Women for Ankara":                  Wider,
 	} {

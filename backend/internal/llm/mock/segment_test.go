@@ -71,6 +71,16 @@ func TestMockAnswersPassVerification(t *testing.T) {
 	}
 }
 
+func TestMockReadsEverySpellingOfOr(t *testing.T) {
+	for _, or := range []string{"veya", "ya da", "yada", "ya  da"} {
+		brief := "Ankara'da yaşayan " + or + " son 30 günde sepetine ürün ekleyen müşterilere indirim"
+		got, err := compose.NewSegmentComposer(Model{}, fixedVocabulary{}).Compose(t.Context(), brief)
+		if err != nil || len(got.Rule.AnyOf) != 2 {
+			t.Errorf("%q: got %+v, error %v, want two groups", or, got.Rule, err)
+		}
+	}
+}
+
 func TestMockReportsAWishForALanguage(t *testing.T) {
 	for brief, want := range map[string]string{
 		"Yeni sezonu tüm müşterilere duyur. Mesajlar İngilizce olsun.":     "Mesajlar İngilizce olsun",

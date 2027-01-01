@@ -44,8 +44,9 @@ const (
 var GapReasons = []GapReason{UnknownValue, NotSelectable, Alternative, Instruction, MessageLanguage}
 
 // orWords are the words for "or" in the languages that briefs are likely to be
-// written in. Finding one too many only makes an explanation more careful.
-var orWords = regexp.MustCompile(`(?i)\b(veya|veyahut|yahut|ya da|or|oder|ou|o)\b`)
+// written in, with the common misspelling "yada". Finding one too many only
+// makes an explanation more careful.
+var orWords = regexp.MustCompile(`(?i)\b(veya|veyahut|yahut|ya\s*da|or|oder|ou|o)\b`)
 
 // GapEffect compares the selected customers to those that the brief means.
 type GapEffect string

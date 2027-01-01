@@ -25,7 +25,7 @@ var (
 	period      = regexp.MustCompile(`(?i)(?:son|last) (\d{1,3}) (?:gün|days)`)
 	discount    = regexp.MustCompile(`%\s?(\d{1,2})|(\d{1,2})\s?%`)
 	// orWords join two sides, each with conditions of its own.
-	orWords = regexp.MustCompile(`(?i) (?:veya|ya da|or) `)
+	orWords = regexp.MustCompile(`(?i)\s(?:veya|ya\s*da|or)\s`)
 	// languageWish says which language the messages should be in.
 	languageWish = regexp.MustCompile(`(?i)(mesaj|metin|sms)\p{L}* [^.]*([iİ]ngilizce|türkçe|almanca)[^.]*|\b(messages?|texts?|write)\b[^.]* in (english|turkish|german)\b`)
 	// englishWords are not found in a Turkish brief.
