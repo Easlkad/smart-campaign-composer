@@ -30,6 +30,8 @@ export interface TextState {
   writtenFor: Rule
   /** Whether that is another rule than the one of now. */
   outdated: boolean
+  /** Whether text A was written again after the marketer had edited this text B. */
+  recheck: boolean
 }
 
 export type TextDraft = ReturnType<typeof createTextDraft>
@@ -55,8 +57,12 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
     request.abort()
   }
 
-  /** Text B needs to know what it is the alternative to. */
-  async function write(campaignId?: string, alternative?: Alternative): Promise<void> {
+  /**
+   * Returns whether there is a new text. If not, the one of before stays.
+   * Text B needs to know what it is the alternative to.
+   */
+  async function write(campaignId?: string, alternative?: Alternative): Promise<boolean> {
+    const before = state.phase === 'editing' ? { ...state } : emptyState()
     const signal = startRequest()
     Object.assign(state, emptyState(), { phase: 'writing' })
     try {
@@ -70,22 +76,24 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
         state.writtenFor = task.rule
         state.phase = 'editing'
         showReview(draft)
+        return true
       }
     } catch (reason) {
       if (!signal.aborted) {
         // Half a text looks finished, so nothing of it is kept.
-        Object.assign(state, emptyState(), {
+        Object.assign(state, before, {
           error: errorMessage(reason),
           declined: reason instanceof ApiError && reason.code === 'brief_refused',
         })
       }
     }
+    return false
   }
 
   /** Shows the content of a saved campaign. */
-  function restore({ written_for, edited, sms, email_subject, email_body }: Text): Promise<void> {
+  function restore({ written_for, edited, recheck, sms, email_subject, email_body }: Text): Promise<void> {
     Object.assign(state, emptyState(), {
-      content: { sms, email_subject, email_body }, writtenFor: written_for ?? task.rule, edited, phase: 'editing',
+      content: { sms, email_subject, email_body }, writtenFor: written_for ?? task.rule, edited, recheck, phase: 'editing',
     })
     return check(startRequest())
   }
@@ -116,6 +124,12 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
   function confirm() {
     state.writtenFor = task.rule
     state.outdated = false
+    state.recheck = false
+  }
+
+  /** What this text B has to differ from is a new text now. */
+  function askForRecheck() {
+    state.recheck = true
   }
 
   async function check(signal: AbortSignal) {
@@ -139,7 +153,12 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
     state.outdated = draft.outdated
   }
 
-  return { state, write, restore, edit, changeRule, confirm, stop }
+  return { state, write, restore, edit, changeRule, confirm, askForRecheck, stop }
+}
+
+/** Whether the marketer has to read a text again before the approval. */
+export function needsCheck({ outdated, recheck }: TextState): boolean {
+  return outdated || recheck
 }
 
 function emptyState(): Omit<TextState, 'language' | 'variant' | 'writtenFor'> {
@@ -153,5 +172,6 @@ function emptyState(): Omit<TextState, 'language' | 'variant' | 'writtenFor'> {
     declined: false,
     edited: false,
     outdated: false,
+    recheck: false,
   }
 }

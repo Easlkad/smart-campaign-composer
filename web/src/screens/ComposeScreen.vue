@@ -14,7 +14,9 @@ import ProgressPanel from '../components/ProgressPanel.vue'
 import SaveError from '../components/SaveError.vue'
 import SegmentSummary from '../components/SegmentSummary.vue'
 import type { FieldName } from '../content/content.ts'
-import type { Angle } from '../content/variants.ts'
+import { planRewrite } from '../content/planRewrite.ts'
+import { needsCheck } from '../content/textDraft.ts'
+import type { Angle, Variant } from '../content/variants.ts'
 import { useTexts } from '../content/useTexts.ts'
 import { guardLeaving, openRoute, replaceRoute } from '../navigation/navigation.ts'
 import { planLanguages } from '../segment/languages.ts'
@@ -42,6 +44,13 @@ const refusal = computed(() =>
 )
 /** A refusal has to be recorded, so texts are added only to a campaign that is saved. */
 const mayWrite = computed(() => saved.value !== undefined || finished.value.length === 0)
+const rewrite = computed(() => planRewrite(states.value))
+const writeLabel = computed(() => {
+  const count = rewrite.value.texts.length
+  if (states.value.length === 0) return 'Kitle doğru, mesajları yaz'
+  if (rewrite.value.onlyNeeded) return `Eski ve eksik metinleri yaz (${count})`
+  return count === states.value.length ? 'Mesajları baştan yaz' : `Düzenlenmemiş metinleri yeniden yaz (${count})`
+})
 const obstacle = computed(() => (proposal.value && !approved.value ? findObstacle(proposal.value) : undefined))
 const briefChanged = computed(
   () => proposal.value !== undefined && !approved.value && brief.value.trim() !== segment.brief.value.trim(),
@@ -55,9 +64,9 @@ const readiness = computed(() =>
   findReadiness({
     reviews: finished.value.map((state) => state.review),
     writing: writing.value,
-    outdated: finished.value.some((state) => state.outdated),
+    outdated: finished.value.some(needsCheck),
     upToDate: campaign.upToDate.value,
-    failed: campaign.error.value !== '' || finished.value.some((state) => state.error !== ''),
+    failed: campaign.error.value !== '' || finished.value.some((state) => state.error !== '' && state.review === undefined),
     editing: segment.editing.value,
     briefChanged: briefChanged.value,
   }),
@@ -128,10 +137,19 @@ function composeSegment() {
 }
 
 function writeTexts() {
-  if (proposal.value && mayDiscardEdits()) {
+  if (states.value.length > 0) {
+    saveAfter(texts.rewriteAll())
+  } else if (proposal.value) {
     const { rule, language, audience } = proposal.value
     const task = { brief: segment.brief.value, rule, main_language: language }
     saveAfter(texts.writeAll(task, planLanguages(audience, language)))
+  }
+}
+
+function writeText(language: string, variant: Variant) {
+  const edited = states.value.some((state) => state.language === language && state.variant === variant && state.edited)
+  if (!edited || window.confirm('Bu metindeki düzenlemeleriniz silinecek. Devam edilsin mi?')) {
+    saveAfter(texts.write(language, variant))
   }
 }
 
@@ -239,14 +257,15 @@ function mayDiscardEdits(): boolean {
         @cancel="segment.stopEditing"
       />
       <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
-      <button v-else-if="!locked" class="write" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged" @click="writeTexts">
-        {{ states.length === 0 ? 'Kitle doğru, mesajları yaz' : 'Mesajları baştan yaz' }}
+      <button v-else-if="!locked && (states.length === 0 || rewrite.texts.length > 0)" class="write" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged" @click="writeTexts">
+        {{ writeLabel }}
       </button>
     </template>
 
     <p v-if="refusal" class="notice notice-danger" role="alert">{{ refusal }}</p>
-    <div v-if="current?.outdated && !locked" class="notice notice-warning with-action" role="status">
-      <p>Bu metin önceki hedef kitleye göre yazıldı. Yeni kitle için doğru mu? Değilse düzenleyin veya yeniden yazdırın.</p>
+    <div v-if="current && needsCheck(current) && !locked" class="notice notice-warning with-action" role="status">
+      <p v-if="current.outdated">Bu metin önceki hedef kitleye göre yazıldı. Yeni kitle için doğru mu? Değilse düzenleyin veya yeniden yazdırın.</p>
+      <p v-else>A metni yeniden yazıldı, düzenlediğiniz B metni korundu. B hâlâ A’dan farklı bir şey söylüyor mu?</p>
       <button class="secondary" type="button" :disabled="writing" @click="confirmText">Kontrol ettim, uygun</button>
     </div>
     <ContentEditor
@@ -259,7 +278,7 @@ function mayDiscardEdits(): boolean {
       @edit="editContent"
       :angle="angle"
       @select="texts.select"
-      @write="(language, variant) => saveAfter(texts.write(language, variant))"
+      @write="writeText"
       @addVariant="addVariant"
       @removeVariant="removeVariant"
     />

@@ -14,7 +14,7 @@ function contentOf(sms: string): Content {
   return { sms, email_subject: '', email_body: '' }
 }
 
-const savedText: Text = { language: 'tr', variant: 'a', ...contentOf('saved'), written_for: null, edited: false }
+const savedText: Text = { language: 'tr', variant: 'a', ...contentOf('saved'), written_for: null, edited: false, recheck: false }
 
 function draftOf(content: Content, outdated = false) {
   return { outdated, content, sizes: {}, sms_size: { encoding: 'GSM-7', parts: 1 }, problems: [], warnings: [], previews: [] }
@@ -204,10 +204,10 @@ test('removing text B removes it in every language', async () => {
   assert.deepEqual([texts.angle.value, texts.current.value?.language, texts.current.value?.variant], ['', 'en', 'a'])
 })
 
-test('writing everything again keeps the test and waits for text A', async () => {
+test('writing everything again keeps the A/B test and waits for text A', async () => {
   const texts = await startTest('curiosity')
   server.requests = []
-  await texts.writeAll(task, ['tr', 'en'])
+  await texts.rewriteAll()
   assert.equal(server.requests.filter((request) => request.endsWith('as B')).length, 2)
   assert.equal(smsOf(texts).at(-1), 'en b: curiosity against text in en')
 })
@@ -227,4 +227,40 @@ test('a saved test is shown again', async () => {
   const texts = newTexts()
   await texts.restore(task, { texts: [savedText], angle: 'reminder' }, ['tr'])
   assert.deepEqual(texts.states.value.map(({ variant, phase }) => [variant, phase]), [['a', 'editing'], ['b', 'empty']])
+})
+
+test('writing everything again leaves edited texts alone', async () => {
+  const texts = newTexts()
+  await texts.writeAll(task, ['tr', 'en'])
+  texts.edit('sms', 'edited')
+  server.requests = []
+  await texts.rewriteAll()
+  assert.deepEqual(server.requests, ['/api/content/compose en of tr'])
+  assert.deepEqual(smsOf(texts), ['tr a: edited', 'en a: text in en'])
+
+  await texts.write('tr', 'a')
+  assert.deepEqual(smsOf(texts), ['tr a: text in tr', 'en a: text in en'], 'its own button replaces it')
+  assert.equal(texts.states.value[0]?.edited, false)
+})
+
+test('an edited text B outlives a new text A, but has to be checked', async () => {
+  const texts = await startTest()
+  texts.edit('sms', 'edited B')
+  await texts.write('tr', 'a')
+  assert.equal(smsOf(texts)[2], 'tr b: edited B')
+  assert.deepEqual(texts.copyTexts().map((text) => text.recheck), [false, false, true, false])
+  texts.confirm()
+  assert.equal(texts.copyTexts()[2]?.recheck, false)
+})
+
+test('a text stays when writing it again fails', async () => {
+  const texts = await startTest()
+  const before = smsOf(texts)
+  server.down.add('tr')
+  server.requests = []
+  await texts.write('tr', 'a')
+  assert.deepEqual(smsOf(texts), before)
+  assert.deepEqual(server.requests, ['/api/content/compose tr of tr'], 'text B still belongs to text A')
+  const [first] = texts.states.value
+  assert.equal(first?.error !== '' && first?.review !== undefined, true, 'the error is shown, and the text can be approved')
 })

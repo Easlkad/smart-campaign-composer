@@ -529,6 +529,10 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 
 **Karar 2, elle düzenlenen metin kaydedilir:** `campaign_contents.edited`. Önceden bu bilgi yalnızca sayfadaydı; yenilemeden sonra "Mesajları baştan yaz" düzenlenmiş metni sormadan siliyordu.
 
+**Karar 3, toplu yazma düzenlenmiş metne dokunmaz:** Düğme önce eski ve eksik metinleri, yoksa düzenlenmemiş bütün metinleri yazar ve kaç metin olduğunu söyler. Düzenlenmiş metin yalnızca kendi düğmesiyle ve sorularak yeniden yazılır.
+- **Yazma başarısız olursa önceki metin kalır.** Eskiden siliniyor, kampanya da eksik kaydediliyordu.
+- **A yeniden yazılınca B de yazılır,** çünkü B, A'dan farklı olmalıdır. B elle düzenlenmişse korunur, ama `recheck` ile işaretlenir ve onaydan önce kontrol ister.
+
 **Otomatik yeniden yazma yok:** Claude yalnızca düğmeyle çağrılır. Otomatik yazmak elle yapılan işi siler ve her denemede çağrı harcar.
 
 **Alternatifler:**

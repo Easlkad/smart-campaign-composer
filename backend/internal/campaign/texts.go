@@ -24,14 +24,18 @@ type Text struct {
 	WrittenFor *segment.Rule `json:"written_for"`
 	// Edited means that the marketer has changed the text by hand.
 	Edited bool `json:"edited"`
+	// Recheck means that text A was written again after the marketer had edited
+	// this text B.
+	Recheck bool `json:"recheck"`
 }
 
-// OutdatedTextsError names texts that were written for another audience, such
-// as "tr.a". They may say what is not true for the customers of now.
+// OutdatedTextsError names texts that the marketer has to check again, such as
+// "tr.a". Most were written for another audience and may say what is not true
+// for the customers of now.
 type OutdatedTextsError struct{ Texts []string }
 
 func (e *OutdatedTextsError) Error() string {
-	return "these texts were written for another audience: " + strings.Join(e.Texts, ", ")
+	return "these texts must be checked again: " + strings.Join(e.Texts, ", ")
 }
 
 // MissingTextsError says that some recipients speak a language that the
@@ -99,7 +103,7 @@ func (d *Draft) rememberOrigins(saved Draft) {
 func (c Campaign) findOutdatedTexts() []string {
 	var outdated []string
 	for _, text := range c.Texts {
-		if text.WrittenFor != nil && !text.WrittenFor.Equal(c.Rule) {
+		if text.Recheck || text.WrittenFor != nil && !text.WrittenFor.Equal(c.Rule) {
 			outdated = append(outdated, text.Language+"."+string(text.Variant))
 		}
 	}

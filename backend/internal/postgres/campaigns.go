@@ -18,7 +18,7 @@ const campaignColumns = `
 	id::text, brief, language, unsupported, rule,
 	(
 		SELECT coalesce(jsonb_agg(to_jsonb(text) ORDER BY text.language <> campaigns.language, text.language, text.variant), '[]')
-		FROM (SELECT language, variant, sms, email_subject, email_body, written_for, edited FROM campaign_contents WHERE campaign_id = campaigns.id) text
+		FROM (SELECT language, variant, sms, email_subject, email_body, written_for, edited, recheck FROM campaign_contents WHERE campaign_id = campaigns.id) text
 	),
 	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined`
 
@@ -148,9 +148,9 @@ func writeTexts(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, texts []
 	if _, err := tx.Exec(ctx, "DELETE FROM campaign_contents WHERE campaign_id = $1", campaignID); err != nil {
 		return campaign.Campaign{}, fmt.Errorf("delete old texts: %w", err)
 	}
-	columns := []string{"campaign_id", "language", "variant", "sms", "email_subject", "email_body", "written_for", "edited"}
+	columns := []string{"campaign_id", "language", "variant", "sms", "email_subject", "email_body", "written_for", "edited", "recheck"}
 	err := copyRows(ctx, tx, "campaign_contents", columns, texts, func(text campaign.Text) []any {
-		return []any{campaignID, text.Language, text.Variant, text.SMS, text.EmailSubject, text.EmailBody, text.WrittenFor, text.Edited}
+		return []any{campaignID, text.Language, text.Variant, text.SMS, text.EmailSubject, text.EmailBody, text.WrittenFor, text.Edited, text.Recheck}
 	})
 	if err != nil {
 		return campaign.Campaign{}, err

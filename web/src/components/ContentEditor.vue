@@ -114,6 +114,9 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
         </p>
       </ContentField>
 
+      <button v-if="!locked" class="secondary rewrite" type="button" :disabled="writing || !mayWrite" @click="emit('write', current.language, current.variant)">
+        Bu metni yeniden yaz
+      </button>
       <p class="hint">
         <code v-pre>{{first_name}}</code>, <code v-pre>{{last_name}}</code> ve <code v-pre>{{city}}</code>
         gönderirken her müşterinin adı, soyadı ve şehriyle değişir. Karakter sayısı en uzun değerlerle hesaplanır.

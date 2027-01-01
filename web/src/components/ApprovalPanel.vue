@@ -85,7 +85,7 @@ function approve() {
 
 const explanations: Record<Readiness, string> = {
   invalid: 'Onaylamak için metinlerdeki hataları düzeltin.',
-  outdated: 'Önceki hedef kitleye göre yazılmış metin var. Onaylamak için “kontrol edin” yazan metinlere bakın.',
+  outdated: 'Onaylamak için “kontrol edin” yazan metinlere bakın.',
   failed: 'Onaylamak için önce yukarıdaki sorunu çözün.',
   brief_changed: 'Brief değişti. Onaylamak için hedef kitleyi yeniden bulun veya önceki brief’e dönün.',
   editing: 'Onaylamak için hedef kitledeki değişikliği uygulayın veya vazgeçin.',

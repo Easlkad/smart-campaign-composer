@@ -44,6 +44,7 @@ func TestCampaignIsReadBackUnchanged(t *testing.T) {
 	draft.Texts = []campaign.Text{turkishText, englishText} // The main language comes first.
 	draft.Texts[0].Edited = true
 	draft.Texts[1].WrittenFor = &everyone.Rule
+	draft.Texts[1].Recheck = true
 	draft.Rule = segment.Rule{Conditions: []segment.Condition{
 		segment.City{Cities: []string{"İstanbul"}},
 		segment.Orders{Count: segment.AtMost(0), WithinDays: 30},

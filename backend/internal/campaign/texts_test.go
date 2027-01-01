@@ -121,6 +121,8 @@ func TestATextForAnotherAudienceMustBeChecked(t *testing.T) {
 	text := func(writtenFor *segment.Rule) []Text {
 		return []Text{{Language: "tr", Variant: content.A, Content: validContent, WrittenFor: writtenFor}}
 	}
+	recheck := text(nil)
+	recheck[0].Recheck = true
 
 	tests := []struct {
 		name  string
@@ -135,6 +137,7 @@ func TestATextForAnotherAudienceMustBeChecked(t *testing.T) {
 		{"it does not say so later either", nil, []Draft{{Rule: inAnkara, Texts: text(nil)}, {Rule: inAnkara, Texts: text(nil)}}, []string{"tr.a"}},
 		{"the rule changes back", nil, []Draft{{Rule: inAnkara, Texts: text(&everyone)}, {Rule: everyone, Texts: text(&everyone)}}, nil},
 		{"the text is checked or written again", &everyone, []Draft{{Rule: inAnkara, Texts: text(&inAnkara)}}, nil},
+		{"text A was written again", nil, []Draft{{Rule: everyone, Texts: recheck}}, []string{"tr.a"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

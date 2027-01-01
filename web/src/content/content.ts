@@ -17,6 +17,8 @@ export interface Text extends Content {
   written_for: Rule | null
   /** Whether the marketer has changed it by hand. */
   edited: boolean
+  /** Whether text A was written again after the marketer had edited this text B. */
+  recheck: boolean
 }
 
 export type FieldName = keyof Content

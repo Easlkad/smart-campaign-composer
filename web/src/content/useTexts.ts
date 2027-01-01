@@ -3,6 +3,7 @@ import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import type { Alternative } from '../api/content.ts'
 import type { Rule } from '../segment/rule.ts'
 import type { FieldName, Text } from './content.ts'
+import { planRewrite } from './planRewrite.ts'
 import { createTextDraft, type SharedTask, type TextDraft } from './textDraft.ts'
 import type { Angle, Variant } from './variants.ts'
 
@@ -36,8 +37,8 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
 
   /** A copy of the finished texts, as a campaign saves them. */
   function copyTexts(): Text[] {
-    return finished.value.map(({ language, variant, content, writtenFor, edited }) => ({
-      language, variant, ...content, written_for: writtenFor, edited,
+    return finished.value.map(({ language, variant, content, writtenFor, edited, recheck }) => ({
+      language, variant, ...content, written_for: writtenFor, edited, recheck,
     }))
   }
 
@@ -51,28 +52,48 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
   }
 
   /**
-   * Writes all texts again, text B with the same angle as before. Texts of
-   * the same variant are written at the same time, and one that fails does not
-   * stop the others.
+   * Writes text A in every language. They are written at the same time, and
+   * one that fails does not stop the others.
    */
   async function writeAll(task: SharedTask, languages: string[]): Promise<void> {
-    const sameAngle = angle.value
     clear()
     shared = task
-    angle.value = sameAngle
     plan(languages)
     await Promise.all(languages.map((language) => write(language, 'a')))
   }
 
-  /** Writes one text. Text B has to differ from text A, so it comes after it. */
+  /** Writes everything again that planRewrite allows. */
+  async function rewriteAll(): Promise<void> {
+    const chosen = planRewrite(states.value).texts
+    const isChosen = (language: string, variant: Variant) =>
+      chosen.some((state) => state.language === language && state.variant === variant)
+    await Promise.all(
+      plannedLanguages().map((language) => {
+        if (isChosen(language, 'a')) return write(language, 'a') // Takes text B along.
+        return isChosen(language, 'b') ? write(language, 'b') : undefined
+      }),
+    )
+  }
+
+  /**
+   * Writes one text. Text B has to differ from text A, so a new text A means a
+   * new text B, unless the marketer has edited that one.
+   */
   async function write(language: string, variant: Variant): Promise<void> {
-    const first = find(language, 'a')
-    if (variant === 'a' && first !== undefined) {
-      await ask(first)
+    if (variant === 'a') {
+      const first = find(language, 'a')
+      if (first === undefined || !(await ask(first))) {
+        return
+      }
     }
     const original = find(language, 'a')?.state
     const second = find(language, 'b')
-    if (angle.value !== '' && original?.phase === 'editing' && second?.state.phase === 'empty') {
+    if (angle.value === '' || original?.phase !== 'editing' || second === undefined) {
+      return
+    }
+    if (variant === 'a' && second.state.edited) {
+      second.askForRecheck()
+    } else {
       await ask(second, { angle: angle.value, original: { ...original.content } })
     }
   }
@@ -81,12 +102,13 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
    * A text that the model refuses takes all others with it: a brief is not
    * harmless only because it was written in another language.
    */
-  async function ask(draft: TextDraft, alternative?: Alternative): Promise<void> {
-    await draft.write(findCampaignId(), alternative)
+  async function ask(draft: TextDraft, alternative?: Alternative): Promise<boolean> {
+    const written = await draft.write(findCampaignId(), alternative)
     if (draft.state.declined) {
       clear()
       refusal.value = draft.state.error
     }
+    return written
   }
 
   /** Starts an A/B test. */
@@ -162,6 +184,6 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
 
   return {
     states, current, writing, finished, refusal, angle,
-    select, copyTexts, writeAll, write, addVariant, removeVariant, restore, changeRule, edit, confirm, clear,
+    select, copyTexts, writeAll, rewriteAll, write, addVariant, removeVariant, restore, changeRule, edit, confirm, clear,
   }
 }
