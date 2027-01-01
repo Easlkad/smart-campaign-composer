@@ -36,8 +36,10 @@ export async function composeContent(
         break
       case 'draft':
         return JSON.parse(data) as ContentDraft
-      case 'error':
-        throw new ApiError((JSON.parse(data) as { code: string }).code)
+      case 'error': {
+        const { code, details } = JSON.parse(data) as { code: string; details?: unknown }
+        throw new ApiError(code, details)
+      }
     }
   }
   // The connection was closed before the draft arrived.

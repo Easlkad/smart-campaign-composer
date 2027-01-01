@@ -1,10 +1,13 @@
 /** A failed request. The code comes from the api, see backend/internal/httpapi/errors.go. */
 export class ApiError extends Error {
   readonly code: string
+  /** More about some of the codes, such as why a brief was refused. */
+  readonly details: unknown
 
-  constructor(code: string) {
+  constructor(code: string, details?: unknown) {
     super(code)
     this.code = code
+    this.details = details
   }
 }
 
@@ -33,7 +36,7 @@ async function send(path: string, options?: RequestInit): Promise<Response> {
     throw new ApiError('unreachable')
   }
   if (!response.ok) {
-    throw new ApiError(await readErrorCode(response))
+    throw await readError(response)
   }
   return response
 }
@@ -42,12 +45,12 @@ async function readJSON<T>(response: Response): Promise<T> {
   return (await response.json()) as T
 }
 
-async function readErrorCode(response: Response): Promise<string> {
+async function readError(response: Response): Promise<ApiError> {
   try {
-    const body = (await response.json()) as { code?: string }
-    return body.code ?? 'internal'
+    const body = (await response.json()) as { code?: string; details?: unknown }
+    return new ApiError(body.code ?? 'internal', body.details)
   } catch {
     // Nginx answers with an HTML page when the api is down.
-    return 'unreachable'
+    return new ApiError('unreachable')
   }
 }

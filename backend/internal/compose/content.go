@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
@@ -31,6 +32,21 @@ type Alternative struct {
 	Angle content.Angle `json:"angle"`
 	// Original is text A in the same language. It comes from the browser.
 	Original content.Content `json:"original"`
+}
+
+func (a *Alternative) check() error {
+	if a == nil {
+		return nil
+	}
+	if !a.Angle.Known() {
+		return ErrInvalidAngle
+	}
+	// The marketer may have added something by hand.
+	original := strings.Join([]string{a.Original.SMS, a.Original.EmailSubject, a.Original.EmailBody}, "\n")
+	if kinds := findPersonalData(original); len(kinds) > 0 {
+		return &PersonalDataError{Kinds: kinds, InOriginal: true}
+	}
+	return nil
 }
 
 // ContentModel writes a content.Content as JSON and passes on every piece of
@@ -120,8 +136,8 @@ func (c *ContentComposer) Compose(
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	if task.Alternative != nil && !task.Alternative.Angle.Known() {
-		return ContentDraft{}, ErrInvalidAngle
+	if err := task.Alternative.check(); err != nil {
+		return ContentDraft{}, err
 	}
 	customers, err := c.findCustomers(ctx, task)
 	if err != nil {

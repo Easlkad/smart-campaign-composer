@@ -23,7 +23,32 @@ const messages: Record<string, string> = {
   interrupted: 'Bağlantı yarıda kesildi. Yeniden deneyin.',
 }
 
+/** The kinds of compose.PersonalDataKind. */
+const personalData: Record<string, string> = {
+  phone_number: 'cep telefonu numarası',
+  email_address: 'kişisel email adresi',
+  national_id: 'TC kimlik numarası',
+  bank_account: 'IBAN',
+  card_number: 'kart numarası',
+}
+
 export function errorMessage(error: unknown): string {
-  const known = error instanceof ApiError ? messages[error.code] : undefined
+  const known = error instanceof ApiError ? describe(error) : undefined
   return known ?? 'Beklenmeyen bir hata oluştu. Yeniden deneyin.'
+}
+
+function describe({ code, details }: ApiError): string | undefined {
+  const parts = Array.isArray(details) ? details : []
+  switch (code) {
+    case 'personal_data':
+      return `Brief’te kişisel veri var: ${namePersonalData(parts)}. Brief yapay zekâya gönderilmedi. Kişiye ait bütün bilgileri, adı ve adresi de silip yeniden deneyin.`
+    case 'personal_data_in_text':
+      return `A metninde kişisel veri var: ${namePersonalData(parts)}. Bu yüzden yapay zekâya gönderilmedi ve B metni yazılamadı.`
+    default:
+      return messages[code]
+  }
+}
+
+function namePersonalData(kinds: string[]): string {
+  return kinds.map((kind) => personalData[kind] ?? 'kişisel bilgi').join(', ')
 }

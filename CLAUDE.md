@@ -17,7 +17,7 @@ Pazarlamacının brief'ini Claude ile segment kuralına ve SMS/email içeriğine
 
 ## Bozulmaması gerekenler
 - LLM çıktısı güvenilmez girdidir: backend'de doğrulanmadan kullanılmaz, asla SQL olarak çalıştırılmaz.
-- LLM'e son kullanıcı verisi gönderilmez.
+- LLM'e son kullanıcı verisi gönderilmez. Brief'teki kişisel veri, Claude'a gitmeden backend'de engellenir.
 - İzin, gönderimden hemen önce tekrar kontrol edilir.
 - Aynı mesaj aynı kişiye iki kez gitmez; 100 msg/s kanal limiti tüm worker'lar için ortaktır.
 - Uygulama `.env` olmadan mock LLM ile açılır. Testler API key istemez.
