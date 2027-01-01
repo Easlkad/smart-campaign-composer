@@ -23,6 +23,8 @@ const props = defineProps<{
   current: TextState
   /** Any of the texts is being written. */
   writing: boolean
+  /** A new text needs a saved campaign, where a refusal can be recorded. */
+  mayWrite: boolean
   locked: boolean
   /** The angle of text B, empty without an A/B test. */
   angle: Angle | ''
@@ -49,7 +51,7 @@ const waiting = computed(() => props.writing && props.states.every((state) => Ob
 const status = computed(() => {
   if (waiting.value) return 'Mesajlar hazırlanıyor…'
   if (props.writing) return 'Yazılıyor…'
-  if (props.locked) return 'Kampanya onaylandığı için metinler değiştirilemez.'
+  if (props.locked) return 'Bu kampanyanın metinleri artık değiştirilemez.'
   return 'Metinleri düzenleyebilirsiniz.'
 })
 const smsParts = computed(() => props.current.review?.sms_size.parts ?? 1)
@@ -86,7 +88,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
     <div v-if="current.phase === 'empty'" class="missing">
       <p>{{ title }} henüz yok.</p>
       <p v-if="needsOriginal">Önce aynı dildeki A metnini yazdırın. B metni ondan sonra kendiliğinden yazılır.</p>
-      <button v-else-if="!locked" type="button" :disabled="writing" @click="emit('write', current.language, current.variant)">
+      <button v-else-if="!locked" type="button" :disabled="writing || !mayWrite" @click="emit('write', current.language, current.variant)">
         {{ nameLanguage(current.language) }} {{ current.variant === 'b' ? 'B metnini' : 'metni' }} yaz
       </button>
     </div>
@@ -120,7 +122,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
 
     <VariantPicker
       v-if="angle === '' && !locked"
-      :disabled="writing || !states.some((state) => state.phase === 'editing')"
+      :disabled="writing || !mayWrite || !states.some((state) => state.phase === 'editing')"
       :languageCount="states.length"
       @add="(chosen) => emit('addVariant', chosen)"
     />

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
+import { describeRefusal } from '../api/errorMessage.ts'
 import { getInfo, type Info } from '../api/info.ts'
 import type { Draft } from '../campaign/campaign.ts'
 import { findReadiness } from '../campaign/readiness.ts'
@@ -25,14 +26,22 @@ import { useSegmentProposal } from '../segment/useSegmentProposal.ts'
 const props = defineProps<{ id?: string }>()
 
 const segment = useSegmentProposal()
-const texts = useTexts()
 const campaign = useCampaign()
+const texts = useTexts(() => campaign.saved.value?.id)
 const { proposal } = segment
-const { states, current, writing, finished, refusal, angle } = texts
+const { states, current, writing, finished, angle } = texts
 const { saved, approved } = campaign
 
 const brief = ref('')
 const info = shallowRef<Info>()
+/** The model has refused one of the texts, so this campaign ends here. */
+const declined = computed(() => saved.value !== undefined && saved.value.declined !== '')
+const locked = computed(() => approved.value || declined.value)
+const refusal = computed(() =>
+  saved.value?.declined ? `Bu kampanya onaylanamaz. ${describeRefusal(saved.value.declined)}` : texts.refusal.value,
+)
+/** A refusal has to be recorded, so texts are added only to a campaign that is saved. */
+const mayWrite = computed(() => saved.value !== undefined || finished.value.length === 0)
 const obstacle = computed(() => (proposal.value && !approved.value ? findObstacle(proposal.value) : undefined))
 const briefChanged = computed(
   () => proposal.value !== undefined && !approved.value && brief.value.trim() !== segment.brief.value.trim(),
@@ -102,8 +111,8 @@ async function openCampaign(id: string) {
   brief.value = opened.brief
   await segment.restore(opened)
   if (proposal.value) {
-    // An approved campaign gets no more texts, whoever its customers are by now.
-    const languages = approved.value ? [] : planLanguages(proposal.value.audience, opened.language)
+    // A closed campaign gets no more texts, whoever its customers are by now.
+    const languages = locked.value ? [] : planLanguages(proposal.value.audience, opened.language)
     await texts.restore({ brief: opened.brief, rule: opened.rule, main_language: opened.language }, { texts: opened.texts, angle: opened.angle_b }, languages)
   }
 }
@@ -129,7 +138,14 @@ function writeTexts() {
 async function saveAfter(writingTexts: Promise<void>) {
   const before = proposal.value
   await writingTexts
-  if (!before || proposal.value !== before || finished.value.length === 0) {
+  if (!before || proposal.value !== before) {
+    return
+  }
+  if (texts.refusal.value && saved.value) {
+    openCampaign(saved.value.id) // The server has closed it.
+    return
+  }
+  if (finished.value.length === 0) {
     return
   }
   const draft = copyDraft(before.rule)
@@ -206,7 +222,7 @@ function mayDiscardEdits(): boolean {
     <template v-if="proposal">
       <SegmentSummary
         :proposal="proposal"
-        :editable="!approved && !writing"
+        :editable="!locked && !writing"
         :editing="segment.editing.value"
         :applying="segment.applying.value"
         :editError="segment.editError.value"
@@ -215,13 +231,13 @@ function mayDiscardEdits(): boolean {
         @cancel="segment.stopEditing"
       />
       <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
-      <button v-else-if="!approved" class="write" type="button" :disabled="writing || segment.editing.value || briefChanged" @click="writeTexts">
+      <button v-else-if="!locked" class="write" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged" @click="writeTexts">
         {{ states.length === 0 ? 'Kitle doğru, mesajları yaz' : 'Mesajları baştan yaz' }}
       </button>
     </template>
 
     <p v-if="refusal" class="notice notice-danger" role="alert">{{ refusal }}</p>
-    <p v-if="current?.forOldRule && !approved" class="notice notice-warning" role="status">
+    <p v-if="current?.forOldRule && !locked" class="notice notice-warning" role="status">
       Bu metin önceki hedef kitleye göre yazıldı. Kontrol edin veya mesajları baştan yazdırın.
     </p>
     <ContentEditor
@@ -229,7 +245,8 @@ function mayDiscardEdits(): boolean {
       :states="states"
       :current="current"
       :writing="writing"
-      :locked="approved"
+      :mayWrite="mayWrite"
+      :locked="locked"
       @edit="editContent"
       :angle="angle"
       @select="texts.select"
@@ -252,7 +269,7 @@ function mayDiscardEdits(): boolean {
       @reload="saved && openCampaign(saved.id)"
     />
     <ApprovalPanel
-      v-if="proposal && finished.length > 0 && !obstacle"
+      v-if="proposal && finished.length > 0 && !obstacle && !declined"
       :audience="proposal.audience"
       :rule="proposal.rule"
       :mainLanguage="proposal.language"

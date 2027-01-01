@@ -7,7 +7,7 @@ import type { ChannelProgress, Progress } from './progress.ts'
 
 const campaign: Campaign = {
   id: '1', brief: 'x', language: 'tr', unsupported: [], rule: { conditions: [] }, texts: [], angle_b: '',
-  version: 1, approved_at: '2027-01-01T00:00:00Z', scheduled_at: '2027-01-02T07:00:00Z', stopped_at: null,
+  version: 1, approved_at: '2027-01-01T00:00:00Z', scheduled_at: '2027-01-02T07:00:00Z', stopped_at: null, declined: '',
   gaps_accepted: false, fallbacks_accepted: [], messages: { sms: 1000, email: 500 },
 }
 

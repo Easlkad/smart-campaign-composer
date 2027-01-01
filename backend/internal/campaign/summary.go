@@ -1,6 +1,10 @@
 package campaign
 
-import "time"
+import (
+	"time"
+
+	"smart-campaign-composer/internal/compose"
+)
 
 // Summary is one line in the list of campaigns.
 type Summary struct {
@@ -12,6 +16,8 @@ type Summary struct {
 	// ScheduledAt is nil when sending began right after the approval.
 	ScheduledAt *time.Time `json:"scheduled_at"`
 	StoppedAt   *time.Time `json:"stopped_at"`
+	// Declined is why the campaign can never be approved, empty otherwise.
+	Declined compose.DeclineReason `json:"declined"`
 	// Started is false as long as the start is ahead, and stays false when
 	// the campaign was stopped before it.
 	Started bool `json:"started"`

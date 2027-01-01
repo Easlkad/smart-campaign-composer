@@ -21,7 +21,8 @@ export interface Alternative {
 
 /** Reports the text while it is being written, then returns the checked draft. */
 export async function composeContent(
-  task: TextTask & { alternative?: Alternative },
+  /** A saved campaign that is refused can never be approved, so the server has to know it. */
+  task: TextTask & { alternative?: Alternative; campaign_id?: string },
   onProgress: (progress: ContentProgress) => void,
   signal: AbortSignal,
 ): Promise<ContentDraft> {

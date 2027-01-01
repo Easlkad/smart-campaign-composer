@@ -35,6 +35,8 @@ export interface Campaign extends Origin, Draft {
   /** The time of the first message, or null when sending began right after the approval. */
   scheduled_at: string | null
   stopped_at: string | null
+  /** Why the model has refused one of the texts, empty otherwise. Such a campaign is never approved. */
+  declined: string
   /** Whether the approval has accepted the unsupported parts. */
   gaps_accepted: boolean
   fallbacks_accepted: string[]

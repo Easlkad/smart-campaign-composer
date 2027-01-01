@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
@@ -56,6 +57,9 @@ type Campaign struct {
 	ScheduledAt *time.Time `json:"scheduled_at"`
 	// StoppedAt is set when the marketer has stopped the approved campaign.
 	StoppedAt *time.Time `json:"stopped_at"`
+	// Declined is set for good when the model has refused one of the texts.
+	// The brief is the same in every language, so nothing of it may be sent.
+	Declined compose.DeclineReason `json:"declined"`
 	// GapsAccepted is true when the approval has accepted the unsupported parts.
 	GapsAccepted bool `json:"gaps_accepted"`
 	// FallbacksAccepted lists languages whose text was missing at the approval.

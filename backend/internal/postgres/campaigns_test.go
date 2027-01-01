@@ -3,10 +3,12 @@ package postgres
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
 	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/delivery"
 	"smart-campaign-composer/internal/segment"
@@ -170,5 +172,76 @@ func TestListShowsTheNewestCampaignsFirst(t *testing.T) {
 
 	if list, err = campaigns.List(t.Context(), 1); err != nil || len(list) != 1 {
 		t.Errorf("got %d campaigns, error %v, want 1", len(list), err)
+	}
+}
+
+func TestADeclineOutlivesEveryEdit(t *testing.T) {
+	campaigns := NewCampaigns(newSegmentTestPool(t))
+	created := createCampaign(t, campaigns, everyone)
+	for _, reason := range []compose.DeclineReason{"fraud", "other"} {
+		if err := campaigns.Decline(t.Context(), created.ID, reason); err != nil {
+			t.Fatalf("decline: %v", err)
+		}
+	}
+	edited, err := campaigns.Update(t.Context(), created.ID, 1, everyone, created.Unsupported)
+	if err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if edited.Declined != "fraud" {
+		t.Errorf("got %q, want the first reason", edited.Declined)
+	}
+
+	// The store refuses by itself: the decline may come after the service has looked.
+	var declined *compose.DeclinedError
+	if _, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: edited.Version}); !errors.As(err, &declined) {
+		t.Errorf("approve: got error %v", err)
+	}
+	listed, err := campaigns.List(t.Context(), 1)
+	if err != nil || len(listed) != 1 || listed[0].Declined != "fraud" || listed[0].Messages != 0 {
+		t.Errorf("got list %+v and error %v", listed, err)
+	}
+}
+
+func TestAnApprovedCampaignIsNotDeclined(t *testing.T) {
+	campaigns := NewCampaigns(newSegmentTestPool(t))
+	created := createCampaign(t, campaigns, everyone)
+	if _, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 1}); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	if err := campaigns.Decline(t.Context(), created.ID, "fraud"); err != nil {
+		t.Fatalf("decline: %v", err)
+	}
+	if got, err := campaigns.Get(t.Context(), created.ID); err != nil || got.Declined != "" {
+		t.Errorf("got %+v and error %v", got, err)
+	}
+	if err := campaigns.Decline(t.Context(), "not-a-uuid", "fraud"); !errors.Is(err, campaign.ErrNotFound) {
+		t.Errorf("unknown campaign: got error %v", err)
+	}
+}
+
+func TestADeclineSurvivesAnOlderVersion(t *testing.T) {
+	const beforeDeclines = 12
+	pool := newSegmentTestPool(t)
+	campaigns := NewCampaigns(pool)
+	created := createCampaign(t, campaigns, everyone)
+	if err := campaigns.Decline(t.Context(), created.ID, "fraud"); err != nil {
+		t.Fatalf("decline: %v", err)
+	}
+
+	migrator := newTestMigrator(t)
+	if _, err := migrator.DownTo(t.Context(), beforeDeclines); err != nil {
+		t.Fatalf("roll back: %v", err)
+	}
+	// This is how a version approves that does not know about declines.
+	_, err := pool.Exec(t.Context(), "UPDATE campaigns SET approved_at = now() WHERE id = $1", created.ID)
+	if err == nil || !strings.Contains(err.Error(), "campaigns_declined_never_approved") {
+		t.Errorf("approve with the older version: got error %v", err)
+	}
+	if _, err := migrator.Up(t.Context()); err != nil {
+		t.Fatalf("migrate again: %v", err)
+	}
+	got, err := campaigns.Get(t.Context(), created.ID)
+	if err != nil || got.Declined != "fraud" || !reflect.DeepEqual(got.Draft, created.Draft) {
+		t.Errorf("got %+v and error %v", got, err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 )
 
 type CampaignService interface {
+	CampaignDecliner
 	Create(ctx context.Context, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error)
 	Get(ctx context.Context, id string) (campaign.Campaign, error)
 	List(ctx context.Context) ([]campaign.Summary, error)

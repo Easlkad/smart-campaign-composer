@@ -9,6 +9,7 @@ const props = defineProps<{ campaign: CampaignSummary }>()
 
 const labels: Record<CampaignState, string> = {
   draft: 'Taslak',
+  declined: 'Reddedildi',
   scheduled: 'Zamanlandı',
   cancelled: 'İptal edildi',
   sending: 'Gönderiliyor',
@@ -29,7 +30,7 @@ const label = computed(() =>
     <span class="details">
       {{ formatDateTime(campaign.created_at) }}
       <template v-if="state === 'scheduled'">· {{ formatNumber(campaign.messages) }} mesaj hazır</template>
-      <template v-else-if="state !== 'draft'">
+      <template v-else-if="state !== 'draft' && state !== 'declined'">
         · {{ formatNumber(campaign.sent) }} / {{ formatNumber(campaign.messages) }} mesaj gönderildi
       </template>
     </span>

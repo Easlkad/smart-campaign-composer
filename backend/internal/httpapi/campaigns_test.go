@@ -13,6 +13,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/validation"
 )
 
@@ -40,6 +41,8 @@ func (f fakeCampaigns) Approve(_ context.Context, id string, approval campaign.A
 		ID: id, Version: approval.Version, GapsAccepted: approval.GapsAccepted, ScheduledAt: approval.ScheduledAt,
 	}, f.err
 }
+
+func (fakeCampaigns) Decline(context.Context, string, compose.DeclineReason) error { return nil }
 
 func (f fakeCampaigns) Stop(_ context.Context, id string) (campaign.Campaign, error) {
 	return campaign.Campaign{ID: id, StoppedAt: new(time.Unix(0, 0).UTC())}, f.err

@@ -54,11 +54,11 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
   }
 
   /** Text B needs to know what it is the alternative to. */
-  async function write(alternative?: Alternative): Promise<void> {
+  async function write(campaignId?: string, alternative?: Alternative): Promise<void> {
     const signal = startRequest()
     Object.assign(state, emptyState(), { phase: 'writing' })
     try {
-      const draft = await composeContent({ ...task, alternative }, (progress) => {
+      const draft = await composeContent({ ...task, alternative, campaign_id: campaignId }, (progress) => {
         if (!signal.aborted) {
           addProgress(progress)
         }

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
@@ -20,7 +21,7 @@ const campaignColumns = `
 		SELECT coalesce(jsonb_agg(to_jsonb(text) ORDER BY text.language <> campaigns.language, text.language, text.variant), '[]')
 		FROM (SELECT language, variant, sms, email_subject, email_body FROM campaign_contents WHERE campaign_id = campaigns.id) text
 	),
-	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at`
+	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined`
 
 const getCampaignQuery = `SELECT ` + campaignColumns + ` FROM campaigns WHERE id = $1`
 
@@ -78,7 +79,7 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 // the time they were made.
 func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, error) {
 	const query = `
-		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, ` + hasStarted + `,
+		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, c.declined, ` + hasStarted + `,
 			count.all_messages, count.waiting, count.sent
 		FROM (SELECT * FROM campaigns ORDER BY id DESC LIMIT $1) c
 		CROSS JOIN LATERAL (
@@ -169,6 +170,19 @@ func (c *Campaigns) explainMissedUpdate(ctx context.Context, id string) error {
 	return campaign.ErrVersionConflict
 }
 
+// Decline may meet an approval. Whichever locks the row first wins.
+func (c *Campaigns) Decline(ctx context.Context, id string, reason compose.DeclineReason) error {
+	campaignID, err := parseID(id)
+	if err != nil {
+		return err
+	}
+	const query = `UPDATE campaigns SET declined = $2 WHERE id = $1 AND approved_at IS NULL AND declined = ''`
+	if _, err := c.pool.Exec(ctx, query, campaignID, reason); err != nil {
+		return fmt.Errorf("decline campaign: %w", err)
+	}
+	return nil
+}
+
 // Approve marks the campaign and queues its messages in one transaction, so
 // there is never an approved campaign without messages or the other way round.
 func (c *Campaigns) Approve(ctx context.Context, id string, approval campaign.Approval) (campaign.Campaign, error) {
@@ -206,7 +220,7 @@ func (c *Campaigns) Approve(ctx context.Context, id string, approval campaign.Ap
 func markApproved(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, approval campaign.Approval) (campaign.Campaign, error) {
 	const query = `
 		UPDATE campaigns SET approved_at = now(), gaps_accepted = $3, scheduled_at = $4, fallbacks_accepted = coalesce($5::text[], '{}')
-		WHERE id = $1 AND version = $2 AND approved_at IS NULL
+		WHERE id = $1 AND version = $2 AND approved_at IS NULL AND declined = ''
 		RETURNING ` + campaignColumns
 
 	return scanCampaign(tx.QueryRow(ctx, query, campaignID, approval.Version, approval.GapsAccepted, approval.ScheduledAt, approval.FallbacksAccepted))
@@ -255,7 +269,7 @@ func queueMessages(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) e
 func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
 	err := row.Scan(&c.ID, &c.Brief, &c.Language, &c.Unsupported, &c.Rule, &c.Texts,
-		&c.AngleB, &c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt)
+		&c.AngleB, &c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt, &c.Declined)
 	return c, err
 }
 

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -102,5 +103,56 @@ func TestCheckContentReturnsTheReview(t *testing.T) {
 	response := postContent(fakeWriter{}, "/content/check", body)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"sms":"Yeni metin","email_subject":"en of tr"`) {
 		t.Errorf("got %d %s", response.Code, response.Body)
+	}
+}
+
+// fakeDecliner is a campaign service that can only decline.
+type fakeDecliner struct {
+	CampaignService
+	declined string
+	err      error
+}
+
+func (f *fakeDecliner) Decline(ctx context.Context, id string, reason compose.DeclineReason) error {
+	f.declined += id + " " + string(reason)
+	return errors.Join(f.err, ctx.Err())
+}
+
+func TestARefusalIsRecordedForTheSavedCampaign(t *testing.T) {
+	refusal := &compose.DeclinedError{Reason: "fraud"}
+	saved := strings.Replace(contentRequest, "{", `{"campaign_id":"7",`, 1)
+
+	for name, tt := range map[string]struct {
+		body           string
+		answer, failed error
+		closed         bool
+		want, wantCode string
+	}{
+		"saved":                     {body: saved, answer: refusal, want: "7 fraud", wantCode: "brief_refused"},
+		"saved, the page is closed": {body: saved, answer: refusal, closed: true, want: "7 fraud"},
+		"not saved yet":             {body: contentRequest, answer: refusal, wantCode: "brief_refused"},
+		"another error":             {body: saved, answer: compose.ErrModelUnavailable, wantCode: "llm_unavailable"},
+		"it cannot be recorded":     {body: saved, answer: refusal, failed: errors.New("no database"), want: "7 fraud", wantCode: "internal"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			campaigns := &fakeDecliner{err: tt.failed}
+			router := NewRouter(Dependencies{
+				Metrics: prometheus.NewRegistry(), Content: fakeWriter{err: tt.answer}, Campaigns: campaigns, Logger: slog.New(slog.DiscardHandler),
+			})
+			ctx, closePage := context.WithCancel(t.Context())
+			defer closePage()
+			if tt.closed {
+				closePage()
+			}
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, httptest.NewRequestWithContext(ctx, http.MethodPost, "/content/compose", strings.NewReader(tt.body)))
+
+			if campaigns.declined != tt.want {
+				t.Errorf("recorded %q, want %q", campaigns.declined, tt.want)
+			}
+			if !strings.Contains(response.Body.String(), tt.wantCode) {
+				t.Errorf("got %s, want the code %s", response.Body, tt.wantCode)
+			}
+		})
 	}
 }

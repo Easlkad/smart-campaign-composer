@@ -35,7 +35,7 @@ type Dependencies struct {
 // NewRouter wires every endpoint of the api process.
 func NewRouter(deps Dependencies) http.Handler {
 	segments := segmentHandler{composer: deps.Segments, audience: deps.Audience, vocabulary: deps.Vocabulary, logger: deps.Logger}
-	content := contentHandler{composer: deps.Content, logger: deps.Logger}
+	content := contentHandler{composer: deps.Content, campaigns: deps.Campaigns, logger: deps.Logger}
 	campaigns := campaignHandler{service: deps.Campaigns, logger: deps.Logger}
 	progress := progressHandler{reader: deps.Progress, stopping: deps.Stopping, logger: deps.Logger}
 

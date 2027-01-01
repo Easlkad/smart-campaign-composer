@@ -1,6 +1,10 @@
 package campaign
 
-import "time"
+import (
+	"time"
+
+	"smart-campaign-composer/internal/compose"
+)
 
 // maxScheduleAhead also covers how old the audience can get: it is chosen at
 // the approval, not at the start.
@@ -34,6 +38,8 @@ func (a Approval) checkSchedule(now time.Time) error {
 // asked for, so that repeating a request is safe.
 func (c Campaign) ConfirmApproval(approval Approval) error {
 	switch {
+	case c.ApprovedAt == nil && c.Declined != "":
+		return &compose.DeclinedError{Reason: c.Declined}
 	case c.ApprovedAt == nil || c.Version != approval.Version:
 		return ErrVersionConflict
 	case !sameTime(c.ScheduledAt, approval.ScheduledAt):

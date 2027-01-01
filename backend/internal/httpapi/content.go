@@ -19,9 +19,15 @@ type ContentComposer interface {
 	Check(ctx context.Context, task compose.Task, edited content.Content) (compose.ContentDraft, error)
 }
 
+// CampaignDecliner remembers that the model has refused a saved campaign.
+type CampaignDecliner interface {
+	Decline(ctx context.Context, id string, reason compose.DeclineReason) error
+}
+
 type contentHandler struct {
-	composer ContentComposer
-	logger   *slog.Logger
+	composer  ContentComposer
+	campaigns CampaignDecliner
+	logger    *slog.Logger
 }
 
 type composeContentRequest struct {
@@ -32,6 +38,8 @@ type composeContentRequest struct {
 	MainLanguage string `json:"main_language"`
 	// Alternative asks for text B of an A/B test.
 	Alternative *compose.Alternative `json:"alternative"`
+	// CampaignID is empty as long as the campaign has not been saved.
+	CampaignID string `json:"campaign_id"`
 }
 
 func (r composeContentRequest) task() (compose.Task, error) {
@@ -73,11 +81,26 @@ func (h contentHandler) compose(w http.ResponseWriter, r *http.Request) {
 	})
 	if err == nil {
 		err = stream.send("draft", draft)
+	} else {
+		err = h.recordDecline(ctx, request.CampaignID, err)
 	}
 	if err == nil || r.Context().Err() != nil {
 		return // Finished, or the marketer has closed the page.
 	}
 	h.reportError(ctx, stream, err)
+}
+
+// recordDecline returns the error to report. The refusal counts even when the
+// marketer has closed the page in the meantime.
+func (h contentHandler) recordDecline(ctx context.Context, campaignID string, err error) error {
+	var declined *compose.DeclinedError
+	if campaignID == "" || !errors.As(err, &declined) {
+		return err
+	}
+	if failure := h.campaigns.Decline(context.WithoutCancel(ctx), campaignID, declined.Reason); failure != nil {
+		return failure
+	}
+	return err
 }
 
 // check serves texts that the marketer is editing. A text with problems is a

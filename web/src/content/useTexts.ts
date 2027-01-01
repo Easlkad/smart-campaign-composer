@@ -10,7 +10,7 @@ import type { Angle, Variant } from './variants.ts'
  * Holds the texts of a campaign, one for each language that its customers
  * need. An A/B test adds text B in each of these languages.
  */
-export function useTexts() {
+export function useTexts(findCampaignId: () => string | undefined = () => undefined) {
   const drafts = shallowRef<TextDraft[]>([])
   const language = ref('')
   const variant = ref<Variant>('a')
@@ -80,7 +80,7 @@ export function useTexts() {
    * harmless only because it was written in another language.
    */
   async function ask(draft: TextDraft, alternative?: Alternative): Promise<void> {
-    await draft.write(alternative)
+    await draft.write(findCampaignId(), alternative)
     if (draft.state.declined) {
       clear()
       refusal.value = draft.state.error

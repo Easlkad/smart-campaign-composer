@@ -23,13 +23,15 @@ class FakeServer {
   down = new Set<string>()
   declining = new Set<string>()
   requests: string[] = []
+  campaigns = new Set<string>()
 
   fetch = async (path: string, options: RequestInit): Promise<Response> => {
-    const { language, main_language, content, alternative } = JSON.parse(options.body as string)
+    const { language, main_language, content, alternative, campaign_id } = JSON.parse(options.body as string)
     this.requests.push(`${path} ${language} of ${main_language}${alternative ? ' as B' : ''}`)
     if (path.endsWith('/check')) {
       return Response.json(draftOf(content))
     }
+    this.campaigns.add(campaign_id)
     if (this.declining.has(alternative ? `${language} B` : language)) {
       return Response.json({ code: 'brief_refused', details: ['fraud'] }, { status: 422 })
     }
@@ -93,13 +95,14 @@ test('a text that is refused in one language stops every language', async () => 
   assert.equal(texts.copyTexts().length, 2)
 })
 
-test('a refused text B takes every text with it', async () => {
-  const texts = scope.run(() => useTexts())!
+test('a refused text B takes every text with it and names the saved campaign', async () => {
+  const texts = scope.run(() => useTexts(() => '7'))!
   await texts.writeAll(task, ['tr', 'en'])
   server.declining.add('en B')
   await texts.addVariant('benefit')
   assert.deepEqual(texts.states.value, [])
   assert.match(texts.refusal.value, /reddetti/)
+  assert.deepEqual([...server.campaigns], ['7'])
 })
 
 test('an edit changes only the text on the screen', async () => {

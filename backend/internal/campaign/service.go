@@ -28,6 +28,9 @@ type Store interface {
 	// same version for the same time again changes nothing and returns the
 	// campaign.
 	Approve(ctx context.Context, id string, approval Approval) (Campaign, error)
+	// Decline closes a draft for good. It changes nothing when the campaign is
+	// approved or was declined before.
+	Decline(ctx context.Context, id string, reason compose.DeclineReason) error
 	// Stop ends an approved campaign for good, also before its first message.
 	// Stopping it again changes nothing. A draft fails with ErrNotApproved.
 	Stop(ctx context.Context, id string) (Campaign, error)
@@ -122,6 +125,9 @@ func (s *Service) Approve(ctx context.Context, id string, approval Approval) (Ca
 	if saved.ApprovedAt != nil {
 		return saved, saved.ConfirmApproval(approval)
 	}
+	if saved.Declined != "" {
+		return Campaign{}, &compose.DeclinedError{Reason: saved.Declined}
+	}
 	if err := approval.checkSchedule(time.Now()); err != nil {
 		return Campaign{}, err
 	}
@@ -151,6 +157,12 @@ func (s *Service) Approve(ctx context.Context, id string, approval Approval) (Ca
 		return Campaign{}, fmt.Errorf("%w: %w", ErrInvalidContent, err)
 	}
 	return s.store.Approve(ctx, id, approval)
+}
+
+// Decline remembers that the model has refused a text, whatever becomes of the
+// page that asked for it.
+func (s *Service) Decline(ctx context.Context, id string, reason compose.DeclineReason) error {
+	return s.store.Decline(ctx, id, reason)
 }
 
 // Stop needs no version: an approved campaign does not change anymore.

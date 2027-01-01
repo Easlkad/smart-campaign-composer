@@ -26,6 +26,8 @@ func (s *fakeStore) Create(_ context.Context, origin Origin, draft Draft) (Campa
 
 func (s *fakeStore) Get(context.Context, string) (Campaign, error) { return s.saved, nil }
 
+func (*fakeStore) Decline(context.Context, string, compose.DeclineReason) error { return nil }
+
 func (*fakeStore) Stop(context.Context, string) (Campaign, error) { return Campaign{}, nil }
 
 func (s *fakeStore) List(context.Context, int) ([]Summary, error) { return nil, nil }
@@ -191,5 +193,19 @@ func TestApprove(t *testing.T) {
 				t.Errorf("got %d changes, want %d", store.changes, tt.wantChanges)
 			}
 		})
+	}
+}
+
+func TestADeclinedCampaignIsNeverApproved(t *testing.T) {
+	store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}, Version: 1, Declined: "fraud"}}
+	everythingAccepted := Approval{Version: 1, GapsAccepted: true, FallbacksAccepted: []string{"en"}}
+
+	_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", everythingAccepted)
+	var declined *compose.DeclinedError
+	if !errors.As(err, &declined) || declined.Reason != "fraud" {
+		t.Errorf("got error %v, want the reason", err)
+	}
+	if store.changes != 0 {
+		t.Error("the campaign was approved")
 	}
 }
