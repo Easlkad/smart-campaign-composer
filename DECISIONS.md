@@ -568,9 +568,9 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 
 **Sınır:** Kapatma başka bir tarayıcıya veya kişiye taşınmaz. Yalnızca son 200 kapatma hatırlanır.
 
-## 35. İzleme: isteğe bağlı Prometheus ve test edilen alarmlar
+## 35. İzleme: isteğe bağlı Prometheus, test edilen alarmlar ve Grafana panosu
 
-**Karar:** Prometheus ayrı bir Docker profilinde (`monitoring`) çalışır; `docker compose up` onu başlatmaz. Alarm kuralları `monitoring/alerts.yml` içindedir ve `make test` onları `promtool` ile sınar. Grafana panosu sonraki adımdır.
+**Karar:** Prometheus ve Grafana ayrı bir Docker profilinde (`monitoring`) çalışır; `docker compose up` onları başlatmaz. Alarm kuralları `monitoring/alerts.yml` içindedir ve `make test` onları `promtool` ile sınar.
 
 | Alarm | Ne zaman çalar |
 |---|---|
@@ -583,9 +583,13 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 
 **"Kuyruk uzun" alarmı bilerek yok:** Kanal limiti saniyede 100 mesajdır; sağlıklı giden 100 bin kişilik bir kampanya da 17 dakika bekletir.
 
-**Denemenin gösterdiği hata:** Prometheus yalnızca değişimi görür. Sayaç ilk olayla birlikte ortaya çıkarsa o ilk artış kaybolur; yeni başlayan sağlıklı bir kampanya "hiç gönderilmiyor" görünüyordu. Alarmların baktığı sayaçlar bu yüzden sıfırdan başlatılır. Tek istisna kalıcı başarısızlık sayacıdır: nedenleri önceden bilinmediği için ilk okumadaki sayı hesaba girmez.
+**Denemenin gösterdiği hata:** Prometheus yalnızca değişimi görür. Sayaç ilk olayla birlikte ortaya çıkarsa o ilk artış kaybolur; yeni başlayan sağlıklı bir kampanya "hiç gönderilmiyor" görünüyordu. Panoda da kalıcı başarısızlık 66 yerine 46 görünüyordu. Gönderim, provider ve Claude sayaçları bu yüzden bilinen bütün sonuçlarıyla sıfırdan başlatılır.
+
+**Pano:** Tek ekran; üstte çalan alarmlar ve kuyruk sayıları, altta kuyruk, gönderim, provider ve Claude bölümleri. Repodaki bir JSON dosyasıdır ve ekrandan değiştirilemez, yani gördüğün pano koddaki panodur. Giriş kapalıdır, herkes yalnızca okur; port bu yüzden sadece `127.0.0.1`'e açılır. Çubuklar `increase(… anchored)` ile sayılır: normal `increase()` tahmin yapar ve denemede 90 yerine 79 gösterdi, `anchored` 90 gösterdi. Kapanan bir worker'ın son ölçümden sonraki sonuçları yine de eksik kalır; kesin sayı kampanya ekranındadır.
 
 **Alternatifler:**
+- Grafana'sız, yalnızca Prometheus ekranı: daha hafif, ama her grafik için sorgu yazmak gerekir.
+- Kendi panomuzu Vue ile yazmak: kampanya ekranı pazarlamacıya sonucu zaten gösteriyor; sistemi izleyen kişi için aynı işi yeniden yazmak olurdu.
 - Alertmanager: gruplama ve bildirim sağlar, ama bu projede bildirimi alacak bir yer yok. Kurallar değişmeden sonradan eklenebilir.
 - Grafana'nın kendi alarmları: kurallar Grafana'ya bağlanır ve `promtool` ile sınanamaz.
 - Trace: bir mesajın başına gelenler zaten satırındaki durum ve nedende yazar (#20).

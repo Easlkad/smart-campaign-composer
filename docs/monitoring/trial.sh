@@ -5,7 +5,7 @@
 name=$1; base=$2
 cd "$(dirname "$0")/../.." || exit 1
 export COMPOSE_PROJECT_NAME=sccmon-$name COMPOSE_PROFILES=monitoring
-export WEB_PORT=$base API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base+3)) PROMETHEUS_PORT=$((base+4))
+export WEB_PORT=$base API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base+3)) PROMETHEUS_PORT=$((base+4)) GRAFANA_PORT=$((base+5))
 # The key is wrong on purpose: Claude refuses it, which costs nothing.
 export ANTHROPIC_API_KEY=; [ "$name" = provider ] && export ANTHROPIC_API_KEY=not-a-real-key
 api=http://127.0.0.1:$API_PORT; prom=http://127.0.0.1:$PROMETHEUS_PORT

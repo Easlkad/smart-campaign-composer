@@ -46,6 +46,8 @@ jobs:
             sleep 2
           done
           exit 1
+      - name: Open the Grafana dashboard
+        run: curl --fail --silent --show-error --output /dev/null http://127.0.0.1:18091/api/dashboards/uid/campaigns
       - name: Show the logs
         if: failure()
         run: docker compose --profile monitoring ps --all && docker compose --profile monitoring logs --no-color
