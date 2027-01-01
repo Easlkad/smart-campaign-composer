@@ -8,8 +8,8 @@ export class ApiError extends Error {
   }
 }
 
-export async function getJSON<T>(path: string): Promise<T> {
-  return readJSON<T>(await send(path))
+export async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return readJSON<T>(await send(path, { signal }))
 }
 
 export async function postJSON<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {

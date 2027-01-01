@@ -1,15 +1,17 @@
 import { reactive } from 'vue'
 
-import { checkContent, composeContent, type TextTask } from '../api/content.ts'
+import { checkContent, composeContent, type Alternative, type TextTask } from '../api/content.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import type { Rule } from '../segment/rule.ts'
 import type { Content, ContentDraft, ContentProgress, FieldName, FieldSize, Preview } from './content.ts'
+import type { Variant } from './variants.ts'
 
 const checkDelayMs = 300
 
 /** The content in one language, while it is written, edited and checked. */
 export interface TextState {
   readonly language: string
+  readonly variant: Variant
   /** Empty also means that writing has failed, see the error. */
   phase: 'empty' | 'writing' | 'editing'
   content: Content
@@ -30,8 +32,8 @@ export type TextDraft = ReturnType<typeof createTextDraft>
 /** What all texts of a campaign have in common. */
 export type SharedTask = Omit<TextTask, 'language'>
 
-export function createTextDraft(language: string, shared: SharedTask) {
-  const state: TextState = reactive({ language, ...emptyState() })
+export function createTextDraft(language: string, variant: Variant, shared: SharedTask) {
+  const state: TextState = reactive({ language, variant, ...emptyState() })
   let task: TextTask = { ...shared, language }
   // Only the newest request may change the state.
   let request = new AbortController()
@@ -48,11 +50,12 @@ export function createTextDraft(language: string, shared: SharedTask) {
     request.abort()
   }
 
-  async function write(): Promise<void> {
+  /** Text B needs to know what it is the alternative to. */
+  async function write(alternative?: Alternative): Promise<void> {
     const signal = startRequest()
     Object.assign(state, emptyState(), { phase: 'writing' })
     try {
-      const draft = await composeContent(task, (progress) => {
+      const draft = await composeContent({ ...task, alternative }, (progress) => {
         if (!signal.aborted) {
           addProgress(progress)
         }
@@ -122,7 +125,7 @@ export function createTextDraft(language: string, shared: SharedTask) {
   return { state, write, restore, edit, changeRule, stop }
 }
 
-function emptyState(): Omit<TextState, 'language'> {
+function emptyState(): Omit<TextState, 'language' | 'variant'> {
   return {
     phase: 'empty',
     content: { sms: '', email_subject: '', email_body: '' },

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { getInfo, type Info } from '../api/info.ts'
+import type { Draft } from '../campaign/campaign.ts'
 import { findReadiness } from '../campaign/readiness.ts'
 import { useCampaign } from '../campaign/useCampaign.ts'
 import ApprovalPanel from '../components/ApprovalPanel.vue'
@@ -12,6 +13,7 @@ import ProgressPanel from '../components/ProgressPanel.vue'
 import SaveError from '../components/SaveError.vue'
 import SegmentSummary from '../components/SegmentSummary.vue'
 import type { FieldName } from '../content/content.ts'
+import type { Angle } from '../content/variants.ts'
 import { useTexts } from '../content/useTexts.ts'
 import { guardLeaving, openRoute, replaceRoute } from '../navigation/navigation.ts'
 import { planLanguages } from '../segment/languages.ts'
@@ -26,7 +28,7 @@ const segment = useSegmentProposal()
 const texts = useTexts()
 const campaign = useCampaign()
 const { proposal } = segment
-const { states, current, writing, finished } = texts
+const { states, current, writing, finished, angle } = texts
 const { saved, approved } = campaign
 
 const brief = ref('')
@@ -34,6 +36,11 @@ const info = shallowRef<Info>()
 const obstacle = computed(() => (proposal.value && !approved.value ? findObstacle(proposal.value) : undefined))
 const briefChanged = computed(
   () => proposal.value !== undefined && !approved.value && brief.value.trim() !== segment.brief.value.trim(),
+)
+/** The languages with text A, which decides who is written to in which language. */
+const textLanguages = computed(() => languagesOf('a'))
+const missingVariants = computed(() =>
+  angle.value === '' ? [] : textLanguages.value.filter((language) => !languagesOf('b').includes(language)),
 )
 const readiness = computed(() =>
   findReadiness({
@@ -60,6 +67,14 @@ watch(() => saved.value?.id, (id) => {
 })
 
 guardLeaving(() => !hasUnfinishedWork() || window.confirm('Bu sayfada yarım kalan iş kaybolacak. Devam edilsin mi?'))
+
+function languagesOf(variant: 'a' | 'b'): string[] {
+  return finished.value.filter((state) => state.variant === variant).map((state) => state.language)
+}
+
+function copyDraft(rule: Rule): Draft {
+  return { rule, texts: texts.copyTexts(), angle_b: angle.value }
+}
 
 /** Edits of a saved campaign are safe: they are still sent after leaving. */
 function hasUnfinishedWork(): boolean {
@@ -89,7 +104,7 @@ async function openCampaign(id: string) {
   if (proposal.value) {
     // An approved campaign gets no more texts, whoever its customers are by now.
     const languages = approved.value ? [] : planLanguages(proposal.value.audience, opened.language)
-    await texts.restore({ brief: opened.brief, rule: opened.rule, main_language: opened.language }, opened.texts, languages)
+    await texts.restore({ brief: opened.brief, rule: opened.rule, main_language: opened.language }, { texts: opened.texts, angle: opened.angle_b }, languages)
   }
 }
 
@@ -117,7 +132,7 @@ async function saveAfter(writingTexts: Promise<void>) {
   if (!before || proposal.value !== before || finished.value.length === 0) {
     return
   }
-  const draft = { rule: before.rule, texts: texts.copyTexts() }
+  const draft = copyDraft(before.rule)
   if (saved.value) {
     campaign.saveSoon(draft)
   } else {
@@ -132,7 +147,7 @@ async function applyRule(rule: Rule) {
   const { language, unsupported, audience } = proposal.value
   if (finished.value.length > 0) {
     campaign.changeOrigin({ brief: segment.brief.value, language, unsupported })
-    campaign.saveSoon({ rule, texts: texts.copyTexts() })
+    campaign.saveSoon(copyDraft(rule))
   }
   texts.changeRule(rule, planLanguages(audience, language))
 }
@@ -140,7 +155,19 @@ async function applyRule(rule: Rule) {
 function editContent(field: FieldName, text: string) {
   if (proposal.value) {
     texts.edit(field, text)
-    campaign.saveSoon({ rule: proposal.value.rule, texts: texts.copyTexts() })
+    campaign.saveSoon(copyDraft(proposal.value.rule))
+  }
+}
+
+function addVariant(chosen: Angle) {
+  saveAfter(texts.addVariant(chosen))
+}
+
+function removeVariant() {
+  const edited = states.value.some((state) => state.variant === 'b' && state.edited)
+  if (proposal.value && (!edited || window.confirm('B metnindeki düzenlemeler silinecek. Devam edilsin mi?'))) {
+    texts.removeVariant()
+    campaign.saveSoon(copyDraft(proposal.value.rule))
   }
 }
 
@@ -203,12 +230,15 @@ function mayDiscardEdits(): boolean {
       :writing="writing"
       :locked="approved"
       @edit="editContent"
-      @select="(language) => (texts.selected.value = language)"
-      @write="(language) => saveAfter(texts.write(language))"
+      :angle="angle"
+      @select="texts.select"
+      @write="(language, variant) => saveAfter(texts.write(language, variant))"
+      @addVariant="addVariant"
+      @removeVariant="removeVariant"
     />
     <MessagePreview
       v-if="current && current.previews.length > 0"
-      :key="current.language"
+      :key="current.language + current.variant"
       :previews="current.previews"
       :outdated="current.review === undefined"
     />
@@ -225,7 +255,10 @@ function mayDiscardEdits(): boolean {
       :audience="proposal.audience"
       :rule="proposal.rule"
       :mainLanguage="proposal.language"
-      :textLanguages="finished.map((state) => state.language)"
+      :textLanguages="textLanguages"
+      :angle="angle"
+      :missingVariants="missingVariants"
+      :saved="saved"
       :gaps="proposal.unsupported"
       :approved="approved ? saved : undefined"
       :readiness="readiness"

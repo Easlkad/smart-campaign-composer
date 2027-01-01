@@ -6,7 +6,7 @@ import { askToStop, describeStatus } from './describeStatus.ts'
 import type { ChannelProgress, Progress } from './progress.ts'
 
 const campaign: Campaign = {
-  id: '1', brief: 'x', language: 'tr', unsupported: [], rule: { conditions: [] }, texts: [],
+  id: '1', brief: 'x', language: 'tr', unsupported: [], rule: { conditions: [] }, texts: [], angle_b: '',
   version: 1, approved_at: '2027-01-01T00:00:00Z', scheduled_at: '2027-01-02T07:00:00Z', stopped_at: null,
   gaps_accepted: false, fallbacks_accepted: [], messages: { sms: 1000, email: 500 },
 }
@@ -15,7 +15,7 @@ const channel: ChannelProgress = { waiting: 0, sent: 0, failed: 0, skipped: 0, u
 
 function progress(sms: Partial<ChannelProgress>, email: Partial<ChannelProgress>): Progress {
   const all = { sms: { ...channel, ...sms }, email: { ...channel, ...email } }
-  return { started: true, ...all, finished: all.sms.waiting + all.email.waiting === 0, stopped: false }
+  return { started: true, ...all, variants: null, finished: all.sms.waiting + all.email.waiting === 0, stopped: false }
 }
 
 test('a stopped campaign shows what was really cancelled and sent', () => {

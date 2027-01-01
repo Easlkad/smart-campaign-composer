@@ -3,50 +3,95 @@ import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import type { Rule } from '../segment/rule.ts'
 import type { FieldName, Text } from './content.ts'
 import { createTextDraft, type SharedTask, type TextDraft } from './textDraft.ts'
+import type { Angle, Variant } from './variants.ts'
 
-/** Holds the texts of a campaign, one for each language that its customers need. */
+/**
+ * Holds the texts of a campaign, one for each language that its customers
+ * need. An A/B test adds text B in each of these languages.
+ */
 export function useTexts() {
   const drafts = shallowRef<TextDraft[]>([])
-  const selected = ref('')
+  const language = ref('')
+  const variant = ref<Variant>('a')
+  /** The angle of text B, empty without an A/B test. */
+  const angle = ref<Angle | ''>('')
   let shared: SharedTask | undefined
 
   const states = computed(() => drafts.value.map((draft) => draft.state))
   /** The text on the screen. */
-  const current = computed(() => states.value.find((state) => state.language === selected.value) ?? states.value[0])
+  const current = computed(() => {
+    const sameVariant = states.value.filter((state) => state.variant === variant.value)
+    return sameVariant.find((state) => state.language === language.value) ?? sameVariant[0]
+  })
   const writing = computed(() => states.value.some((state) => state.phase === 'writing'))
   const finished = computed(() => states.value.filter((state) => state.phase === 'editing'))
 
+  function select(chosen: { language?: string; variant?: Variant }) {
+    language.value = chosen.language ?? language.value
+    variant.value = chosen.variant ?? variant.value
+  }
+
   /** A copy of the finished texts, as a campaign saves them. */
   function copyTexts(): Text[] {
-    return finished.value.map(({ language, content }) => ({ language, ...content }))
+    return finished.value.map(({ language, variant, content }) => ({ language, variant, ...content }))
   }
 
   function clear() {
     drafts.value.forEach((draft) => draft.stop())
     drafts.value = []
-    selected.value = ''
+    select({ language: '', variant: 'a' })
+    angle.value = ''
     shared = undefined
   }
 
-  /** Writes all texts at the same time. One that fails does not stop the others. */
+  /**
+   * Writes all texts again, text B with the same angle as before. Texts of
+   * the same variant are written at the same time, and one that fails does not
+   * stop the others.
+   */
   async function writeAll(task: SharedTask, languages: string[]): Promise<void> {
+    const sameAngle = angle.value
     clear()
     shared = task
+    angle.value = sameAngle
     plan(languages)
-    await Promise.all(drafts.value.map((draft) => draft.write()))
+    await Promise.all(languages.map((language) => write(language, 'a')))
   }
 
-  /** Writes one text that is missing. */
-  async function write(language: string): Promise<void> {
-    await find(language)?.write()
+  /** Writes one text. Text B has to differ from text A, so it comes after it. */
+  async function write(language: string, variant: Variant): Promise<void> {
+    if (variant === 'a') {
+      await find(language, 'a')?.write()
+    }
+    const original = find(language, 'a')?.state
+    const second = find(language, 'b')
+    if (angle.value !== '' && original?.phase === 'editing' && second?.state.phase === 'empty') {
+      await second.write({ angle: angle.value, original: { ...original.content } })
+    }
+  }
+
+  /** Starts an A/B test. */
+  async function addVariant(chosen: Angle): Promise<void> {
+    angle.value = chosen
+    plan(plannedLanguages())
+    select({ variant: 'b' })
+    await Promise.all(plannedLanguages().map((language) => write(language, 'b')))
+  }
+
+  /** Ends the A/B test and throws text B away in every language. */
+  function removeVariant() {
+    angle.value = ''
+    plan(plannedLanguages())
+    select({ variant: 'a' })
   }
 
   /** Shows the texts of a saved campaign, and what its customers need besides them. */
-  async function restore(task: SharedTask, texts: Text[], languages: string[]): Promise<void> {
+  async function restore(task: SharedTask, saved: { texts: Text[]; angle: Angle | '' }, languages: string[]): Promise<void> {
     clear()
     shared = task
-    plan([...new Set([...texts.map((text) => text.language), ...languages])])
-    await Promise.all(texts.map(({ language, ...content }) => find(language)?.restore(content)))
+    angle.value = saved.angle
+    plan([...new Set([...saved.texts.map((text) => text.language), ...languages])])
+    await Promise.all(saved.texts.map(({ language, variant, ...content }) => find(language, variant)?.restore(content)))
   }
 
   /** Another audience may need other languages. Finished texts are never thrown away. */
@@ -59,25 +104,38 @@ export function useTexts() {
     await Promise.all(drafts.value.map((draft) => draft.changeRule(rule)))
   }
 
-  /** Makes room for exactly these languages. */
+  function plannedLanguages(): string[] {
+    return [...new Set(states.value.map((state) => state.language))]
+  }
+
+  /** Makes room for exactly these languages, in an A/B test for both texts. */
   function plan(languages: string[]) {
     const task = shared
-    if (task !== undefined) {
-      drafts.value = languages.map((language) => find(language) ?? createTextDraft(language, task))
+    if (task === undefined) {
+      return
     }
+    const before = drafts.value
+    const variants: Variant[] = angle.value === '' ? ['a'] : ['a', 'b']
+    drafts.value = variants.flatMap((variant) =>
+      languages.map((language) => find(language, variant) ?? createTextDraft(language, variant, task)),
+    )
+    before.filter((draft) => !drafts.value.includes(draft)).forEach((draft) => draft.stop())
   }
 
   function edit(field: FieldName, text: string) {
     if (current.value) {
-      find(current.value.language)?.edit(field, text)
+      find(current.value.language, current.value.variant)?.edit(field, text)
     }
   }
 
-  function find(language: string): TextDraft | undefined {
-    return drafts.value.find((draft) => draft.state.language === language)
+  function find(language: string, variant: Variant): TextDraft | undefined {
+    return drafts.value.find(({ state }) => state.language === language && state.variant === variant)
   }
 
   onScopeDispose(clear)
 
-  return { states, selected, current, writing, finished, copyTexts, writeAll, write, restore, changeRule, edit, clear }
+  return {
+    states, current, writing, finished, angle,
+    select, copyTexts, writeAll, write, addVariant, removeVariant, restore, changeRule, edit, clear,
+  }
 }

@@ -1,5 +1,6 @@
 import type { Campaign, Decision, Draft, Origin } from '../campaign/campaign.ts'
 import type { CampaignSummary } from '../campaign/summary.ts'
+import type { VariantCounts } from '../content/variants.ts'
 import { getJSON, postJSON, putJSON } from './http.ts'
 
 export function createCampaign(origin: Origin, draft: Draft): Promise<Campaign> {
@@ -27,6 +28,11 @@ export function approveCampaign(id: string, version: number, decision: Decision)
     fallbacks_accepted: decision.fallbacksAccepted,
     scheduled_at: decision.scheduledAt,
   })
+}
+
+/** Says how an A/B test divides the customers, before and after the approval. */
+export function countVariants(id: string, signal: AbortSignal): Promise<VariantCounts> {
+  return getJSON(`${campaignPath(id)}/variants`, signal)
 }
 
 /** Stopping twice is safe. What was cancelled shows up in the progress. */

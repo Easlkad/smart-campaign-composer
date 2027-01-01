@@ -7,9 +7,12 @@ import { findStartProblem, fromTurkeyClock } from '../campaign/schedule.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
 import { assignTexts, nameLanguage, planLanguages } from '../segment/languages.ts'
 import type { Audience, Gap, Rule } from '../segment/rule.ts'
+import { useVariantCounts } from '../content/useVariantCounts.ts'
+import { nameAngle, type Angle } from '../content/variants.ts'
 import GapList from './GapList.vue'
 import RecipientTable from './RecipientTable.vue'
 import StartPicker from './StartPicker.vue'
+import VariantTable from './VariantTable.vue'
 
 const props = defineProps<{
   audience: Audience
@@ -17,6 +20,12 @@ const props = defineProps<{
   mainLanguage: string
   /** The languages that the campaign has a text in. */
   textLanguages: string[]
+  /** The angle of text B, empty without an A/B test. */
+  angle: Angle | ''
+  /** Languages that have text A but no text B. */
+  missingVariants: string[]
+  /** The campaign as the server knows it. */
+  saved?: Campaign
   /** The parts of the brief that the marketer has to accept as missing. */
   gaps: Gap[]
   /** The approved campaign, undefined before the approval. */
@@ -42,8 +51,21 @@ const mainMissing = computed(() => !props.textLanguages.includes(props.mainLangu
 watch(() => missingLanguages.value.join(), () => (fallbacksAccepted.value = []))
 
 const mustDecide = computed(
-  () => (props.gaps.length > 0 && !gapsAccepted.value) || recipients.value.some((group) => group.gets === undefined),
+  () =>
+    (props.gaps.length > 0 && !gapsAccepted.value) ||
+    recipients.value.some((group) => group.gets === undefined) ||
+    props.missingVariants.length > 0,
 )
+
+const { counts, failed: countFailed } = useVariantCounts(() => (props.approved ? undefined : props.saved))
+const variantRows = computed(() =>
+  (['a', 'b'] as const).map((variant) => {
+    const count = counts.value?.[variant]
+    const show = (value?: number) => (value === undefined ? '…' : formatNumber(value))
+    return { variant, people: show(count?.people), sms: show(count?.sms), email: show(count?.email) }
+  }),
+)
+const emptyVariant = computed(() => (['a', 'b'] as const).find((variant) => counts.value?.[variant].people === 0))
 
 const start = ref<string>()
 const startProblem = ref<string>()
@@ -93,6 +115,21 @@ const status = computed(() => explanations[props.readiness])
         <strong>{{ formatNumber(audience.email) }} kişiye email</strong> gönderilecek. Kesin sayı onay anında belirlenir.
       </p>
       <RecipientTable :groups="recipients" />
+      <template v-if="angle !== ''">
+        <p v-if="countFailed" class="notice notice-warning">A ve B metnini kaçar kişinin alacağı hesaplanamadı. Bu, gönderimi etkilemez.</p>
+        <VariantTable v-else caption="A/B testi: metinleri alacak kişiler" :angle="angle" :rows="variantRows" />
+        <p class="status">
+          Kimin hangi metni alacağı kampanyaya ve kişiye göre hesaplanır; aynı kişi SMS ve emailde aynı metni alır. Bölünme yaklaşık yarı
+          yarıyadır, küçük kitlelerde belirgin biçimde kayabilir.
+        </p>
+        <p v-if="emptyVariant" class="notice notice-warning">
+          Bu kitle çok küçük: {{ emptyVariant.toUpperCase() }} metnini alacak kimse yok. Karşılaştırma yapılamaz.
+        </p>
+        <p v-if="missingVariants.length > 0" class="notice notice-warning">
+          B metni ({{ nameAngle(angle) }}) şu dillerde eksik: {{ missingVariants.map(nameLanguage).join(', ') }}. Onaylamak için yukarıdan eksik
+          metni yazdırın veya B’yi kaldırın.
+        </p>
+      </template>
       <div v-for="language in missingLanguages" :key="language" class="notice notice-warning gaps">
         <p>{{ nameLanguage(language) }} metin yok. Yukarıdan yazdırabilirsiniz.</p>
         <label v-if="!mainMissing">

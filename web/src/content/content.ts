@@ -1,14 +1,17 @@
 // The JSON shapes of backend/internal/content and backend/internal/compose.
 
+import type { Variant } from './variants.ts'
+
 export interface Content {
   sms: string
   email_subject: string
   email_body: string
 }
 
-/** The content in one language, a two-letter code such as "tr". */
+/** The content of one variant in one language, a two-letter code such as "tr". */
 export interface Text extends Content {
   language: string
+  variant: Variant
 }
 
 export type FieldName = keyof Content

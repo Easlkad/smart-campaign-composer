@@ -13,6 +13,7 @@ const messages: Record<string, string> = {
   invalid_schedule: 'Başlama saati ileride ve en fazla 30 gün sonra olmalı. Başka bir saat seçin.',
   invalid_content: 'Metinlerde hata var. Düzeltip yeniden onaylayın.',
   missing_texts: 'Kitlede, dilinde metin olmayan kişiler var. Eksik metni yazdırın veya ana dildeki metnin gitmesini kabul edin.',
+  missing_variant: 'B metni bazı dillerde eksik. Eksik metni yazdırın veya B’yi kaldırın.',
   invalid_language: 'Brief’in dili anlaşılamadı. Hedef kitleyi yeniden bulun.',
   no_recipients: 'Bu kitlede SMS veya email izni olan kimse yok.',
   gaps_not_accepted: 'Onaylamadan önce brief’in karşılanamayan kısımlarını kabul etmelisiniz.',

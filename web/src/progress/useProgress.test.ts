@@ -35,7 +35,7 @@ class FakeSource extends EventTarget {
 
 function progress(sent: number, finished = false): Progress {
   const channel: ChannelProgress = { waiting: 0, sent, failed: 0, skipped: 0, unknown: 0, reasons: {} }
-  return { started: true, sms: channel, email: channel, finished, stopped: false }
+  return { started: true, sms: channel, email: channel, variants: null, finished, stopped: false }
 }
 
 const page = Object.assign(new EventTarget(), { hidden: false })

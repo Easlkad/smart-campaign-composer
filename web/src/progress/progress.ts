@@ -1,5 +1,7 @@
 // The JSON shapes of backend/internal/campaign/progress.go.
 
+import type { Variant } from '../content/variants.ts'
+
 export interface ChannelProgress {
   waiting: number
   sent: number
@@ -9,11 +11,18 @@ export interface ChannelProgress {
   reasons: Record<string, number>
 }
 
+export interface ChannelsProgress {
+  sms: ChannelProgress
+  email: ChannelProgress
+}
+
 export interface Progress {
   /** False until the scheduled start: nothing is counted before it. */
   started: boolean
   sms: ChannelProgress
   email: ChannelProgress
+  /** The same numbers for each text of an A/B test, null without one. */
+  variants: Record<Variant, ChannelsProgress> | null
   finished: boolean
   stopped: boolean
 }

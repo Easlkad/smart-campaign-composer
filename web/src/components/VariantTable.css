@@ -1,0 +1,10 @@
+caption {
+  padding-bottom: var(--space-1);
+  font-weight: 600;
+  text-align: left;
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}

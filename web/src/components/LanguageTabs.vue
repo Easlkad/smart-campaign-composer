@@ -1,16 +1,10 @@
 <script setup lang="ts">
+import { describeTexts } from '../content/describeTexts.ts'
 import type { TextState } from '../content/textDraft.ts'
 import { nameLanguage } from '../segment/languages.ts'
 
 defineProps<{ states: TextState[]; current: TextState }>()
 defineEmits<{ select: [language: string] }>()
-
-/** Problems of a text that is not on the screen must not go unnoticed. */
-function describe({ phase, error, review }: TextState): string {
-  if (phase === 'writing') return 'yazılıyor'
-  if (phase === 'empty') return error === '' ? 'yok' : 'yazılamadı'
-  return review && review.problems.length > 0 ? 'hatalı' : ''
-}
 </script>
 
 <template>
@@ -23,7 +17,7 @@ function describe({ phase, error, review }: TextState): string {
       :aria-pressed="state === current"
       @click="$emit('select', state.language)"
     >
-      {{ nameLanguage(state.language) }}<span v-if="describe(state)"> · {{ describe(state) }}</span>
+      {{ nameLanguage(state.language) }}<span v-if="describeTexts([state])"> · {{ describeTexts([state]) }}</span>
     </button>
   </div>
 </template>

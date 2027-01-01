@@ -1,6 +1,7 @@
 // The JSON shapes of backend/internal/campaign.
 
 import type { Text } from '../content/content.ts'
+import type { Angle } from '../content/variants.ts'
 import type { Gap, Rule } from '../segment/rule.ts'
 
 /** Where a campaign came from. It never changes. */
@@ -15,6 +16,8 @@ export interface Origin {
 export interface Draft {
   rule: Rule
   texts: Text[]
+  /** The angle of text B, empty without an A/B test. */
+  angle_b: Angle | ''
 }
 
 /** What the marketer decides at the approval. */

@@ -4,6 +4,7 @@ import { effectScope, type EffectScope } from 'vue'
 
 import type { Rule } from '../segment/rule.ts'
 import type { Content } from './content.ts'
+import type { Angle } from './variants.ts'
 import { useTexts } from './useTexts.ts'
 
 const everyone: Rule = { conditions: [] }
@@ -17,21 +18,22 @@ function draftOf(content: Content) {
   return { content, sizes: {}, sms_size: { encoding: 'GSM-7', parts: 1 }, problems: [], warnings: [], previews: [] }
 }
 
-/** Writes "text in <language>" and fails for the languages that are down. */
+/** Writes "text in <language>", or "<angle> against <text A>", and fails for what is down. */
 class FakeServer {
   down = new Set<string>()
   requests: string[] = []
 
   fetch = async (path: string, options: RequestInit): Promise<Response> => {
-    const { language, main_language, content } = JSON.parse(options.body as string)
-    this.requests.push(`${path} ${language} of ${main_language}`)
+    const { language, main_language, content, alternative } = JSON.parse(options.body as string)
+    this.requests.push(`${path} ${language} of ${main_language}${alternative ? ' as B' : ''}`)
     if (path.endsWith('/check')) {
       return Response.json(draftOf(content))
     }
-    if (this.down.has(language)) {
+    if (this.down.has(alternative ? `${language} B` : language)) {
       return Response.json({ code: 'llm_unavailable' }, { status: 502 })
     }
-    return new Response(`event: draft\ndata: ${JSON.stringify(draftOf(contentOf(`text in ${language}`)))}\n\n`)
+    const text = alternative ? `${alternative.angle} against ${alternative.original.sms}` : `text in ${language}`
+    return new Response(`event: draft\ndata: ${JSON.stringify(draftOf(contentOf(text)))}\n\n`)
   }
 }
 
@@ -69,7 +71,7 @@ test('a language that fails is not replaced and can be tried again', async () =>
 
   server.down.clear()
   server.requests = []
-  await texts.write('en')
+  await texts.write('en', 'a')
   assert.deepEqual(server.requests, ['/api/content/compose en of tr'], 'the other text is left alone')
   assert.deepEqual(texts.copyTexts().map((text) => text.language), ['tr', 'en'])
 })
@@ -77,7 +79,7 @@ test('a language that fails is not replaced and can be tried again', async () =>
 test('an edit changes only the text on the screen', async () => {
   const texts = newTexts()
   await texts.writeAll(task, ['tr', 'en'])
-  texts.selected.value = 'en'
+  texts.select({ language: 'en' })
   texts.edit('sms', 'edited')
   assert.deepEqual(texts.copyTexts().map((text) => text.sms), ['text in tr', 'edited'])
   assert.deepEqual(texts.states.value.map((state) => state.review === undefined), [false, true])
@@ -85,20 +87,92 @@ test('an edit changes only the text on the screen', async () => {
 
 test('another audience may need another language', async () => {
   const texts = newTexts()
-  await texts.restore(task, [{ language: 'tr', ...contentOf('saved') }], ['tr'])
+  await texts.restore(task, { texts: [{ language: 'tr', variant: 'a', ...contentOf('saved') }], angle: '' }, ['tr'])
   await texts.changeRule({ conditions: [{ type: 'city', cities: ['Ankara'] }] }, ['tr', 'en'])
   assert.deepEqual(texts.states.value.map(({ language, phase, forOldRule }) => [language, phase, forOldRule]), [
     ['tr', 'editing', true], ['en', 'empty', false],
   ])
 
-  await texts.write('en')
+  await texts.write('en', 'a')
   await texts.changeRule(everyone, ['tr'])
   assert.equal(texts.copyTexts().length, 2, 'a finished text is kept, although nobody needs it now')
 })
 
 test('a saved campaign shows the text that it still needs', async () => {
   const texts = newTexts()
-  await texts.restore(task, [{ language: 'tr', ...contentOf('saved') }], ['tr', 'en'])
+  await texts.restore(task, { texts: [{ language: 'tr', variant: 'a', ...contentOf('saved') }], angle: '' }, ['tr', 'en'])
   assert.deepEqual(texts.states.value.map(({ language, phase }) => [language, phase]), [['tr', 'editing'], ['en', 'empty']])
   assert.equal(texts.states.value[0]?.review !== undefined, true)
+})
+
+function smsOf(texts: ReturnType<typeof useTexts>) {
+  return texts.copyTexts().map(({ language, variant, sms }) => `${language} ${variant}: ${sms}`)
+}
+
+async function startTest(angle: Angle = 'urgency') {
+  const texts = newTexts()
+  await texts.writeAll(task, ['tr', 'en'])
+  server.requests = []
+  await texts.addVariant(angle)
+  return texts
+}
+
+test('without a test nothing is asked for text B', async () => {
+  const texts = newTexts()
+  await texts.writeAll(task, ['tr', 'en'])
+  assert.equal(server.requests.length, 2)
+  assert.equal(texts.angle.value, '')
+})
+
+test('text B has the same angle in every language', async () => {
+  const texts = await startTest()
+  assert.deepEqual(server.requests, ['/api/content/compose tr of tr as B', '/api/content/compose en of tr as B'], 'text A is left alone')
+  assert.deepEqual(smsOf(texts), [
+    'tr a: text in tr', 'en a: text in en', 'tr b: urgency against text in tr', 'en b: urgency against text in en',
+  ])
+  assert.deepEqual([texts.current.value?.language, texts.current.value?.variant], ['tr', 'b'])
+})
+
+test('a missing text B can be tried again alone', async () => {
+  server.down.add('en B')
+  const texts = await startTest()
+  assert.equal(smsOf(texts).length, 3, 'nothing takes its place')
+  server.down.clear()
+  server.requests = []
+  await texts.write('en', 'b')
+  assert.deepEqual(server.requests, ['/api/content/compose en of tr as B'])
+  assert.equal(smsOf(texts).length, 4)
+})
+
+test('removing text B removes it in every language', async () => {
+  const texts = await startTest()
+  texts.select({ language: 'en' })
+  texts.removeVariant()
+  assert.deepEqual(smsOf(texts), ['tr a: text in tr', 'en a: text in en'])
+  assert.deepEqual([texts.angle.value, texts.current.value?.language, texts.current.value?.variant], ['', 'en', 'a'])
+})
+
+test('writing everything again keeps the test and waits for text A', async () => {
+  const texts = await startTest('curiosity')
+  server.requests = []
+  await texts.writeAll(task, ['tr', 'en'])
+  assert.equal(server.requests.filter((request) => request.endsWith('as B')).length, 2)
+  assert.equal(smsOf(texts).at(-1), 'en b: curiosity against text in en')
+})
+
+test('a new language needs both texts', async () => {
+  const texts = newTexts()
+  await texts.writeAll(task, ['tr'])
+  await texts.addVariant('benefit')
+  await texts.changeRule(everyone, ['tr', 'en'])
+  await texts.write('en', 'b')
+  assert.equal(smsOf(texts).length, 2, 'there is no text A to differ from yet')
+  await texts.write('en', 'a')
+  assert.equal(smsOf(texts).length, 4, 'text B follows text A')
+})
+
+test('a saved test is shown again', async () => {
+  const texts = newTexts()
+  await texts.restore(task, { texts: [{ language: 'tr', variant: 'a', ...contentOf('saved') }], angle: 'reminder' }, ['tr'])
+  assert.deepEqual(texts.states.value.map(({ variant, phase }) => [variant, phase]), [['a', 'editing'], ['b', 'empty']])
 })

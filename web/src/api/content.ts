@@ -1,4 +1,5 @@
 import type { Content, ContentDraft, ContentProgress } from '../content/content.ts'
+import type { Angle } from '../content/variants.ts'
 import type { Rule } from '../segment/rule.ts'
 import { readEvents } from './events.ts'
 import { ApiError, post, postJSON } from './http.ts'
@@ -12,9 +13,15 @@ export interface TextTask {
   main_language: string
 }
 
+/** What makes text B of an A/B test different from text A in the same language. */
+export interface Alternative {
+  angle: Angle
+  original: Content
+}
+
 /** Reports the text while it is being written, then returns the checked draft. */
 export async function composeContent(
-  task: TextTask,
+  task: TextTask & { alternative?: Alternative },
   onProgress: (progress: ContentProgress) => void,
   signal: AbortSignal,
 ): Promise<ContentDraft> {

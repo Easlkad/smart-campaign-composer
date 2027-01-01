@@ -3,9 +3,12 @@ import { computed } from 'vue'
 
 import type { FieldName } from '../content/content.ts'
 import type { TextState } from '../content/textDraft.ts'
+import type { Angle, Variant } from '../content/variants.ts'
 import { nameLanguage } from '../segment/languages.ts'
 import ContentField from './ContentField.vue'
 import LanguageTabs from './LanguageTabs.vue'
+import VariantPicker from './VariantPicker.vue'
+import VariantTabs from './VariantTabs.vue'
 
 const fields: { name: FieldName; label: string; rows?: number }[] = [
   { name: 'sms', label: 'SMS', rows: 4 },
@@ -14,15 +17,33 @@ const fields: { name: FieldName; label: string; rows?: number }[] = [
 ]
 
 const props = defineProps<{
-  /** One for each language. */
+  /** One for each language, and in an A/B test one more for text B. */
   states: TextState[]
   /** The text on the screen. */
   current: TextState
   /** Any of the texts is being written. */
   writing: boolean
   locked: boolean
+  /** The angle of text B, empty without an A/B test. */
+  angle: Angle | ''
 }>()
-const emit = defineEmits<{ edit: [field: FieldName, text: string]; select: [language: string]; write: [language: string] }>()
+const emit = defineEmits<{
+  edit: [field: FieldName, text: string]
+  select: [chosen: { language?: string; variant?: Variant }]
+  write: [language: string, variant: Variant]
+  addVariant: [angle: Angle]
+  removeVariant: []
+}>()
+
+/** The texts of the same variant in every language. */
+const translations = computed(() => props.states.filter((state) => state.variant === props.current.variant))
+/** Text B can only be written next to a finished text A. */
+const needsOriginal = computed(
+  () =>
+    props.current.variant === 'b' &&
+    !props.states.some(({ language, variant, phase }) => language === props.current.language && variant === 'a' && phase === 'editing'),
+)
+const title = computed(() => `${nameLanguage(props.current.language)} ${props.current.variant === 'b' ? 'B metni' : 'metin'}`)
 
 const waiting = computed(() => props.writing && props.states.every((state) => Object.keys(state.sizes).length === 0))
 const status = computed(() => {
@@ -45,13 +66,28 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
       <p class="status" role="status">{{ status }}</p>
     </header>
 
-    <LanguageTabs v-if="states.length > 1" :states="states" :current="current" @select="(language) => emit('select', language)" />
+    <VariantTabs
+      v-if="angle !== ''"
+      :states="states"
+      :current="current"
+      :angle="angle"
+      :locked="locked || writing"
+      @select="(variant) => emit('select', { variant })"
+      @remove="emit('removeVariant')"
+    />
+    <LanguageTabs
+      v-if="translations.length > 1"
+      :states="translations"
+      :current="current"
+      @select="(language) => emit('select', { language })"
+    />
 
     <p v-if="current.error" class="notice notice-danger" role="alert">{{ current.error }}</p>
     <div v-if="current.phase === 'empty'" class="missing">
-      <p>{{ nameLanguage(current.language) }} metin henüz yok.</p>
-      <button v-if="!locked" type="button" :disabled="writing" @click="emit('write', current.language)">
-        {{ nameLanguage(current.language) }} metni yaz
+      <p>{{ title }} henüz yok.</p>
+      <p v-if="needsOriginal">Önce aynı dildeki A metnini yazdırın. B metni ondan sonra kendiliğinden yazılır.</p>
+      <button v-else-if="!locked" type="button" :disabled="writing" @click="emit('write', current.language, current.variant)">
+        {{ nameLanguage(current.language) }} {{ current.variant === 'b' ? 'B metnini' : 'metni' }} yaz
       </button>
     </div>
     <template v-else>
@@ -81,6 +117,13 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
         gönderirken her müşterinin adı, soyadı ve şehriyle değişir. Karakter sayısı en uzun değerlerle hesaplanır.
       </p>
     </template>
+
+    <VariantPicker
+      v-if="angle === '' && !locked"
+      :disabled="writing || !states.some((state) => state.phase === 'editing')"
+      :languageCount="states.length"
+      @add="(chosen) => emit('addVariant', chosen)"
+    />
   </section>
 </template>
 
