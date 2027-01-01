@@ -47,6 +47,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	mux.HandleFunc("POST /segments/compose", segments.compose)
 	mux.HandleFunc("POST /segments/audience", segments.countAudience)
 	mux.HandleFunc("POST /segments/edit", segments.edit)
+	mux.HandleFunc("POST /segments/readings", segments.listReadings)
 	mux.HandleFunc("GET /segments/vocabulary", segments.listVocabulary)
 	mux.HandleFunc("POST /content/compose", content.compose)
 	mux.HandleFunc("POST /content/check", content.check)

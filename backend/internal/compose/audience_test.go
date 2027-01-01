@@ -21,6 +21,38 @@ func (s *countingStore) CountAudience(context.Context, segment.Rule) (segment.Au
 	}}, nil
 }
 
+func (s *countingStore) CountOverlaps(_ context.Context, groups []segment.Group) ([]segment.Overlap, error) {
+	s.counted++
+	meets := make([]bool, len(groups))
+	meets[0] = true
+	return []segment.Overlap{{Meets: meets, Customers: 7}}, nil
+}
+
+func TestReadingsAreCountedOnlyForAValidOr(t *testing.T) {
+	city := func(name string) segment.Condition { return segment.City{Cities: []string{name}} }
+	member := segment.Group{Conditions: []segment.Condition{segment.Membership{Days: segment.AtLeast(1)}}}
+	tests := []struct {
+		name     string
+		rule     segment.Rule
+		readings int
+		counted  int
+		invalid  bool
+	}{
+		{"no or", segment.Rule{Conditions: []segment.Condition{city("Ankara")}}, 0, 0, false},
+		{"or", segment.Rule{Conditions: []segment.Condition{city("Ankara")}, AnyOf: []segment.Group{member, member}}, 2, 1, false},
+		{"unknown city", segment.Rule{Conditions: []segment.Condition{city("Atlantis")}, AnyOf: []segment.Group{member, member}}, 0, 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &countingStore{}
+			got, err := NewAudienceCounter(store).Readings(t.Context(), tt.rule)
+			if len(got) != tt.readings || store.counted != tt.counted || (err != nil) != tt.invalid {
+				t.Errorf("got %+v after %d queries, error %v", got, store.counted, err)
+			}
+		})
+	}
+}
+
 func TestCountRejectsAnInvalidRuleBeforeQuerying(t *testing.T) {
 	store := &countingStore{}
 	rule := segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Atlantis"}}}}

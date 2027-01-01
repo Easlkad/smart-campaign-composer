@@ -1,0 +1,12 @@
+276 answers, 80 rules with groups, 29 of them with shared conditions
+25 warnings:
+3x or only in the brief  hard/order-size: Son 90 günde tek seferde 3 veya daha fazla ürün almış müşterilere paket fırsatı.
+3x or only in the brief  looks-compound/neither-category: Son 60 günde ayakkabı veya giyim almamış müşterilere yeni koleksiyonu tanıt.
+3x or only in the brief  looks-compound/or-in-the-offer: Ankara'daki müşterilere yüzde 10 indirim ya da ücretsiz kargo seçeneği sunduğumuzu duyur.
+3x or only in the brief  looks-compound/two-or-more: Son 30 günde iki veya daha fazla sipariş verenlere teşekkür et.
+1x or only in the brief  looks-compound/none-or-once: Son 60 günde hiç sipariş vermemiş veya yalnızca bir kez vermiş müşterileri geri kazan.
+3x or only in the brief  looks-compound/half-an-or: Kadın veya Ankara'da yaşayan müşterilere kampanya.
+3x or only in the rule   compound/pairs-joined-by-ile: Ankara'da oturup son 30 günde en az 2 sipariş verenler ile Konya'da oturup son 30 günde en az 1000 TL harcayanlara teşekkür et.
+3x or only in the rule   compound/listed-three: Şu üç gruptan herhangi birine girenlere kupon: İzmir'de oturanlar, son 90 günde en az 3 sipariş verenler, 2 yıldan uzun süredir üye olanlar.
+3x or only in the brief  looks-compound/or-between-gifts: Son 30 günde alışveriş yapanlara hediye çeki veya ekstra puan seçeneğini duyur.
+The 3 silently wrong answers (compound/three-different) are not found

@@ -33,6 +33,8 @@ const props = defineProps<{
   /** The approved campaign, undefined before the approval. */
   approved?: Campaign
   readiness: Readiness
+  /** Whether the "or" of the rule was accepted, which is asked next to the rule. */
+  groupsAccepted: boolean
 }>()
 const emit = defineEmits<{ approve: [decision: Decision]; change: []; restart: [] }>()
 
@@ -86,7 +88,7 @@ function approve() {
   startProblem.value = start.value === undefined ? undefined : findStartProblem(start.value, Date.now())
   if (startProblem.value === undefined) {
     const scheduledAt = start.value === undefined ? null : new Date(fromTurkeyClock(start.value)).toISOString()
-    emit('approve', { gapsAccepted: gapsAccepted.value, everyoneAccepted: everyoneAccepted.value, fallbacksAccepted: fallbacksAccepted.value, scheduledAt })
+    emit('approve', { gapsAccepted: gapsAccepted.value, everyoneAccepted: everyoneAccepted.value, groupsAccepted: props.groupsAccepted, fallbacksAccepted: fallbacksAccepted.value, scheduledAt })
   }
 }
 
@@ -96,6 +98,7 @@ const explanations: Record<Readiness, string> = {
   failed: 'Onaylamak için önce yukarıdaki sorunu çözün.',
   brief_changed: 'Brief değişti. Onaylamak için hedef kitleyi yeniden bulun veya önceki brief’e dönün.',
   editing: 'Onaylamak için hedef kitledeki değişikliği uygulayın veya vazgeçin.',
+  unclear_or: 'Onaylamak için hedef kitledeki “veya” sorusunu yanıtlayın.',
   busy: 'Kaydediliyor…',
   ready: 'Kaydedildi. Onaydan sonra hedef kitle ve metinler değiştirilemez.',
 }

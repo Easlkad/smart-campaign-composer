@@ -6,7 +6,7 @@ import { ApiError } from '../api/http.ts'
 import type { Campaign, Decision, Draft, Origin } from './campaign.ts'
 
 const saveDelayMs = 500
-const undecided: Decision = { gapsAccepted: false, everyoneAccepted: false, fallbacksAccepted: [], scheduledAt: null }
+const undecided: Decision = { gapsAccepted: false, everyoneAccepted: false, groupsAccepted: false, fallbacksAccepted: [], scheduledAt: null }
 
 /** Keeps the campaign on the server in step with the page. */
 export function useCampaign() {

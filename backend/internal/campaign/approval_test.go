@@ -54,6 +54,23 @@ func TestApprovingAgainNeedsTheSameTime(t *testing.T) {
 	}
 }
 
+func TestTheReadingOfAnOrMustBeAccepted(t *testing.T) {
+	city := func(name string) segment.Group {
+		return segment.Group{Conditions: []segment.Condition{segment.City{Cities: []string{name}}}}
+	}
+	rule := segment.Rule{AnyOf: []segment.Group{city("Ankara"), city("İzmir")}}
+	for accepted, want := range map[bool]error{false: ErrGroupsNotAccepted, true: nil} {
+		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: rule, Texts: validTexts}}}
+		_, err := NewService(store, fakeAudience{}).Approve(t.Context(), "id", Approval{Version: 1, GroupsAccepted: accepted})
+		if !errors.Is(err, want) {
+			t.Errorf("accepted %v: got error %v, want %v", accepted, err, want)
+		}
+		if approved := store.changes > 0; approved != accepted {
+			t.Errorf("accepted %v, but approved %v", accepted, approved)
+		}
+	}
+}
+
 func TestSendingToEveryoneMustBeAccepted(t *testing.T) {
 	ankara := segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}}
 	tests := []struct {

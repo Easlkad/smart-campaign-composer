@@ -19,6 +19,7 @@ const messages: Record<string, string> = {
   no_recipients: 'Bu kitlede SMS veya email izni olan kimse yok.',
   gaps_not_accepted: 'Onaylamadan önce brief’in karşılanamayan kısımlarını kabul etmelisiniz.',
   everyone_not_accepted: 'Bu kampanya bütün müşterilere gidecek. Onaylamadan önce bunu kabul etmelisiniz.',
+  groups_not_accepted: 'Onaylamadan önce hedef kitledeki “veya”nın doğru anlaşıldığını belirtmelisiniz.',
   invalid_rule: 'Hedef kitle kuralında hata var. Koşulları kontrol edip yeniden deneyin.',
   unclear_segment: 'Hedef kitle anlaşılamadığı için kampanya onaylanamaz.',
   unreachable: 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.',

@@ -17,6 +17,8 @@ const props = defineProps<{
   editing: boolean
   applying: boolean
   editError: string
+  /** How many customers each group of an "or" selects, once that is known. */
+  groupSizes?: number[]
 }>()
 defineEmits<{ edit: []; apply: [rule: Rule]; cancel: [] }>()
 
@@ -53,12 +55,14 @@ const textLanguages = computed(() => planLanguages(props.proposal.audience, prop
       <ConditionList v-if="rule.conditions.length > 0" :conditions="rule.conditions" />
       <template v-if="groups.length > 0">
         <p>{{ rule.conditions.length > 0 ? 've ayrıca şunlardan en az birine uyanlar:' : 'Şunlardan en az birine uyanlar:' }}</p>
-        <GroupList :groups="groups" />
+        <GroupList :groups="groups" :sizes="groupSizes" />
+        <p v-if="groupSizes" class="note">Bir kişi birden çok gruba uyabilir, bu yüzden toplam daha az olabilir.</p>
       </template>
     </template>
 
     <AudienceNumbers v-if="!editing" :audience="proposal.audience" />
-    <p v-if="!editing && textLanguages" class="languages">
+    <slot v-if="!editing" />
+    <p v-if="!editing && textLanguages" class="note">
       Bu kitle için metin dilleri: {{ textLanguages }}. Ana dil, brief’in dilidir ({{ nameLanguage(proposal.language) }}).
     </p>
   </section>

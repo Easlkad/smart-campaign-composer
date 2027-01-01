@@ -1,4 +1,4 @@
-import type { Audience, Gap, Rule, Vocabulary } from '../segment/rule.ts'
+import type { Audience, Gap, Reading, Rule, Vocabulary } from '../segment/rule.ts'
 import { getJSON, postJSON } from './http.ts'
 
 export interface SegmentProposal {
@@ -21,6 +21,11 @@ export function composeSegment(brief: string): Promise<SegmentProposal> {
 /** Checks an edited rule. The gaps of the old rule stay, but unchecked. */
 export function editSegment(rule: Rule, { unsupported, language }: SegmentProposal): Promise<SegmentProposal> {
   return postJSON('/segments/edit', { rule, unsupported, language })
+}
+
+/** The ways to understand the "or" of a rule. The rule itself is the first. */
+export async function listReadings(rule: Rule, signal: AbortSignal): Promise<Reading[]> {
+  return (await postJSON<{ readings: Reading[] }>('/segments/readings', { rule }, signal)).readings
 }
 
 export function getVocabulary(): Promise<Vocabulary> {

@@ -33,6 +33,15 @@ export interface Group {
   conditions: Condition[]
 }
 
+/** One way to understand a rule with an "or". */
+export interface Reading {
+  rule: Rule
+  /** How many customers the rule selects. */
+  total: number
+  /** The same for each group. A customer may be in several. */
+  groups: number[]
+}
+
 export function selectsEveryone(rule: Rule): boolean {
   return rule.conditions.length === 0 && groupsOf(rule).length === 0
 }

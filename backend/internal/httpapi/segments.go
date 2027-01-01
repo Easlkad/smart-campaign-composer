@@ -20,6 +20,7 @@ type SegmentComposer interface {
 
 type AudienceCounter interface {
 	Count(ctx context.Context, rule segment.Rule, mainLanguage string) (segment.Audience, error)
+	Readings(ctx context.Context, rule segment.Rule) ([]segment.Reading, error)
 }
 
 type segmentHandler struct {
@@ -43,6 +44,14 @@ type editSegmentRequest struct {
 	Language string        `json:"language"`
 	// Unsupported are the gaps of the rule before the edit.
 	Unsupported []segment.Gap `json:"unsupported"`
+}
+
+type readingsRequest struct {
+	Rule *segment.Rule `json:"rule"`
+}
+
+type readingsResponse struct {
+	Readings []segment.Reading `json:"readings"`
 }
 
 type countAudienceRequest struct {
@@ -120,4 +129,23 @@ func (h segmentHandler) countAudience(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, audience)
+}
+
+// listReadings helps the marketer to check the "or" of a rule.
+func (h segmentHandler) listReadings(w http.ResponseWriter, r *http.Request) {
+	var request readingsRequest
+	if err := readJSON(w, r, &request); err != nil {
+		writeInvalidJSON(w, err)
+		return
+	}
+	if request.Rule == nil {
+		writeInvalidJSON(w, errors.New("rule is required"))
+		return
+	}
+	readings, err := h.audience.Readings(r.Context(), *request.Rule)
+	if err != nil {
+		writeError(r.Context(), w, h.logger, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, readingsResponse{Readings: readings})
 }

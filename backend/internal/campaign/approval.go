@@ -19,6 +19,9 @@ type Approval struct {
 	// EveryoneAccepted confirms that a rule without conditions is meant. The
 	// model may have lost the conditions of the brief without noticing.
 	EveryoneAccepted bool `json:"everyone_accepted"`
+	// GroupsAccepted confirms how a rule with an "or" is read. A model that
+	// groups the conditions wrongly does not notice, and no check can tell.
+	GroupsAccepted bool `json:"groups_accepted"`
 	// FallbacksAccepted lists the languages whose missing text may be replaced
 	// by the main one.
 	FallbacksAccepted []string `json:"fallbacks_accepted"`

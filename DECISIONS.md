@@ -66,7 +66,7 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 - **Düz listede kalmak:** "veya"da sessiz yanlışı yoktu, ama bu brief'lerin hepsini pazarlamacıya bırakıyordu.
 
 **Bedeli:**
-- Ölçümden önce koyduğumuz eşik harfiyen geçilmedi: 3 sessiz yanlış var, hepsi iki türlü okunabilen tek bir brief'te. Bunu bilerek kabul ettik. Karşılığında ekran gruplamayı açıkça yazar; okumadan onaylayan için koruma yoktur.
+- Ölçümden önce koyduğumuz eşik harfiyen geçilmedi: 3 sessiz yanlış var, hepsi iki türlü okunabilen tek bir brief'te. Bu yüzden pazarlamacı "veya"nın nasıl okunduğunu onaydan önce seçer (#36).
 - İki ayrı "veya" çarpılarak açılır ("A veya B" ve "C veya D" dört grup olur). Kuralın tamamında en fazla 20 koşul olabilir.
 
 **Eski kampanyalar:** Grupsuz kuralın JSON'u değişmedi, migration gerekmedi. Uygulama önceki sürüme döndürülürse gruplu bir kampanyayı okuyamaz ve hata verir; grupları görmezden gelip yanlış kitleye göndermez.
@@ -595,3 +595,28 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Trace: bir mesajın başına gelenler zaten satırındaki durum ve nedende yazar (#20).
 
 **Sınır:** Prometheus'un kendisi durursa bunu kimse haber vermez. Eşikler mock provider ile ayarlandı; gerçek bir provider'da yeniden bakılmalıdır.
+
+## 36. "Veya"nın okunuşunu pazarlamacı seçer
+
+**Karar:** Kuralda "veya" varsa pazarlamacı, mesaj yazdırmadan ve onaylamadan önce kuralın doğru anlaşıldığını belirtir. Backend bu kabul olmadan `422 groups_not_accepted` döner. Her grubun yanında kaç kişiyi seçtiği yazar.
+
+**İki okuma:** Ortak koşul da varsa kural iki türlü anlaşılabilir ve ikisi kişi sayısıyla yan yana sorulur:
+- "İzmir'de yaşayanlardan, siparişi **veya** üyeliği uyanlar"
+- "İzmir'de yaşayanlar **veya** siparişi uyanlar **veya** üyeliği uyanlar"
+
+İkincisi seçilirse kural elle düzenlenmiş gibi değişir: yazılmış metinler ve karşılanamayan kısımlar yeniden kontrol ister. Geri dönülebilir.
+
+**Neden:** Son ölçümdeki 3 sessiz yanlışın üçü de bu biçimdeydi; "veya"lı 80 kuralın 29'unda ortak koşul vardı ([ölçüm](docs/claude-api/rule-shapes.md)). Cümlenin hangi anlama geldiğini yalnızca yazan bilir.
+
+**Alternatifler:**
+- Yalnızca onay kutusu: okunmadan işaretlenebilir, farkı göstermez.
+- Brief'teki "veya" ile kuralı karşılaştırmak: kayıtlı 276 cevapta 25 kez uyardı, hiçbiri gerçek hata değildi ve asıl 3 yanlışı kaçırdı ([çıktı](docs/claude-api/68-or-word-check.txt)). Çoğu "3 veya daha fazla" ve "indirim veya kargo" gibi cümlelerdi.
+- Claude'a belirsizliği sordurmak: 4 denemenin hiçbirinde uyarmadı.
+
+**Sayım:** Bütün koşullar tek sorguda bir kez hesaplanır ve iki okumanın sayıları ondan çıkar. 500 bin müşteride 0,5-2,3 saniye ([ölçüm](docs/performance/README.md)). Hedef kitle bunu beklemeden görünür. Sayılar hesaplanamazsa onaylanamaz; "Yeniden dene" vardır.
+
+**Bedeli ve sınırlar:**
+- "Veya"lı her kampanyada bir tık fazladan.
+- Kabul kampanyayla saklanmaz; sayfa yenilenirse yeniden sorulur. Onaylı ve gruplu bir kampanya zaten ancak bu kabulle oluşabilir.
+- Birden fazla ortak koşulda başka okumalar da olabilir ("Ankara'da yaşayıp sepeti dolu olan veya yeni üye"); bunlar sorulmaz, "Düzenle" ile kurulur.
+- "Veya"yı Claude tamamen kaybedip "ve" yazarsa soru çıkmaz. Ölçümde böyle bir cevap yoktu. Yanlış okumayı seçen pazarlamacıyı da durduramayız.

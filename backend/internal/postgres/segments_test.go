@@ -146,6 +146,32 @@ func TestSegmentFilterJoinsGroupsByOr(t *testing.T) {
 	}
 }
 
+func TestReadingsCountTheSameCustomersAsTheirRules(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	rule := segment.Rule{
+		Conditions: []segment.Condition{segment.City{Cities: []string{"İstanbul"}}},
+		AnyOf: []segment.Group{
+			{Conditions: []segment.Condition{segment.Membership{Days: segment.AtMost(30)}}},
+			{Conditions: []segment.Condition{segment.Orders{Count: segment.AtLeast(1), WithinDays: 30}}},
+		},
+	}
+	overlaps, err := NewSegments(pool).CountOverlaps(t.Context(), rule.Parts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	readings := rule.Readings(overlaps)
+
+	// Ada is the new member, Bora and Derya have bought something.
+	for i, want := range [][]int{{1, 1}, {3, 1, 2}} {
+		if got := readings[i].Groups; !slices.Equal(got, want) {
+			t.Errorf("reading %d: got groups %v, want %v", i, got, want)
+		}
+		if selected := selectFirstNames(t, pool, readings[i].Rule, time.Now()); readings[i].Total != len(selected) {
+			t.Errorf("reading %d: got %d customers, but the rule selects %v", i, readings[i].Total, selected)
+		}
+	}
+}
+
 // Fifteen days ago, Cem's cart was 25 days old. Ada, Bora and Derya have
 // been active since then.
 func TestSegmentFilterCountsPeriodsFromAGivenMoment(t *testing.T) {

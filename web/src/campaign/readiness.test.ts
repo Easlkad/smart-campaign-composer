@@ -13,12 +13,13 @@ const review: ContentDraft = {
   previews: [],
   outdated: false,
 }
-const finished = { reviews: [review, review], writing: false, outdated: false, upToDate: true, failed: false, editing: false, briefChanged: false }
+const finished = { reviews: [review, review], writing: false, outdated: false, upToDate: true, failed: false, editing: false, unclearOr: false, briefChanged: false }
 
 test('only a finished campaign can be approved', () => {
   assert.equal(findReadiness(finished), 'ready')
   assert.equal(findReadiness({ ...finished, briefChanged: true }), 'brief_changed')
   assert.equal(findReadiness({ ...finished, editing: true }), 'editing')
+  assert.equal(findReadiness({ ...finished, unclearOr: true }), 'unclear_or')
   assert.equal(findReadiness({ ...finished, failed: true }), 'failed')
   assert.equal(findReadiness({ ...finished, writing: true }), 'busy')
   assert.equal(findReadiness({ ...finished, upToDate: false }), 'busy')

@@ -32,15 +32,30 @@ func buildSegmentFilter(rule segment.Rule, asOf time.Time) (string, []any, error
 	if len(rule.AnyOf) == 0 {
 		return expression, filter.args, nil
 	}
-	var groups []string
-	for _, group := range rule.AnyOf {
-		conditions, err := filter.all(group.Conditions)
-		if err != nil {
-			return "", nil, err
-		}
-		groups = append(groups, "("+conditions+")")
+	groups, err := filter.each(rule.AnyOf)
+	if err != nil {
+		return "", nil, err
 	}
 	return expression + "\nAND (" + strings.Join(groups, "\nOR ") + ")", filter.args, nil
+}
+
+// buildGroupFilters returns one expression for each group.
+func buildGroupFilters(groups []segment.Group, asOf time.Time) ([]string, []any, error) {
+	filter := &segmentFilter{asOf: asOf}
+	expressions, err := filter.each(groups)
+	return expressions, filter.args, err
+}
+
+func (f *segmentFilter) each(groups []segment.Group) ([]string, error) {
+	var expressions []string
+	for _, group := range groups {
+		conditions, err := f.all(group.Conditions)
+		if err != nil {
+			return nil, err
+		}
+		expressions = append(expressions, "("+conditions+")")
+	}
+	return expressions, nil
 }
 
 func (f *segmentFilter) all(conditions []segment.Condition) (string, error) {

@@ -36,6 +36,10 @@ func (f fakeCounter) Count(_ context.Context, _ segment.Rule, mainLanguage strin
 	}}, f.err
 }
 
+func (f fakeCounter) Readings(_ context.Context, rule segment.Rule) ([]segment.Reading, error) {
+	return []segment.Reading{{Rule: rule, Total: 5, Groups: []int{2, 3}}}, f.err
+}
+
 func post(composer SegmentComposer, counter AudienceCounter, path, body string) *httptest.ResponseRecorder {
 	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), Segments: composer, Audience: counter, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
@@ -47,6 +51,16 @@ func TestComposeSegmentReturnsRuleAndAudience(t *testing.T) {
 	response := post(fakeComposer{}, fakeCounter{}, "/segments/compose", `{"brief":"İstanbul"}`)
 
 	want := `{"language":"en","rule":{"conditions":[{"cities":["İstanbul"],"type":"city"}]},"unsupported":[],"audience":{"total":3,"sms":2,"email":1,"languages":[{"language":"","text_language":"en","total":3,"sms":2,"email":1}]}}`
+	if got := strings.TrimSpace(response.Body.String()); response.Code != http.StatusOK || got != want {
+		t.Errorf("got %d %s, want 200 %s", response.Code, got, want)
+	}
+}
+
+func TestReadingsAreListed(t *testing.T) {
+	rule := `{"conditions":[],"any_of":[{"conditions":[{"cities":["Ankara"],"type":"city"}]},{"conditions":[{"cities":["İzmir"],"type":"city"}]}]}`
+	response := post(fakeComposer{}, fakeCounter{}, "/segments/readings", `{"rule":`+rule+`}`)
+
+	want := `{"readings":[{"rule":` + rule + `,"total":5,"groups":[2,3]}]}`
 	if got := strings.TrimSpace(response.Body.String()); response.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", response.Code, got, want)
 	}
@@ -109,6 +123,7 @@ func TestSegmentEndpointsRejectMalformedBodies(t *testing.T) {
 		"unknown field":  {"/segments/compose", `{"brief":"x","admin":true}`},
 		"too large":      {"/segments/compose", `{"brief":"` + strings.Repeat("x", maxBodyBytes) + `"}`},
 		"missing rule":   {"/segments/audience", `{}`},
+		"no readings":    {"/segments/readings", `{}`},
 		"missing gaps":   {"/segments/edit", `{"rule":{"conditions":[]}}`},
 		"unknown filter": {"/segments/audience", `{"rule":{"conditions":[{"type":"raw_sql"}]}}`},
 	}

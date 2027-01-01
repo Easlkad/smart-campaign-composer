@@ -18,7 +18,7 @@ Eski ve yeni sorgu her satırda aynı kişi sayısını verdi. Ham çıktı: [se
 - Metin kontrolünün her seferinde hesapladığı en uzun değerler: herkes için 376 ms. Artık 1 dakika saklanıyor.
 
 ## "Veya" içeren kurallar
-Uygulamada henüz yok, ön ölçüm. Sorgular: [or-rules.sql](or-rules.sql), ham süreler: [or-rules.txt](or-rules.txt). Üç koşunun sonuncusu:
+Yapı seçilmeden önceki ölçüm. Sorgular: [or-rules.sql](or-rules.sql), ham süreler: [or-rules.txt](or-rules.txt). Üç koşunun sonuncusu:
 
 | Kural | Süre |
 |---|---|
@@ -32,6 +32,17 @@ Uygulamada henüz yok, ön ölçüm. Sorgular: [or-rules.sql](or-rules.sql), ham
 | (İstanbul ve siparişsiz) veya (Ankara ve eski üye) | 474 ms |
 | (Sepet veya yeni üye) ve (ayakkabı veya elektronik) | 872 ms |
 | Aynı kural, 4 gruba çarpılmış | 1.675 ms |
+
+### "Veya" sorusunun sayıları
+Uygulamanın API'siyle, aynı 500 bin müşteri. Betik: [readings.sh](readings.sh), çıktı: [readings.txt](readings.txt). Üç koşunun sonuncusu:
+
+| Kural | Hedef kitle sayımı | İki okuma ve grup sayıları |
+|---|---|---|
+| İzmir ve (sepet dolu veya yeni üye) | 0,41 sn | 0,51 sn |
+| Harcama veya en az 3 sipariş | 1,88 sn | 2,03 sn |
+| İzmir ve (harcama veya en az 3 sipariş veya sepet) | 0,72 sn | 2,26 sn |
+
+Sonuncuda fark büyük: hedef kitle yalnızca İzmir'dekilere bakar, ikinci okuma ise herkesi saymak zorundadır.
 
 ## Kuyruk
 Ham çıktı: [queue.txt](queue.txt).

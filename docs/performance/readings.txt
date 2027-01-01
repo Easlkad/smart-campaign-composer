@@ -1,0 +1,16 @@
+up exit 0
+500000 900211 1800422 699708
+## city AND (cart OR new member)
+audience: 0.437746s 0.370973s 0.405596s 
+readings: 0.669277s 0.549354s 0.506912s 
+"total":8371,"groups":[8101,334]
+"total":133650,"groups":[41667,97099,4000]
+## spent OR 3 orders
+audience: 1.896273s 1.917846s 1.877349s 
+readings: 1.943006s 1.932904s 2.030417s 
+"total":29575,"groups":[29575,1642]
+## city AND (spent OR 3 orders OR cart)
+audience: 0.695780s 0.728691s 0.719445s 
+readings: 2.280388s 2.268477s 2.256189s 
+"total":10018,"groups":[2386,128,8101]
+"total":152626,"groups":[41667,29575,1642,97097]

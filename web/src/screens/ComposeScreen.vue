@@ -13,6 +13,7 @@ import ContentEditor from '../components/ContentEditor.vue'
 import HiddenNotices from '../components/HiddenNotices.vue'
 import MessagePreview from '../components/MessagePreview.vue'
 import ProgressPanel from '../components/ProgressPanel.vue'
+import ReadingQuestion from '../components/ReadingQuestion.vue'
 import SaveError from '../components/SaveError.vue'
 import SegmentSummary from '../components/SegmentSummary.vue'
 import type { FieldName } from '../content/content.ts'
@@ -23,7 +24,8 @@ import { useTexts } from '../content/useTexts.ts'
 import { guardLeaving, openRoute, replaceRoute } from '../navigation/navigation.ts'
 import { planLanguages } from '../segment/languages.ts'
 import { findObstacle } from '../segment/obstacle.ts'
-import type { Rule } from '../segment/rule.ts'
+import { groupsOf, type Reading, type Rule } from '../segment/rule.ts'
+import { useReadings } from '../segment/useReadings.ts'
 import { useSegmentProposal } from '../segment/useSegmentProposal.ts'
 
 /** The campaign of the address. A new campaign gets its ID when it is saved. */
@@ -44,6 +46,7 @@ const locked = computed(() => approved.value || declined.value)
 const refusal = computed(() =>
   saved.value?.declined ? `Bu kampanya onaylanamaz. ${describeRefusal(saved.value.declined)}` : texts.refusal.value,
 )
+const question = useReadings(() => (locked.value ? undefined : proposal.value?.rule))
 /** A refusal has to be recorded, so texts are added only to a campaign that is saved. */
 const mayWrite = computed(() => saved.value !== undefined || finished.value.length === 0)
 const rewrite = computed(() => planRewrite(states.value))
@@ -70,6 +73,7 @@ const readiness = computed(() =>
     upToDate: campaign.upToDate.value,
     failed: campaign.error.value !== '' || finished.value.some((state) => state.error !== '' && state.review === undefined),
     editing: segment.editing.value,
+    unclearOr: question.unanswered.value,
     briefChanged: briefChanged.value,
   }),
 )
@@ -177,9 +181,10 @@ async function saveAfter(writingTexts: Promise<void>) {
   }
 }
 
-async function applyRule(rule: Rule) {
+/** Returns whether the rule has replaced the old one. */
+async function applyRule(rule: Rule): Promise<boolean> {
   if (!(await segment.applyRule(rule)) || !proposal.value) {
-    return
+    return false
   }
   const { language, unsupported, audience } = proposal.value
   if (finished.value.length > 0) {
@@ -187,6 +192,11 @@ async function applyRule(rule: Rule) {
     campaign.saveSoon(copyDraft(rule))
   }
   texts.changeRule(rule, planLanguages(audience, language))
+  return true
+}
+
+function chooseReading(reading: Reading) {
+  question.choose(reading, applyRule)
 }
 
 function editContent(field: FieldName, text: string) {
@@ -257,9 +267,22 @@ function mayDiscardEdits(): boolean {
         @edit="segment.startEditing"
         @apply="applyRule"
         @cancel="segment.stopEditing"
-      />
+        :groupSizes="question.current.value?.groups"
+      >
+        <ReadingQuestion
+          v-if="!locked && groupsOf(proposal.rule).length > 0"
+          :readings="question.readings.value"
+          :current="question.current.value"
+          :accepted="question.accepted.value"
+          :failed="question.failed.value"
+          :busy="writing || segment.applying.value"
+          :error="segment.editError.value"
+          @choose="chooseReading"
+          @retry="question.load"
+        />
+      </SegmentSummary>
       <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
-      <button v-else-if="!locked && (states.length === 0 || rewrite.texts.length > 0)" class="write" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged" @click="writeTexts">
+      <button v-else-if="!locked && (states.length === 0 || rewrite.texts.length > 0)" class="write" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged || question.unanswered.value" @click="writeTexts">
         {{ writeLabel }}
       </button>
     </template>
@@ -312,6 +335,7 @@ function mayDiscardEdits(): boolean {
       :gaps="proposal.unsupported"
       :approved="approved ? saved : undefined"
       :readiness="readiness"
+      :groupsAccepted="question.accepted.value"
       @approve="campaign.approve"
       @change="campaign.changeDecision"
       @restart="openRoute({ screen: 'compose' })"

@@ -68,6 +68,7 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `65-content-with-groups.txt` | Gruplu kitleye mesaj, gruplar için ek cümleyle, 4 brief x 5 | 19/20 |
 | `66-content-with-groups-old-prompt.txt` | Aynısı, o cümle olmadan | 18/20 |
 | `67-content-with-groups-log.jsonl` | 65 ve 66 sırasındaki log | 40 çağrı |
+| `68-or-word-check.txt` | 64'teki cevaplarda, brief'teki "veya" ile kuralın karşılaştırılması (`scripts/or-word-check.js`) | Claude'a sorulmadı |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -55,6 +56,26 @@ func (s *Segments) CountAudience(ctx context.Context, rule segment.Rule) (segmen
 		return segment.Audience{}, fmt.Errorf("count audience: %w", err)
 	}
 	return audience, nil
+}
+
+// CountOverlaps splits all customers by which of the groups they meet, so that
+// every condition is checked only once. It expects validated conditions.
+func (s *Segments) CountOverlaps(ctx context.Context, groups []segment.Group) ([]segment.Overlap, error) {
+	meets, args, err := buildGroupFilters(groups, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	query := "SELECT ARRAY[" + strings.Join(meets, ", ") + "] AS meets, count(*) FROM customers c GROUP BY meets"
+
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("count overlaps: %w", err)
+	}
+	overlaps, err := pgx.CollectRows(rows, pgx.RowToStructByPos[segment.Overlap])
+	if err != nil {
+		return nil, fmt.Errorf("count overlaps: %w", err)
+	}
+	return overlaps, nil
 }
 
 // LongestValues returns the longest value of each variable in the audience.

@@ -26,6 +26,7 @@ export function approveCampaign(id: string, version: number, decision: Decision)
     version,
     gaps_accepted: decision.gapsAccepted,
     everyone_accepted: decision.everyoneAccepted,
+    groups_accepted: decision.groupsAccepted,
     fallbacks_accepted: decision.fallbacksAccepted,
     scheduled_at: decision.scheduledAt,
   })

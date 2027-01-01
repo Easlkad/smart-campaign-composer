@@ -25,6 +25,8 @@ export interface Decision {
   gapsAccepted: boolean
   /** Whether a rule without conditions is meant. */
   everyoneAccepted: boolean
+  /** Whether the "or" of the rule is read as the marketer means it. */
+  groupsAccepted: boolean
   /** Languages whose missing text may be replaced by the main one. */
   fallbacksAccepted: string[]
   scheduledAt: string | null

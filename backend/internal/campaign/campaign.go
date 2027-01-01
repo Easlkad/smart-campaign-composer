@@ -18,6 +18,7 @@ var (
 	ErrNoRecipients        = errors.New("nobody in the segment may be contacted")
 	ErrGapsNotAccepted     = errors.New("parts of the brief are not covered, which must be accepted first")
 	ErrEveryoneNotAccepted = errors.New("the rule selects every customer, which must be accepted first")
+	ErrGroupsNotAccepted   = errors.New("the rule contains an \"or\", whose reading must be accepted first")
 	ErrInvalidSchedule     = errors.New("the start must be in the future and at most 30 days away")
 	ErrOtherSchedule       = errors.New("the campaign is already approved for another time")
 	ErrUnclearSegment      = errors.New("the brief was not understood, so the rule selects everyone by accident")
