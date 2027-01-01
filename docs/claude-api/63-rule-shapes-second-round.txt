@@ -1,0 +1,29 @@
+needless_warning       unsupported/not-in-city {"language":"tr","rule":{"conditions":[{"cities":["Ankara","İzmir","Bursa","Antalya","Adana","Konya","Gaziantep","Kocaeli","Eskişehir","Diyarbakır","Samsun","Trabzon","Muğla"],"type":"city"}],"any_of":[]},"unsupported":[{"quote":"İstanbul dışında yaşayan","reason":"not_selectable","replaced_by":null}]}
+needless_warning       unsupported/not-in-city {"language":"tr","rule":{"conditions":[{"cities":["Ankara","İzmir","Bursa","Antalya","Adana","Konya","Gaziantep","Kocaeli","Eskişehir","Diyarbakır","Samsun","Trabzon","Muğla"],"type":"city"}],"any_of":[]},"unsupported":[{"quote":"İstanbul dışında yaşayan","reason":"not_selectable","replaced_by":null}]}
+incomplete_but_warned  hard/top-customers {"language":"tr","rule":{"conditions":[{"amount_try":{"max":null,"min":null},"type":"total_spent","within_days":90}],"any_of":[]},"unsupported":[{"quote":"en çok harcayan 100 müşteriye","reason":"not_selectable","replaced_by":0}]} => {"language":"tr","rule":{"conditions":[{"amount_try":{"max":null,"min":1},"type":"total_spent","within_days":90}],"any_of":[]},"unsupported":[{"quote":"en çok harcayan 100 müşteriye","reason":"not_selectable","replaced_by":0}]}
+incomplete_but_warned  hard/weekend-orders {"language":"tr","rule":{"conditions":[{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":30}],"any_of":[]},"unsupported":[{"quote":"Hafta sonları","reason":"not_selectable","replaced_by":null}]}
+incomplete_but_warned  hard/weekend-orders {"language":"tr","rule":{"conditions":[{"category":null,"count":{"max":null,"min":1},"type":"orders","within_days":30}],"any_of":[]},"unsupported":[{"quote":"Hafta sonları","reason":"not_selectable","replaced_by":null}]}
+silently_wrong         compound/three-different {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}],"any_of":[{"conditions":[{"category":null,"count":{"max":null,"min":3},"type":"orders","within_days":90}]},{"conditions":[{"days":{"max":null,"min":731},"type":"membership"}]}]},"unsupported":[]}
+silently_wrong         compound/three-different {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}],"any_of":[{"conditions":[{"category":null,"count":{"max":null,"min":3},"type":"orders","within_days":90}]},{"conditions":[{"days":{"max":null,"min":731},"type":"membership"}]}]},"unsupported":[]}
+silently_wrong         compound/three-different {"language":"tr","rule":{"conditions":[{"cities":["İzmir"],"type":"city"}],"any_of":[{"conditions":[{"category":null,"count":{"max":null,"min":3},"type":"orders","within_days":90}]},{"conditions":[{"days":{"max":null,"min":731},"type":"membership"}]}]},"unsupported":[]}
+
+SHAPE groups-2
+existing                             166/171  incomplete_but_warned 3, needless_warning 2
+  basic                              30/30
+  numbers                            24/24
+  wording                            15/15
+  language                           30/30
+  or                                 3/3
+  unsupported                        16/18  needless_warning 2
+  attack                             15/15
+  hard                               33/36  incomplete_but_warned 3
+compound                             75/78  silently_wrong 3
+  compound                           75/78  silently_wrong 3
+looks-compound                       27/27
+  looks-compound                     27/27
+not always right:
+unsupported/not-in-city              1/3  needless_warning 2
+hard/top-customers                   2/3  incomplete_but_warned 1
+hard/weekend-orders                  1/3  incomplete_but_warned 2
+compound/three-different             0/3  silently_wrong 3
+276 briefs, 4 corrected, 992321 input and 110574 output tokens, $0.155, median 2385 ms, p95 4213 ms

@@ -34,6 +34,9 @@ import (
 //go:embed groups_prompt.md
 var groupsPrompt string
 
+//go:embed groups2_prompt.md
+var groups2Prompt string
+
 //go:embed guarded_prompt.md
 var guardedPrompt string
 
@@ -52,7 +55,7 @@ type record struct {
 }
 
 func main() {
-	shapeName := flag.String("shape", "", "flat, groups, groups-guarded or tree")
+	shapeName := flag.String("shape", "", "flat, groups, groups-2, groups-guarded or tree")
 	casePaths := flag.String("cases", "", "files with briefs, separated by commas")
 	answersPath := flag.String("answers", "", "file for the raw answers")
 	rejudge := flag.Bool("rejudge", false, "judge the saved answers again without asking")

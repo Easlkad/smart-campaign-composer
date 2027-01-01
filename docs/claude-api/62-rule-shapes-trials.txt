@@ -84,3 +84,16 @@ compound                             8/8
 not always right:
 8 briefs, 0 corrected, 29042 input and 4495 output tokens, $0.005, median 4242 ms, p95 4514 ms
 
+#### trial briefs x 2, prompt that may report a part as ambiguous (not kept)
+
+SHAPE groups-2
+existing                             14/14
+  dev                                14/14
+not always right:
+14 briefs, 0 corrected, 50952 input and 6730 output tokens, $0.008, median 3358 ms, p95 5333 ms
+
+#### its answers to the two unclear briefs
+{"shape":"groups-2","case":"dev/unclear-comma","answers":["{\"language\":\"tr\",\"rule\":{\"conditions\":[{\"cities\":[\"Bursa\"],\"type\":\"city\"}],\"any_of\":[{\"conditions\":[{\"category\":null,\"count\":{\"max\":null,\"min\":1},\"type\":\"carts\",\"within_days\":30}]},{\"conditions\":[{\"days\":{\"max\":10,\"min\":null},\"type\":\"membership\"}]}]},\"unsupported\":[]}"],"input_tokens":3648,"output_tokens":406,"ms":2652}
+{"shape":"groups-2","case":"dev/unclear-comma","answers":["{\"language\":\"tr\",\"rule\":{\"conditions\":[{\"cities\":[\"Bursa\"],\"type\":\"city\"}],\"any_of\":[{\"conditions\":[{\"category\":null,\"count\":{\"max\":null,\"min\":1},\"type\":\"carts\",\"within_days\":30}]},{\"conditions\":[{\"days\":{\"max\":10,\"min\":null},\"type\":\"membership\"}]}]},\"unsupported\":[]}"],"input_tokens":3648,"output_tokens":430,"ms":2521}
+{"shape":"groups-2","case":"dev/unclear-and-or","answers":["{\"language\":\"tr\",\"rule\":{\"conditions\":[],\"any_of\":[{\"conditions\":[{\"category\":\"Spor\",\"count\":{\"max\":null,\"min\":1},\"type\":\"orders\",\"within_days\":30},{\"cities\":[\"Trabzon\"],\"type\":\"city\"}]},{\"conditions\":[{\"category\":null,\"count\":{\"max\":null,\"min\":2},\"type\":\"orders\",\"within_days\":90}]}]},\"unsupported\":[]}"],"input_tokens":3654,"output_tokens":973,"ms":4732}
+{"shape":"groups-2","case":"dev/unclear-and-or","answers":["{\"language\":\"tr\",\"rule\":{\"conditions\":[],\"any_of\":[{\"conditions\":[{\"category\":\"Spor\",\"count\":{\"max\":null,\"min\":1},\"type\":\"orders\",\"within_days\":30},{\"cities\":[\"Trabzon\"],\"type\":\"city\"}]},{\"conditions\":[{\"category\":null,\"count\":{\"max\":null,\"min\":2},\"type\":\"orders\",\"within_days\":90}]}]},\"unsupported\":[]}"],"input_tokens":3654,"output_tokens":980,"ms":5333}

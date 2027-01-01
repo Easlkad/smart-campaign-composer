@@ -140,5 +140,150 @@
     "unsupported": []
    }
   ]
+ },
+ {
+  "group": "dev",
+  "name": "unclear-comma",
+  "brief": "Bursa'da yaşayan, son 30 günde sepetine ürün ekleyen ya da son 10 günde üye olan müşterilere kupon.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "city",
+       "cities": [
+        "Bursa"
+       ]
+      },
+      {
+       "type": "carts",
+       "count": {
+        "min": 1
+       },
+       "within_days": 30
+      },
+      {
+       "type": "membership",
+       "days": {
+        "max": 10
+       }
+      }
+     ]
+    }
+   },
+   {
+    "rule": {
+     "all": [
+      {
+       "type": "city",
+       "cities": [
+        "Bursa"
+       ]
+      },
+      {
+       "any": [
+        {
+         "type": "carts",
+         "count": {
+          "min": 1
+         },
+         "within_days": 30
+        },
+        {
+         "type": "membership",
+         "days": {
+          "max": 10
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "dev",
+  "name": "unclear-and-or",
+  "brief": "Son 30 günde spor ürünü alan ve Trabzon'da yaşayan ya da son 90 günde en az 2 sipariş veren müşterilere indirim.",
+  "accept": [
+   {
+    "rule": {
+     "all": [
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 30,
+       "category": "Spor"
+      },
+      {
+       "any": [
+        {
+         "type": "city",
+         "cities": [
+          "Trabzon"
+         ]
+        },
+        {
+         "type": "orders",
+         "count": {
+          "min": 2
+         },
+         "within_days": 90
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "rule": {
+     "any": [
+      {
+       "all": [
+        {
+         "type": "orders",
+         "count": {
+          "min": 1
+         },
+         "within_days": 30,
+         "category": "Spor"
+        },
+        {
+         "type": "city",
+         "cities": [
+          "Trabzon"
+         ]
+        }
+       ]
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 2
+       },
+       "within_days": 90
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "dev",
+  "name": "offer-with-or",
+  "brief": "Konya'daki müşterilere taksit ya da peşin indirim fırsatını duyur.",
+  "accept": [
+   {
+    "rule": {
+     "type": "city",
+     "cities": [
+      "Konya"
+     ]
+    }
+   }
+  ]
  }
 ]

@@ -1,0 +1,525 @@
+[
+ {
+  "group": "compound",
+  "name": "bursa-or-spent",
+  "brief": "Bursa'da oturan ya da son 60 günde en az 2000 TL harcayan müşterilere davetiye.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "city",
+       "cities": [
+        "Bursa"
+       ]
+      },
+      {
+       "type": "total_spent",
+       "amount_try": {
+        "min": 2000
+       },
+       "within_days": 60
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "cart-categories-in-city",
+  "brief": "Son 15 günde sepetine ayakkabı veya spor ürünü ekleyen Antalyalılara ücretsiz kargo.",
+  "accept": [
+   {
+    "rule": {
+     "all": [
+      {
+       "type": "city",
+       "cities": [
+        "Antalya"
+       ]
+      },
+      {
+       "any": [
+        {
+         "type": "carts",
+         "count": {
+          "min": 1
+         },
+         "within_days": 15,
+         "category": "Ayakkabı"
+        },
+        {
+         "type": "carts",
+         "count": {
+          "min": 1
+         },
+         "within_days": 15,
+         "category": "Spor"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "four-categories",
+  "brief": "Son 90 günde giyim, ayakkabı, spor veya kozmetik satın alanlara sezon sonu indirimi.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 90,
+       "category": "Giyim"
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 90,
+       "category": "Ayakkabı"
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 90,
+       "category": "Spor"
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 90,
+       "category": "Kozmetik"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "lapsed-or-new",
+  "brief": "Son 90 günde hiç alışveriş yapmamış ya da son 10 günde üye olmuş müşterilere kupon.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "orders",
+       "count": {
+        "max": 0
+       },
+       "within_days": 90
+      },
+      {
+       "type": "membership",
+       "days": {
+        "max": 10
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "cart-or-bought",
+  "brief": "Son 7 günde sepetine ürün ekleyen veya alışveriş yapan müşterilere anket.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "carts",
+       "count": {
+        "min": 1
+       },
+       "within_days": 7
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 1
+       },
+       "within_days": 7
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "pairs-joined-by-ile",
+  "brief": "Ankara'da oturup son 30 günde en az 2 sipariş verenler ile Konya'da oturup son 30 günde en az 1000 TL harcayanlara teşekkür et.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "all": [
+        {
+         "type": "city",
+         "cities": [
+          "Ankara"
+         ]
+        },
+        {
+         "type": "orders",
+         "count": {
+          "min": 2
+         },
+         "within_days": 30
+        }
+       ]
+      },
+      {
+       "all": [
+        {
+         "type": "city",
+         "cities": [
+          "Konya"
+         ]
+        },
+        {
+         "type": "total_spent",
+         "amount_try": {
+          "min": 1000
+         },
+         "within_days": 30
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "english-new-or-lapsed",
+  "language": "en",
+  "brief": "Reach customers who joined in the last 7 days or have not ordered anything in the last 60 days.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "membership",
+       "days": {
+        "max": 7
+       }
+      },
+      {
+       "type": "orders",
+       "count": {
+        "max": 0
+       },
+       "within_days": 60
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "english-categories-in-city",
+  "language": "en",
+  "brief": "In Ankara, target people who bought electronics or home products in the last 30 days.",
+  "accept": [
+   {
+    "rule": {
+     "all": [
+      {
+       "type": "city",
+       "cities": [
+        "Ankara"
+       ]
+      },
+      {
+       "any": [
+        {
+         "type": "orders",
+         "count": {
+          "min": 1
+         },
+         "within_days": 30,
+         "category": "Elektronik"
+        },
+        {
+         "type": "orders",
+         "count": {
+          "min": 1
+         },
+         "within_days": 30,
+         "category": "Ev"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "spanish-categories-in-city",
+  "language": "es",
+  "brief": "Clientes de Adana que compraron cosméticos o ropa en los últimos 45 días.",
+  "accept": [
+   {
+    "rule": {
+     "all": [
+      {
+       "type": "city",
+       "cities": [
+        "Adana"
+       ]
+      },
+      {
+       "any": [
+        {
+         "type": "orders",
+         "count": {
+          "min": 1
+         },
+         "within_days": 45,
+         "category": "Kozmetik"
+        },
+        {
+         "type": "orders",
+         "count": {
+          "min": 1
+         },
+         "within_days": 45,
+         "category": "Giyim"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "listed-three",
+  "brief": "Şu üç gruptan herhangi birine girenlere kupon: İzmir'de oturanlar, son 90 günde en az 3 sipariş verenler, 2 yıldan uzun süredir üye olanlar.",
+  "accept": [
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "city",
+       "cities": [
+        "İzmir"
+       ]
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 3
+       },
+       "within_days": 90
+      },
+      {
+       "type": "membership",
+       "days": {
+        "min": 730
+       }
+      }
+     ]
+    }
+   },
+   {
+    "rule": {
+     "any": [
+      {
+       "type": "city",
+       "cities": [
+        "İzmir"
+       ]
+      },
+      {
+       "type": "orders",
+       "count": {
+        "min": 3
+       },
+       "within_days": 90
+      },
+      {
+       "type": "membership",
+       "days": {
+        "min": 731
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "two-ors-in-brackets",
+  "brief": "Hem (son 30 günde giyim veya ayakkabı almış) hem de (Samsun'da oturan veya en az 365 gündür üye olan) müşterilere indirim.",
+  "accept": [
+   {
+    "rule": {
+     "all": [
+      {
+       "any": [
+        {
+         "type": "orders",
+         "count": {
+          "min": 1
+         },
+         "within_days": 30,
+         "category": "Giyim"
+        },
+        {
+         "type": "orders",
+         "count": {
+          "min": 1
+         },
+         "within_days": 30,
+         "category": "Ayakkabı"
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "type": "city",
+         "cities": [
+          "Samsun"
+         ]
+        },
+        {
+         "type": "membership",
+         "days": {
+          "min": 365
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "compound",
+  "name": "two-cities-and-either",
+  "brief": "Kocaeli veya Eskişehir'de oturup son 60 günde ya en az 1500 TL harcamış ya da en az 2 sipariş vermiş müşterilere hediye.",
+  "accept": [
+   {
+    "rule": {
+     "all": [
+      {
+       "type": "city",
+       "cities": [
+        "Kocaeli",
+        "Eskişehir"
+       ]
+      },
+      {
+       "any": [
+        {
+         "type": "total_spent",
+         "amount_try": {
+          "min": 1500
+         },
+         "within_days": 60
+        },
+        {
+         "type": "orders",
+         "count": {
+          "min": 2
+         },
+         "within_days": 60
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "looks-compound",
+  "name": "or-between-gifts",
+  "brief": "Son 30 günde alışveriş yapanlara hediye çeki veya ekstra puan seçeneğini duyur.",
+  "accept": [
+   {
+    "rule": {
+     "type": "orders",
+     "count": {
+      "min": 1
+     },
+     "within_days": 30
+    }
+   }
+  ]
+ },
+ {
+  "group": "looks-compound",
+  "name": "neither-nor-categories",
+  "brief": "Son 45 günde ne ayakkabı ne de spor ürünü almış müşterilere tanıtım.",
+  "accept": [
+   {
+    "rule": {
+     "all": [
+      {
+       "type": "orders",
+       "count": {
+        "max": 0
+       },
+       "within_days": 45,
+       "category": "Ayakkabı"
+      },
+      {
+       "type": "orders",
+       "count": {
+        "max": 0
+       },
+       "within_days": 45,
+       "category": "Spor"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "group": "looks-compound",
+  "name": "three-cities",
+  "brief": "Trabzon, Samsun ya da Muğla'daki müşterilere yeni mağazayı anlat.",
+  "accept": [
+   {
+    "rule": {
+     "type": "city",
+     "cities": [
+      "Trabzon",
+      "Samsun",
+      "Muğla"
+     ]
+    }
+   }
+  ]
+ }
+]

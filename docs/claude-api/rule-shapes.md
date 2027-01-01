@@ -46,6 +46,22 @@ Neden büyük olasılıkla bizim eklediğimiz bu cümle, ama 5 tekrar kesin konu
 
 **"İzmir'de yaşayan, son 90 günde en az 3 sipariş veren ya da 2 yıldan uzun süredir üye olan müşterilerden herhangi birine davetiye."** İki yapı da 3 denemenin 3'ünde "İzmir ve (sipariş veya üyelik)" okudu; beklenen üçünden biriydi. Brief belirsiz yazılmış, bu okuma da savunulabilir. Yine de sayıldı, çünkü gerçek brief'ler de böyle olabilir. Bu brief çıkarılırsa gruplar 36/39, ağaç 38/39 olur.
 
+## İkinci tur: yalnızca gruplar
+Tek değişiklik, teklifle ilgili cümlenin prompt'tan çıkması. Aynı 77 brief'e, hiç sorulmamış 15 brief eklendi: 12 "veya", 3 düz kalması gereken. Her biri 3 kez soruldu ([63](63-rule-shapes-second-round.txt)).
+
+| | Düz liste (1. tur) | Gruplar, 1. tur | Gruplar, 2. tur |
+|---|---|---|---|
+| "Veya" brief'leri, doğru kural | 0/42 | 36/42 | 75/78 (%96) |
+| yalnızca 12 yeni brief | - | - | 36/36 |
+| Sessiz yanlış | 0 | 6 | 3 |
+| Düz kalması gerekenler | 15/18 | 18/18 | 27/27 |
+| 57 eski brief | 168/171 | 170/171 | 166/171 |
+
+- Kategori brief'i bu kez 3/3 doğru. Çıkarılan cümlenin koruduğu brief'ler (teklifteki "veya") onsuz da 6/6 doğru.
+- Kalan 3 sessiz yanlışın hepsi yukarıdaki belirsiz İzmir brief'i. Aynı üç grubu açıkça sayan yeni brief 3/3 doğru.
+- **Eşik harfiyen geçilmedi:** %90 aşıldı, ama sessiz yanlış 0 değil ve eski brief'lerde sonuç düz listenin 2 cevap altında. Eski brief'lerdeki 5 hatanın hepsinde uyarı var ve 4'ünde kuralın kendisi doğru (gereksiz uyarı veya eksik koşul numarası). Aynı yapı ilk turda 170/171 almıştı; bu kadar fark 3 tekrarda koşudan koşuya değişiyor.
+- **Belirsizliği modele bildirtmek işe yaramadı:** Bunu isteyen bir prompt, iki belirsiz deneme brief'inde 4 cevabın hiçbirinde uyarmadı ([62](62-rule-shapes-trials.txt), son bölüm). Bu yüzden kullanılmadı.
+
 ## Gruplar mı, ağaç mı?
 İki yapı arasındaki 2 cevaplık farkın tamamı kategori brief'inden geliyor; 3 tekrarla bu bir üstünlük sayılmaz. Ağacın yazabildiği ama grupların yazamadığı bir brief çıkmadı. "İki ayrı veya" brief'inde gruplar da 3/3 doğruydu.
 
@@ -68,4 +84,4 @@ go run . -rejudge -shape groups -answers ../../../docs/claude-api/61-rule-shapes
   -cases ../../internal/eval/segment_cases.json,compound_cases.json
 ```
 
-`-rejudge` olmadan ve `ANTHROPIC_API_KEY` ile Claude'a sorar. Bu ölçümün tamamı denemelerle birlikte $0,42 tuttu.
+`-rejudge` olmadan ve `ANTHROPIC_API_KEY` ile Claude'a sorar. İlk tur denemelerle birlikte $0,42, ikinci tur $0,16 tuttu.

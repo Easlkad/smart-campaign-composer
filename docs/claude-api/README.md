@@ -63,6 +63,8 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `60-rule-shapes-tree.txt` | Aynısı, ağaç | "veya" 38/42, 4 sessiz yanlış |
 | `61-rule-shapes-answers.jsonl` | 58-60'ın bütün ham cevapları | 693 brief |
 | `62-rule-shapes-trials.txt` | Prompt denemeleri ve sessiz yanlışın nedeni | alan sırası ve bir prompt cümlesi |
+| `63-rule-shapes-second-round.txt` | Gruplar, o cümle olmadan, 15 yeni brief ile | "veya" 75/78, 3 sessiz yanlış |
+| `64-rule-shapes-second-round-answers.jsonl` | 63'ün ham cevapları | 276 brief |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 

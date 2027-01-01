@@ -74,7 +74,7 @@ func TestBrokenTreesAreRejected(t *testing.T) {
 }
 
 func TestExpectedAnswersAreValid(t *testing.T) {
-	cases, err := loadCases([]string{"../../internal/eval/segment_cases.json", "compound_cases.json", "dev_cases.json", "fresh_cases.json"})
+	cases, err := loadCases([]string{"../../internal/eval/segment_cases.json", "compound_cases.json", "dev_cases.json", "fresh_cases.json", "second_round_cases.json"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -41,6 +41,7 @@ type shape struct {
 var shapes = []shape{
 	{name: "flat", read: readFlat},
 	{name: "groups", prompt: groupsPrompt, schema: groupsSchema, read: readGroups},
+	{name: "groups-2", prompt: groups2Prompt, schema: groupsSchema, read: readGroups},
 	{name: "groups-guarded", prompt: guardedPrompt, schema: guardedSchema, read: readGuarded},
 	{name: "tree", prompt: treePrompt, schema: treeSchema, read: readTree},
 }
