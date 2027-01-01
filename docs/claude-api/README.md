@@ -42,6 +42,11 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `33-languages-log.jsonl` | 31 ve 32 sırasındaki log | 182 çağrı |
 | `34-segment-language-wish.txt` | Mesaj dili isteğini bildiren prompt, 64 brief x 3 | 187/192, dil isteği 15/15 |
 | `35-language-wish-log.jsonl` | 34 sırasındaki log | 195 çağrı |
+| `36-ab-angles.txt` | B metninin ilk prompt'u, 9 brief x 3 | 16/27 |
+| `38-ab-angles-stricter.txt` | A'dan cümle kopyalamayı yasaklayan prompt, 9 brief x 3 | 26/27 |
+| `40-ab-urgency.txt` | "bugün" gibi kelimeleri örnek vererek yasaklayan prompt, 3 aciliyet brief'i x 6 | 12/18 |
+| `42-ab-final.txt` | Aynı kuralın o kelimeler anılmadan yazılmış hali, 9 brief x 5 | 41/45 |
+| `37, 39, 41, 43-*-log.jsonl` | Yukarıdaki dört koşunun log'ları | 117 çağrı |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 
@@ -71,6 +76,13 @@ Beklenen cevaplar modele sorulmadan önce elle yazıldı: [`segment_cases.json`]
 **İki dil (31-33):** 4 yeni içerik brief'inde metnin dili brief'inkinden farklı (Türkçeden İngilizceye, İngilizce ve Almancadan Türkçeye). "Mesajlar İngilizce olsun" diyen brief'te beklenen artık müşterinin dilidir, bu yüzden sonuç eski koşularla doğrudan karşılaştırılamaz. 31'deki 4 hata iki brief'ten geliyor ("ayakkabı ya da elektronik", "en çok harcayan 100 müşteri"); ikisi de 20'de de hatalıydı ve hiçbiri sessiz değil. 182 çağrı yaklaşık 0,08 dolar tuttu.
 
 **Mesaj dili isteği (34-35):** "Mesajlar İngilizce olsun" gibi 3 brief'te istek her denemede bildirildi. Dil isteği içermeyen İngilizce brief'te ve İngilizce kursu duyuran brief'te uyarı çıkmadı. 5 hatanın 2'si "sessiz" görünüyor (`new-without-order`), ama model "son 7 gün" için `max 7` yerine `min 0, max 7` yazmış; seçilen kişiler aynıdır. Set bunu ayrı bir kural sayıyor. Diğer 3 hatada uyarı var.
+
+**A/B testi (36-43):** B metninin A ile ortak kelime oranı her alanda en fazla %50 olmalı, ayrıca brief'te olmayan son tarih, stok ve sayı aranır.
+- 36'daki 11 hatanın hepsi benzerlikti: açılış yeni, devamı A'nın cümleleriydi.
+- 38'de benzerlik düzeldi. Tek hata yanlış alarmdı (Türkçe SMS'in dili tanınamadı), ama metinleri okuyunca 15 Ocak'ta biten bir indirim için "bu gece harekete geç" yazıldığı görüldü. Bu kontrol sonradan eklendi.
+- 40'ta yasak kelimeleri saymak onları çoğalttı, bu yüzden kural yeniden yazıldı.
+- 42'deki 4 hatanın hepsi son tarihi olmayan brief'lerde geçen "bugün/today" kelimesi. Son tarihli brief 5/5. Cevaplardan birinin sonunda anlamsız karakterler de var (`](no)`); eval bunu ayrıca aramıyor, metin onaydan önce okunmalı.
+- Dört koşu yaklaşık 0,10 dolar tuttu. Metnin seçilen açıyı taşıdığını eval ölçmez.
 
 **Sınırlar:** Set küçük ve brief'leri bu projeyi yazan kişi/araç hazırladı; gerçek pazarlamacı brief'leri daha dağınık olabilir. 3 tekrar, nadir hataları göstermeye yetmez. "Aldı" ifadesinin sepete çevrilmesi (aşağıda) bu koşularda hiç görülmedi.
 

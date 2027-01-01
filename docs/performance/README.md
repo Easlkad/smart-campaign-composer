@@ -41,12 +41,13 @@ Ham çıktı: [queue.txt](queue.txt).
 |---|---|---|
 | Tek metin | 21,9 / 21,2 / 21,6 sn | 21,6 sn |
 | Türkçe ve İngilizce metin | 23,5 / 23,0 / 23,6 sn | 23,4 sn |
+| İki dil ve A/B testi | 23,1 / 22,9 / 23,3 sn | 23,1 sn |
 
-Fark yaklaşık %8. Yeni sürüm her mesaja dil yazar, onaydan önce kitleyi dillere göre sayar ve metinsiz mesaj kalmadığını kontrol eder. Hangisinin ne kadar tuttuğu ayrıca ölçülmedi.
+İki dilin farkı yaklaşık %8, A/B testinin ölçülebilir bir maliyeti yok. Yeni sürüm her mesaja dil yazar, onaydan önce kitleyi dillere göre sayar ve metinsiz mesaj kalmadığını kontrol eder. Hangisinin ne kadar tuttuğu ayrıca ölçülmedi.
 
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
 
 `scheduled.sql` ayrı koşar: bütün migration'lar uygulanmış boş bir veritabanı ister.
 
-Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler.
+Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler. Sonuna `ab` eklenirse A/B testli kampanyaları onaylar.

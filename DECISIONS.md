@@ -464,3 +464,32 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Kitleye, kontrol ile kuyruğa yazma arasındaki kısa sürede yeni bir dil girerse o kişi ana dildeki metni alır. Ana dilde metin yoksa onay geri alınır.
 
 **Kanıt:** 1 milyon mesajlık onay 21,6 saniyeden 23,4 saniyeye çıktı ([ölçüm](docs/performance/README.md#onayın-süresi)). Gerçek Claude'la dil algılama 120 cevapta hatasız, içerik 60/60 ([31-33](docs/claude-api/README.md)).
+
+## 31. A/B testi
+
+**Karar:** İsteğe bağlıdır, varsayılan tek metindir. Kullanıcı B'nin açısını dört seçenekten seçer: fayda, merak, aciliyet, hatırlatma. Metinlerin anahtarı `(campaign_id, language, variant)` olur.
+
+**Açı, ton değildir:** Ton mesajın nasıl söylendiğidir ve brief'ten gelir; iki metinde de aynıdır. Açı, müşteriye verilen sebeptir. İkisi birden değişseydi farkın nereden geldiği bilinemezdi.
+
+**Açı kampanyanın alanıdır (`angle_b`):** Metinlerde değil kampanyada tutulduğu için diller arasında farklı olamaz. Boş olması "test yok" demektir. B'yi eklemek, düzenlemek ve kaldırmak kampanyanın sürümünü artırır.
+
+**Açıyı kullanıcı seçer:** Claude'un önermesi bir çağrı ve doğrulanacak bir çıktı daha demekti. Serbest metin prompt'a yeni bir girdi ekler, farkın belirginliğini de garanti etmezdi.
+
+**B, A'yı görerek yazılır:** Claude'a aynı dildeki A metni de verilir ve ondan kopyalamaması istenir. B'nin kuralları ayrı bir prompt dosyasındadır; test yoksa istek hiç değişmez.
+
+**Eksik B onayı engeller:** Hata `422 missing_variant` olur. Ya eksik metin yazdırılır ya da B bütün dillerden kaldırılır. Dil yedeğinden farklı olarak burada kabul seçeneği yoktur: bir dilde herkes A alsaydı metinler değil diller karşılaştırılırdı.
+
+**Kişinin varyantı hesaplanır:** `sha256(kampanya + kişi)` ikiye böler ve sonuç onayda `messages.variant` alanına yazılır.
+- Aynı kişi SMS ve email'de aynı metni alır, yeniden denemede değişmez.
+- Kampanya da hesaba girdiği için aynı kişiler her testte B'ye düşmez.
+- Bölünme tam yarı değildir. Sıraya göre bölmek tam yarı verirdi, ama kitleye biri girince başkalarının varyantı değişirdi.
+
+**Kazanan seçilmez:** Ekranda metin başına kişi ve gönderim sayısı vardır. Tıklama verisi yoktur; uydurma bir sayı gerçek bir sonuç gibi görünürdü.
+
+**Mevcut kampanyalar:** Metinleri ve mesajları `a` sayıldı. Migration geri alınırsa B metinleri silinir ve B bekleyenler A'yı alır.
+
+**Kanıt:**
+- 1 milyon mesajlık onay 23,1 saniye sürdü, A/B'siz 23,4 saniyeydi ([ölçüm](docs/performance/README.md#onayın-süresi)). Üç koşuda da bölünme %50,0.
+- Gerçek Claude'la ilk prompt 16/27 aldı: B çoğunlukla yalnızca açılışı değiştiriyordu. Son prompt 41/45 ve kopyalama hatası yok ([36-43](docs/claude-api/README.md)).
+
+**Sınır:** Bir metnin seçilen açıyı gerçekten taşıyıp taşımadığını kod ölçemez; eval yalnızca A'ya benzerliği ve uydurma bilgiyi yakalar. Son karar metni okuyan kullanıcıdadır.

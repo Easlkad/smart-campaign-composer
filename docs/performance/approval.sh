@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Approves a million messages three times in a temporary stack without workers.
-# Usage: docs/performance/approval.sh first-port [before]
-# "before" is for a checkout from the time when a campaign had one text.
+# Usage: docs/performance/approval.sh first-port [before|ab]
+# "before" is for a checkout from the time when a campaign had one text, "ab" approves
+# campaigns with an A/B test.
 base=$1
 cd "$(dirname "$0")/../.." || exit 1
 export COMPOSE_PROJECT_NAME=sccapproval ANTHROPIC_API_KEY=
@@ -17,10 +18,14 @@ if [ "$2" != before ]; then
   sql "UPDATE customers SET language = CASE WHEN right(phone, 1) < '8' THEN 'tr' ELSE 'en' END WHERE city = 'Rize'" >/dev/null
   draft='"language":"tr","texts":[{"language":"tr",'$text'},{"language":"en",'$text'}]'
 fi
+if [ "$2" = ab ]; then
+  draft='"angle_b":"urgency","language":"tr","texts":[{"language":"tr",'$text'},{"language":"en",'$text'},{"language":"tr","variant":"b",'$text'},{"language":"en","variant":"b",'$text'}]'
+fi
 sql "VACUUM ANALYZE" >/dev/null
 for run in 1 2 3; do
   id=$(curl -s $api/campaigns -d '{"brief":"big","unsupported":[],"rule":{"conditions":[{"type":"city","cities":["Rize"]}]},'"$draft"'}' | sed 's/^{"id":"\([^"]*\)".*/\1/')
   curl -s -o /dev/null -w "run $run: approved in %{time_total}s, status %{http_code}\n" $api/campaigns/$id/approve -d '{"version":1}'
 done
-sql "SELECT campaign_id, count(*) FROM messages GROUP BY 1 ORDER BY 1"
+[ "$2" = before ] || variants="variant,"
+sql "SELECT campaign_id, $variants count(*) FROM messages GROUP BY 1 ${variants:+, 2} ORDER BY 1 ${variants:+, 2}"
 docker compose down -v >/dev/null 2>&1

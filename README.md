@@ -30,7 +30,15 @@ curl -N http://localhost:18081/content/compose \
 
 - `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe ve İngilizce kalıbı tanır, gerçek dil anlama yeteneği yoktur. Brief kutusunun altındaki 4 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
 - Gerçek Claude için `cp .env.example .env` yapıp `ANTHROPIC_API_KEY` değerini doldurun. Hangi modelin çalıştığını `GET /info` gösterir.
-- Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir.
+- Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir. Bir kampanyanın baştan sona bir kez yazılması **en fazla 8 çağrıdır**, yani bir saate en az 25 kampanya sığar:
+
+  | | En fazla | Türkçe brief, iki dilli kitle |
+  |---|---|---|
+  | Hedef kitle (cevap geçersizse bir kez daha sorulur) | 2 | 1 |
+  | A metinleri (ana dil, Türkçe, İngilizce) | 3 | 2 |
+  | B metinleri (yalnızca A/B testinde) | 3 | 2 |
+
+  "Mesajları baştan yaz" metin çağrılarını, brief'i yeniden çözdürmek hepsini tekrarlar; tekrar sayısının kampanya başına sınırı yoktur. Metin düzenlemek çağrı yapmaz. SDK'nın geçici hatalardaki kendi denemeleri bu sayıya girmez.
 - Portlar `.env` ile değiştirilebilir.
 - Seed tarihleri ilk kurulum anına göredir. Veritabanı uzun süre beklediyse "son 30 gün" kitleleri küçülür; `docker compose down -v` sıfırlar.
 
@@ -76,6 +84,8 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **Dil:** Mesajlar Türkçe ve İngilizce yazılır, ama yalnızca kitlede o dili konuşan biri varsa. Ana dil brief'in dilidir; dili bilinmeyen veya metni olmayan bir dil konuşan müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %15'i İngilizce, %1'i Almanca konuşur ([#30](DECISIONS.md)).
 
+**A/B testi (isteğe bağlı):** Mesajların altındaki "A/B testi ekle" ile ikinci bir metin yazdırılır. B'nin açısı fayda, merak, aciliyet veya hatırlatma olarak seçilir ve bütün dillerde aynıdır. Kitle kampanya ve kişiye göre yaklaşık yarı yarıya bölünür; aynı kişi SMS ve email'de aynı metni alır. Ekran metin başına kişi ve gönderim sayısını gösterir. **Kazanan metin seçilemez:** sistem tıklama verisi toplamaz ve sahte tıklama üretmez ([#31](DECISIONS.md)).
+
 Onayda ileri bir başlama saati seçilebilir (Türkiye saati, en fazla 30 gün sonrası). Seçilen saat gönderimin **başlama** saatidir, bitişi değil: kuyrukta başka kampanya varsa ilk mesaj gecikebilir ([#29](DECISIONS.md)).
 
 Gönderilen bir kampanya, durum panelinden kalıcı olarak durdurulabilir. Bekleyen mesajlar iptal edilir, o anda yolda olanlar tamamlanır ([#28](DECISIONS.md)).
@@ -103,7 +113,7 @@ cd web && npm install && npm run dev
 Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar, Anthropic mesaj ID'lerini içeren log ve bulduğumuz hata [docs/claude-api](docs/claude-api/README.md) altında.
 
 ## Eval seti
-`make eval`, 64 segment ve 20 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
+`make eval`, 64 segment ve 29 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
 
 ## Ölçekleme
 İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).
@@ -125,9 +135,8 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Provider tekrar anahtarını desteklemiyorsa cevabı kaybolan mesaj yeniden gönderilmez, "belirsiz" sayılır ([#16](DECISIONS.md)).
 - Provider anahtarı uzun süre reddederse, o sırada denenmiş bir mesaj sonraki ilk geçici hatada başarısız sayılabilir.
 - Brief "mesajlar İngilizce olsun" dese de herkes kendi dilindeki metni alır; bu, onayda kabul edilmesi gereken bir uyarı olarak gösterilir. Ana dil elle değiştirilemez.
+- A/B testinde bölünme küçük kitlelerde yarıdan belirgin biçimde kayabilir; tek kişilik kitlede metinlerden birini kimse almaz. Ekran bunu söyler ama onayı engellemez.
 - Zamanlanmış kampanyanın saati onaydan sonra değiştirilemez; kampanya iptal edilip yenisi açılır.
 - Zamanlanmış kampanyanın alıcıları onayda belirlenir. Başlama saatine kadar kitleye yeni girenler mesaj almaz.
 - Durdurulan kampanya yeniden başlatılamaz. Aynı kitleye yeni kampanya açılırsa, mesajı almış olanlara tekrar gider.
 - Kampanya listesi en yeni 50 kaydı gösterir; arama ve sayfalama yok.
-
-**Henüz yapılmayan bonuslar:** A/B testi.
