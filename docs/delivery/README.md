@@ -38,3 +38,9 @@ Tekrarlamak için: `docs/delivery/trial.sh true 28080`. Ortamı silmek için: `d
 - Durdurma isteği ikinci kez gelince zamanlar değişmedi.
 
 **Kampanyalar hızı paylaşmaya başladıktan sonra** ([çıktı](stop-shared-queue.txt)) aynı deneme bir kez daha koştu: durdurma 15 saniyede tamamlandı, iki kez giden 0. Küçük kampanya bu kez beklemedi; durdurmadan önce 454 mesajı gitmişti. Bizde 1.086, provider'da 1.088 teslim var: aradaki 2 mesaj, cevabı alınamadan durdurulduğu için "belirsiz" yazıyor.
+
+## Müşteriyi silmek
+[Çıktı](deleted.txt), 2 worker ile bir kez koştu ([deleted.sh](deleted.sh)). İki kampanya onaylandıktan sonra beş müşteri silindi: üçünün mesajları yazılmış ve başlama saatini bekliyordu, ikisininki henüz yazılmamıştı.
+
+- Silinenlerin mesajlarının hepsi "atlandı" oldu, sağlayıcıya hiçbiri verilmedi. Diğerleri gönderildi, toplamlar değişmedi.
+- Aynı müşteriyi ikinci kez silmek hiçbir şeyi değiştirmedi. Olmayan bir müşteri hata verdi.

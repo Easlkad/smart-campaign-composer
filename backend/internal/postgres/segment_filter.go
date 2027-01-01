@@ -19,6 +19,7 @@ type segmentFilter struct {
 }
 
 // buildSegmentFilter returns the expression and the arguments it refers to.
+// Deleted customers are in no segment.
 //
 // Periods such as "the last 30 days" are counted back from asOf. Activity
 // after asOf counts as well, so asking again later about an approved campaign
@@ -29,6 +30,7 @@ func buildSegmentFilter(rule segment.Rule, asOf time.Time) (string, []any, error
 	if err != nil {
 		return "", nil, err
 	}
+	expression = notDeleted + "\nAND " + expression
 	if len(rule.AnyOf) == 0 {
 		return expression, filter.args, nil
 	}

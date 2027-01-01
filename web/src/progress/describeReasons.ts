@@ -4,6 +4,7 @@ import { formatNumber } from '../format.ts'
 const explanations: Record<string, string> = {
   no_consent: 'onaydan sonra iznini geri çekti',
   campaign_stopped: 'kampanya durdurulduğu için gönderilmedi',
+  customer_deleted: 'müşteri kaydı silindiği için gönderilmedi',
   left_segment: 'artık hedef kitlede değil',
   not_prepared: 'mesajı teknik bir hata nedeniyle hazırlanamadığı için gönderilmedi',
   rejected: 'sağlayıcı tarafından reddedildi',

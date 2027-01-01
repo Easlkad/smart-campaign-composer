@@ -705,7 +705,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 **Bedeli ve sınırlar:**
 - Toplam iş azalmadı, arka plana geçti: 500 bin mesajın hazırlanması 2 worker'la yaklaşık 8 saniye.
 - Çalışan worker yoksa onay yine hemen döner, ama mesajlar hazırlanmaz. `NoWorker` ve `PreparationStalled` alarmları bunun içindir.
-- Listedeki kişilerde yabancı anahtar yoktur. Hazırlıktan önce silinen müşteri atlanır ve toplam o kadar azalır.
+- Listedeki kişilerde yabancı anahtar yoktur. Silinen müşterinin satırı kaldığı için (#41) bu, sayıları bozmaz.
 - Hata veren parça diğerlerini bekletmez (#40).
 
 ## 40. Hazırlanamayan parça: bekle, ayıkla, ayır
@@ -733,3 +733,36 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Her kampanyaya ayrı worker: kampanya sayısı kadar bağlantı ister, sorunlu kampanyanın kendisini yine kurtarmaz.
 
 **Bedeli:** Dört sütun ve ayıklama kodu. Migration geri alınacaksa ve bozuk parça varsa geri alma durur; kimse kaybolmaz, ama parça önce elle düzeltilmelidir.
+
+## 41. Silinen müşteri: satır kalır, kişisel veriler gider
+
+**Sorun:** Mesajı olan bir müşteri silinemiyordu (yabancı anahtar). Hazırlıktan önce silinen ise toplamdan sessizce düşüyordu.
+
+**Karar:** Silmek, satırı kaldırmak değil boşaltmaktır. Ad, soyad, şehir, dil, email ve telefon temizlenir, izinler geri çekilir, `deleted_at` yazılır. Email ve telefon boşa çıkar, aynı kişi yeniden kayıt olabilir.
+
+| Ne zaman silindi? | Ne olur? |
+|---|---|
+| Onaydan önce | Kitlede yoktur: sayım, örnekler, şehir listesi ve alıcı listesi onu görmez |
+| Onaydan sonra, gönderilmeden | "Atlandı", nedeni "müşteri kaydı silindiği için gönderilmedi" |
+| Gönderildikten sonra | "Gönderildi" kalır |
+
+**Nasıl korunur?**
+- Kural tek yerdedir (`notDeleted`) ve her kitle sorgusuna kendiliğinden girer. İzni yanlışlıkla geri açılan silinmiş müşteri de seçilmez.
+- Worker mesajı sağlayıcıya vermeden hemen önce yeniden bakar.
+- Silinmiş satırda kişisel veri kalmasını veritabanı kuralı engeller.
+- Tekrar silmek hiçbir şeyi değiştirmez, ilk silme tarihi kalır. Aynı anda gelen isteklerden yalnızca biri siler.
+- Migration geri alınıp yeniden uygulanırsa silinenler yine silinmiş sayılır; yalnızca tarihleri yenilenir.
+
+**Nasıl yapılır?** `docker compose run --rm --build delete-customer <müşteri-id>`. HTTP ucu bilerek yok: uygulamada giriş olmadığı için adrese ulaşan herkes müşteri silebilirdi.
+
+**Alternatifler:**
+- `ON DELETE SET NULL`: satır gerçekten gider, ama A/B testindeki kişi sayıları sonradan azalır, yabancı anahtar gevşer ve hazırlığı yaklaşık %6 yavaşlatan bir indeks gerekir.
+- Yalnızca hazırlıkta bulunamayanları saymak: mesajı yazılmış müşteri yine silinemez.
+
+**Bedeli ve sınırlar:**
+- Satır, siparişler ve mesaj geçmişi kişisel alanlar olmadan kalır. Bunun KVKK için yeterli olup olmadığı hukuki bir karardır.
+- Silme anında worker'ın elinde olan mesaj yine gidebilir; izin geri çekmede de böyledir.
+- Yazım ekranının örnek müşterileri Redis'te bir dakika saklanır, silinen kişinin adı ve şehri o süre görünebilir.
+- İleri tarihli kampanyada silinen kişi, başlama saatine kadar "bekliyor" görünür.
+
+**Kanıt:** [deneme](docs/delivery/README.md#müşteriyi-silmek), [ölçüm](docs/performance/README.md#silinen-müşteriler).

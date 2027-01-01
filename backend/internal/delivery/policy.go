@@ -76,6 +76,7 @@ const (
 	ReasonRetriedTooLong  = "retried_too_long"
 	ReasonNoConsent       = "no_consent"
 	ReasonLeftSegment     = "left_segment"
+	ReasonCustomerDeleted = "customer_deleted"
 	ReasonWorkerLost      = "worker_lost"
 	ReasonCampaignStopped = "campaign_stopped"
 	// ReasonNotPrepared belongs to recipients who have no message at all.

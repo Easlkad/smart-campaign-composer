@@ -43,12 +43,16 @@ type claimedRow struct {
 type customerState struct {
 	recipient content.Recipient
 	address   string
+	// known is false for a deleted customer.
+	known     bool
 	consent   bool
 	inSegment bool
 }
 
 func (s customerState) reasonToSkip() string {
 	switch {
+	case !s.known:
+		return delivery.ReasonCustomerDeleted
 	case !s.consent:
 		return delivery.ReasonNoConsent
 	case !s.inSegment:
@@ -178,13 +182,14 @@ func readCustomers(
 	query := fmt.Sprintf(`
 		SELECT c.id, c.first_name, c.last_name, c.city,
 			CASE $%[1]d::text WHEN 'sms' THEN c.phone ELSE c.email END,
+			%[4]s,
 			EXISTS (
 				SELECT 1 FROM channel_consents consent
 				WHERE consent.customer_id = c.id AND consent.channel = $%[1]d::text AND consent.granted
 			),
 			(%[3]s)
 		FROM customers c
-		WHERE c.id = ANY($%[2]d::uuid[])`, len(args)-1, len(args), filter)
+		WHERE c.id = ANY($%[2]d::uuid[])`, len(args)-1, len(args), filter, notDeleted)
 
 	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {
@@ -195,7 +200,7 @@ func readCustomers(
 	var customer customerState
 	_, err = pgx.ForEachRow(rows, []any{
 		&id, &customer.recipient.FirstName, &customer.recipient.LastName, &customer.recipient.City,
-		&customer.address, &customer.consent, &customer.inSegment,
+		&customer.address, &customer.known, &customer.consent, &customer.inSegment,
 	}, func() error {
 		customers[id] = customer
 		return nil

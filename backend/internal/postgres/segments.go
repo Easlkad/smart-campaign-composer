@@ -65,7 +65,7 @@ func (s *Segments) CountOverlaps(ctx context.Context, groups []segment.Group) ([
 	if err != nil {
 		return nil, err
 	}
-	query := "SELECT ARRAY[" + strings.Join(meets, ", ") + "] AS meets, count(*) FROM customers c GROUP BY meets"
+	query := "SELECT ARRAY[" + strings.Join(meets, ", ") + "] AS meets, count(*) FROM customers c WHERE " + notDeleted + " GROUP BY meets"
 
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -153,7 +153,7 @@ func textLanguage(available, mainLanguage int) string {
 func (s *Segments) Vocabulary(ctx context.Context) (segment.Vocabulary, error) {
 	const query = `
 		SELECT
-			ARRAY(SELECT DISTINCT city FROM customers ORDER BY city),
+			ARRAY(SELECT DISTINCT city FROM customers c WHERE ` + notDeleted + ` ORDER BY city),
 			ARRAY(SELECT DISTINCT category FROM products ORDER BY category)`
 
 	var vocabulary segment.Vocabulary

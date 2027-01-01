@@ -91,6 +91,21 @@ Bozuk parçaların ayrılması (#40) eklendikten sonra aynı deneme yeniden koş
 
 Aynı değişiklik, aşağıdaki 1 milyon mesajlık denemede iki dilli onayı ortalama 23,4 saniyeden 2,5'e, A/B testli onayı 23,1'den 3,4'e indirdi.
 
+## Silinen müşteriler
+500 bin müşteri. Silinenleri dışarıda bırakan koşul varken ve yokken aynı sorgular sırayla koştu; tablo 6 turun ortancasıdır. Betik: [deleted.sh](deleted.sh), çıktı: [deleted.txt](deleted.txt).
+
+| Sorgu | Kimse silinmemişken: koşulsuz / koşullu | Yaklaşık %10'u silinmişken: koşulsuz / koşullu |
+|---|---|---|
+| Herkes | 164 / 155 ms | 145 / 140 ms |
+| Tek şehir | 58 / 61 ms | 60 / 63 ms |
+| Örnek brief | 150 / 141 ms | 137 / 135 ms |
+| Şehir listesi | 23 / 26 ms | 26 / 27 ms |
+| En uzun ad ve soyad | 248 / 260 ms | 245 / 238 ms |
+
+Fark iki yöne de çıkıyor ve en fazla 12 ms; bu yüzden ek indeks konmadı. Bir müşteriyi silmek ortanca 0,8 ms, tekrar silmek 0,02 ms.
+
+Onay ve hazırlık değişmedi. Yukarıdaki 500 bin mesajlık deneme aynı gün iki sürümle de koştu: hazırlık önceki sürümde 7,9 / 8,3 / 15,0 saniye, yenisinde 8,0 / 8,4 / 15,2 saniye; onay ikisinde de yaklaşık 1,2 saniye. İki kez giden 0. Yeni sürümün ilk koşusunda sağlayıcı 2 isteği limit üstü sayıp geri çevirdi, sonraki koşuda 0; önceki sürümlerin denemelerinde de ara sıra görülmüştü ([#17](../../DECISIONS.md)).
+
 ## Onayın süresi
 Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi [approval.txt](approval.txt) dosyasının sonundadır. 1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
 
@@ -105,6 +120,6 @@ Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi 
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
 
-`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh` ve `approval.sh` güncel şemayla çalışır.
+`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh`, `deleted.sh` ve `approval.sh` güncel şemayla çalışır.
 
 Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler. Sonuna `ab` eklenirse A/B testli kampanyaları onaylar.

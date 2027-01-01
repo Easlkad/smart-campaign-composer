@@ -180,6 +180,17 @@ services:
       timeout: 3s
       retries: 30
 
+  # Removes the personal data of one customer: docker compose run --rm --build delete-customer <id>
+  delete-customer:
+    profiles: [delete-customer]
+    build:
+      context: backend
+      target: delete-customer
+    environment: *database-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   # Asks the language model a fixed set of briefs, see internal/eval.
   eval:
     profiles: [eval]

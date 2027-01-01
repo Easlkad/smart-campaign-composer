@@ -63,7 +63,7 @@ flowchart LR
 
 | Klasör | İçerik |
 |---|---|
-| `backend/cmd` | Çalışan programlar: api, worker, migrate, seed, mock-provider, eval |
+| `backend/cmd` | Çalışan programlar: api, worker, migrate, seed, delete-customer, mock-provider, eval |
 | `backend/internal` | İş kuralları (`segment`, `content`, `campaign`, `delivery`) ve bağlantılar (`postgres`, `redisstate`, `llm`, `httpapi`) |
 | `web/src` | Arayüz: `screens`, `components`, `navigation`, `api` |
 | `docs` | Gerçek Claude, gönderim ve performans denemelerinin kanıtları |
@@ -89,6 +89,8 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 **Linkler:** Mesajlarda yalnızca `.env` içindeki `TRUSTED_SITES` adreslerine, `https://` ile link verilebilir (varsayılan `magaza.example`; alt siteler ayrıca yazılır). Başka bir link, `https://` eksiği veya linkin içinde müşteri bilgisi varsa kampanya onaylanamaz. Worker her mesajı göndermeden önce güncel listeye yeniden bakar ([#37](DECISIONS.md)).
 
 **Dil:** Mesajlar Türkçe ve İngilizce yazılır, ama yalnızca kitlede o dili konuşan biri varsa. Ana dil brief'in dilidir; dili bilinmeyen veya metni olmayan bir dil konuşan müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %15'i İngilizce, %1'i Almanca konuşur ([#30](DECISIONS.md)).
+
+**Müşteri silmek:** `docker compose run --rm --build delete-customer <müşteri-id>` kişisel verileri temizler ve izinleri geri çeker; satır, mesajlar ve istatistikler için kalır. Bekleyen mesajları gönderilmez, panelde "atlandı" görünür. Tekrarlamak zararsızdır ([#41](DECISIONS.md)).
 
 **A/B testi (isteğe bağlı):** Mesajların altındaki "A/B testi ekle" ile ikinci bir metin yazdırılır. B'nin açısı fayda, merak, aciliyet veya hatırlatma olarak seçilir ve bütün dillerde aynıdır. Kitle kampanya ve kişiye göre yaklaşık yarı yarıya bölünür; aynı kişi SMS ve email'de aynı metni alır. Ekran metin başına kişi ve gönderim sayısını gösterir. **Kazanan metin seçilemez:** sistem tıklama verisi toplamaz ve sahte tıklama üretmez ([#31](DECISIONS.md)).
 
@@ -146,7 +148,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - "Veya" içeren bir kitlede mesaj bazen yalnızca bir gruba uyar: "90 gündür almayan ya da yeni üye olan" kitleye "sizi özledik" yazılabilir. Metni onaydan önce okumak gerekir ([ölçüm](docs/claude-api/rule-shapes.md)).
 - "İzmir'de yaşayan, 3 sipariş veren ya da 2 yıllık üye olan" gibi iki türlü okunabilen bir brief'te Claude sormaz, birini seçer. Bu yüzden ekran iki okumayı kişi sayılarıyla gösterir ve pazarlamacı seçmeden onaylanamaz. Claude "veya"yı tamamen "ve"ye çevirirse bu soru çıkmaz ([#36](DECISIONS.md)).
 - Bir kişi iki ayrı kampanyanın kitlesindeyse iki kampanyadan da mesaj alır. Tekrar koruması kampanya içindedir.
-- Kampanyalar aynı kuyruğu paylaşır; büyük bir kampanya, sonra onaylananı bekletir.
+- Kampanyalar aynı kuyruğu paylaşır; hız paylaşıldığı için büyük bir kampanya sürerken diğerleri daha yavaş gönderilir ([#38](DECISIONS.md)).
 - Provider tekrar anahtarını desteklemiyorsa cevabı kaybolan mesaj yeniden gönderilmez, "belirsiz" sayılır ([#16](DECISIONS.md)).
 - Provider anahtarı uzun süre reddederse, o sırada denenmiş bir mesaj sonraki ilk geçici hatada başarısız sayılabilir.
 - Brief "mesajlar İngilizce olsun" dese de herkes kendi dilindeki metni alır; bu, onayda kabul edilmesi gereken bir uyarı olarak gösterilir. Ana dil elle değiştirilemez.

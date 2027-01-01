@@ -136,3 +136,142 @@ big: stop completed after 7.4 s
   sent | - | 1896
   skipped | campaign_stopped | 498086
 sent: 8496, provider: {"delivered":8497,"delivered_twice":0,"repeated":72,"over_limit":0,"throttled":179,"failed":472,"rejected":70}
+
+# after deleted customers are left out (19th migration): the same trial, twice
+up exit 0
+## round 1
+big approved in 1.178541s, status 200
+small approved in 0.073227s, status 200
+  panel {"started":true,"sms":{"preparing":249000,"waiting":1000,"sent":0 email {"preparing":249000,"waiting":1000,"sent":0
+  panel {"started":true,"sms":{"preparing":213000,"waiting":36966,"sent":34 email {"preparing":212000,"waiting":37953,"sent":47
+  panel {"started":true,"sms":{"preparing":175000,"waiting":74923,"sent":77 email {"preparing":175000,"waiting":74908,"sent":91
+  panel {"started":true,"sms":{"preparing":136000,"waiting":113878,"sent":122 email {"preparing":135000,"waiting":114862,"sent":135
+big: last message written after 8.0 s, first sent after 1.1 s
+small: first sent after 0.2 s, finished after 16.0 s
+big: stop completed after 4.6 s
+  failed | rejected | 13
+  sent | - | 1944
+  skipped | campaign_stopped | 498038
+  unknown | no_answer | 5
+## round 2
+big approved in 1.160859s, status 200
+small approved in 0.062356s, status 200
+  panel {"started":true,"sms":{"preparing":250000,"waiting":0,"sent":0 email {"preparing":250000,"waiting":0,"sent":0
+  panel {"started":true,"sms":{"preparing":219000,"waiting":30978,"sent":21 email {"preparing":219000,"waiting":30978,"sent":21
+  panel {"started":true,"sms":{"preparing":183000,"waiting":66938,"sent":61 email {"preparing":183000,"waiting":66933,"sent":66
+  panel {"started":true,"sms":{"preparing":146000,"waiting":103886,"sent":112 email {"preparing":145000,"waiting":104886,"sent":113
+big: last message written after 8.6 s, first sent after 1.4 s
+small: first sent after 0.4 s, finished after 13.8 s
+big: stop completed after 4.3 s
+  failed | rejected | 16
+  sent | - | 1598
+  skipped | campaign_stopped | 498383
+  unknown | no_answer | 3
+## round 3
+big approved in 1.162199s, status 200
+small approved in 0.067115s, status 200
+killed a worker
+  panel {"started":true,"sms":{"preparing":244000,"waiting":6000,"sent":0 email {"preparing":244000,"waiting":6000,"sent":0
+  panel {"started":true,"sms":{"preparing":226000,"waiting":23973,"sent":26 email {"preparing":226000,"waiting":23966,"sent":33
+  panel {"started":true,"sms":{"preparing":209000,"waiting":40926,"sent":71 email {"preparing":208000,"waiting":41923,"sent":75
+  panel {"started":true,"sms":{"preparing":188000,"waiting":61884,"sent":113 email {"preparing":188000,"waiting":61878,"sent":118
+big: last message written after 15.1 s, first sent after 1.7 s
+small: first sent after 0.7 s, finished after 14.2 s
+big: stop completed after 7.1 s
+  failed | rejected | 20
+  sent | - | 1646
+  skipped | campaign_stopped | 498332
+  unknown | no_answer | 2
+sent: 8133, provider: {"delivered":8143,"delivered_twice":0,"repeated":101,"over_limit":2,"throttled":198,"failed":433,"rejected":83}
+up exit 0
+## round 1
+big approved in 1.271868s, status 200
+small approved in 0.064108s, status 200
+  panel {"started":true,"sms":{"preparing":250000,"waiting":0,"sent":0 email {"preparing":250000,"waiting":0,"sent":0
+  panel {"started":true,"sms":{"preparing":215000,"waiting":34972,"sent":28 email {"preparing":214000,"waiting":35973,"sent":27
+  panel {"started":true,"sms":{"preparing":177000,"waiting":72925,"sent":75 email {"preparing":176000,"waiting":73929,"sent":70
+  panel {"started":true,"sms":{"preparing":138000,"waiting":111881,"sent":119 email {"preparing":138000,"waiting":111880,"sent":116
+big: last message written after 8.0 s, first sent after 1.4 s
+small: first sent after 0.4 s, finished after 12.9 s
+big: stop completed after 4.5 s
+  failed | rejected | 21
+  sent | - | 1318
+  skipped | campaign_stopped | 498659
+  unknown | no_answer | 2
+## round 2
+big approved in 1.185241s, status 200
+small approved in 0.064807s, status 200
+  panel {"started":true,"sms":{"preparing":250000,"waiting":0,"sent":0 email {"preparing":250000,"waiting":0,"sent":0
+  panel {"started":true,"sms":{"preparing":223000,"waiting":26975,"sent":25 email {"preparing":222000,"waiting":27976,"sent":23
+  panel {"started":true,"sms":{"preparing":189000,"waiting":60927,"sent":72 email {"preparing":189000,"waiting":60932,"sent":67
+  panel {"started":true,"sms":{"preparing":151000,"waiting":98881,"sent":118 email {"preparing":150000,"waiting":99882,"sent":117
+big: last message written after 8.4 s, first sent after 1.3 s
+small: first sent after 0.5 s, finished after 13.0 s
+big: stop completed after 4.2 s
+  failed | rejected | 15
+  sent | - | 1451
+  skipped | campaign_stopped | 498530
+  unknown | no_answer | 4
+## round 3
+big approved in 1.159879s, status 200
+small approved in 0.112014s, status 200
+killed a worker
+  panel {"started":true,"sms":{"preparing":239000,"waiting":10994,"sent":6 email {"preparing":239000,"waiting":10999,"sent":1
+  panel {"started":true,"sms":{"preparing":220000,"waiting":29947,"sent":52 email {"preparing":219000,"waiting":30952,"sent":47
+  panel {"started":true,"sms":{"preparing":204000,"waiting":45899,"sent":99 email {"preparing":203000,"waiting":46907,"sent":91
+  panel {"started":true,"sms":{"preparing":185000,"waiting":64855,"sent":143 email {"preparing":185000,"waiting":64862,"sent":135
+big: last message written after 15.2 s, first sent after 1.3 s
+small: first sent after 0.4 s, finished after 15.6 s
+big: stop completed after 6.9 s
+  failed | rejected | 21
+  sent | - | 1885
+  skipped | campaign_stopped | 498092
+  unknown | no_answer | 2
+sent: 7599, provider: {"delivered":7607,"delivered_twice":0,"repeated":74,"over_limit":0,"throttled":174,"failed":404,"rejected":91}
+
+# the version before it (18th migration), on the same day
+up exit 0
+## round 1
+big approved in 1.159671s, status 200
+small approved in 0.059447s, status 200
+  panel {"started":true,"sms":{"preparing":250000,"waiting":0,"sent":0 email {"preparing":250000,"waiting":0,"sent":0
+  panel {"started":true,"sms":{"preparing":216000,"waiting":33958,"sent":40 email {"preparing":215000,"waiting":34966,"sent":34
+  panel {"started":true,"sms":{"preparing":178000,"waiting":71914,"sent":84 email {"preparing":177000,"waiting":72918,"sent":82
+  panel {"started":true,"sms":{"preparing":140000,"waiting":109867,"sent":131 email {"preparing":139000,"waiting":110874,"sent":126
+big: last message written after 7.9 s, first sent after 1.1 s
+small: first sent after 0.2 s, finished after 14.6 s
+big: stop completed after 4.3 s
+  failed | rejected | 18
+  sent | - | 1672
+  skipped | campaign_stopped | 498308
+  unknown | no_answer | 2
+## round 2
+big approved in 1.170011s, status 200
+small approved in 0.066812s, status 200
+  panel {"started":true,"sms":{"preparing":250000,"waiting":0,"sent":0 email {"preparing":249000,"waiting":1000,"sent":0
+  panel {"started":true,"sms":{"preparing":214000,"waiting":35966,"sent":34 email {"preparing":214000,"waiting":35971,"sent":29
+  panel {"started":true,"sms":{"preparing":177000,"waiting":72916,"sent":82 email {"preparing":177000,"waiting":72925,"sent":75
+  panel {"started":true,"sms":{"preparing":140000,"waiting":109865,"sent":133 email {"preparing":140000,"waiting":109874,"sent":125
+big: last message written after 8.3 s, first sent after 1.2 s
+small: first sent after 0.2 s, finished after 14.7 s
+big: stop completed after 4.2 s
+  failed | rejected | 21
+  sent | - | 1781
+  skipped | campaign_stopped | 498195
+  unknown | no_answer | 3
+## round 3
+big approved in 1.157160s, status 200
+small approved in 0.082936s, status 200
+killed a worker
+  panel {"started":true,"sms":{"preparing":246000,"waiting":3994,"sent":6 email {"preparing":245000,"waiting":5000,"sent":0
+  panel {"started":true,"sms":{"preparing":227000,"waiting":22949,"sent":51 email {"preparing":227000,"waiting":22960,"sent":40
+  panel {"started":true,"sms":{"preparing":209000,"waiting":40903,"sent":95 email {"preparing":209000,"waiting":40916,"sent":84
+  panel {"started":true,"sms":{"preparing":189000,"waiting":60854,"sent":143 email {"preparing":189000,"waiting":60865,"sent":134
+big: last message written after 15.0 s, first sent after 1.3 s
+small: first sent after 0.3 s, finished after 14.7 s
+big: stop completed after 6.7 s
+  failed | rejected | 21
+  sent | - | 1778
+  skipped | campaign_stopped | 498196
+  unknown | no_answer | 5
+sent: 8174, provider: {"delivered":8184,"delivered_twice":0,"repeated":68,"over_limit":0,"throttled":202,"failed":420,"rejected":96}

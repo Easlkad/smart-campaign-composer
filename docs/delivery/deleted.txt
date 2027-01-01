@@ -1,0 +1,19 @@
+up exit 0
+ Image sccdelete-delete-customer Building
+ Image sccdelete-delete-customer Built
+Bursa approved, status 200
+messages are written and wait for the start: pending - 568
+  customer deleted
+  customer deleted
+  customer deleted
+the last one again:
+  customer was deleted before, nothing changed
+Ankara approved, status 200
+no worker, messages written: 0
+  customer deleted
+  customer deleted
+somebody unknown:
+"error":"delete customer: customer not found"}
+deleted after the messages were written: failed rejected 1|sent - 563|skipped customer_deleted 4
+deleted before the messages were written: failed rejected 13|sent - 976|skipped customer_deleted 4
+messages of deleted customers that were not skipped: 0

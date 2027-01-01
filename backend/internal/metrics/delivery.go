@@ -23,7 +23,7 @@ var knownResults = map[string][]string{
 		delivery.ReasonRejected, delivery.ReasonTooManyAttempts, delivery.ReasonRetriedTooLong, delivery.ReasonUnfitContent, delivery.ReasonUntrustedLink,
 	},
 	string(delivery.Unknown): {delivery.ReasonNoAnswer},
-	string(delivery.Skipped): {delivery.ReasonNoConsent, delivery.ReasonLeftSegment},
+	string(delivery.Skipped): {delivery.ReasonNoConsent, delivery.ReasonLeftSegment, delivery.ReasonCustomerDeleted},
 	resultRetry: {
 		delivery.ReasonThrottled, delivery.ReasonUnavailable, delivery.ReasonUnauthorized, delivery.ReasonNoAnswer,
 	},

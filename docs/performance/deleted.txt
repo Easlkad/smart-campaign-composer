@@ -1,0 +1,16 @@
+up exit 0
+## nobody is deleted
+everybody       median without the check    164 ms, with it    155 ms
+one city        median without the check     58 ms, with it     61 ms
+example brief   median without the check    150 ms, with it    141 ms
+cities          median without the check     23 ms, with it     26 ms
+longest values  median without the check    248 ms, with it    260 ms
+## deletions, one transaction each
+first time: 2000 of 2000 deleted, median 0.84 ms, slowest of 100 2.23 ms
+repeated:   0 of 2000 deleted, median 0.02 ms, slowest of 100 0.04 ms
+## deleted: 51794 of 500000
+everybody       median without the check    145 ms, with it    140 ms
+one city        median without the check     60 ms, with it     63 ms
+example brief   median without the check    137 ms, with it    135 ms
+cities          median without the check     26 ms, with it     27 ms
+longest values  median without the check    245 ms, with it    238 ms
