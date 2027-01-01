@@ -26,7 +26,7 @@ import (
 
 // messagesPerSecond applies to each channel, for all workers together. The
 // provider allows 100. The margin absorbs delays on the network and the small
-// ones that the worker itself allows (turnTolerance), which can push the
+// ones that the worker itself allows (TurnTolerance), which can push the
 // messages of one second closer together.
 const messagesPerSecond = 95
 

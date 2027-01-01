@@ -2,16 +2,21 @@
 # Breaks a temporary stack in several ways while a campaign of 500,000 messages
 # is sent, and counts the messages in the busiest second of each channel.
 # "leave" is measured in the workers, "arrive" in the mock provider.
-# Usage: docs/delivery/rate-limit.sh first-port
-base=$1
+# With numbers of workers, each of them goes through the worst case instead: the
+# database freezes, and Redis loses its data just when everybody is late.
+# Usage: docs/delivery/rate-limit.sh first-port [workers...]
+base=$1; shift
 cd "$(dirname "$0")/../.." || exit 1
 export COMPOSE_PROJECT_NAME=sccrate ANTHROPIC_API_KEY= LOG_LEVEL=debug
 export API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base+3))
 work=$(mktemp -d); trap 'docker compose down -v >/dev/null 2>&1; rm -rf "$work"' EXIT
 docker compose up -d --build --wait api worker >/tmp/rate-up.log 2>&1; echo "up exit $?"
 api=http://127.0.0.1:$API_PORT
+[ $# = 0 ] || { # Every worker may open several connections.
+  docker compose exec -T postgres psql -q -U campaign -d campaign -c "ALTER SYSTEM SET max_connections = 400" </dev/null
+  docker compose restart postgres >/dev/null 2>&1; docker compose up -d --wait api worker >/dev/null 2>&1; }
 sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
-missed() { for n in 1 2; do docker compose exec -T --index $n worker wget -qO- http://127.0.0.1:8080/metrics </dev/null; done | awk '/^campaign_turns_missed_total/ { n += $2 } END { print n + 0 }'; }
+missed() { for container in $(docker compose ps -q worker); do docker exec "$container" wget -qO- http://127.0.0.1:8080/metrics </dev/null; done | awk '/^campaign_turns_missed_total/ { n += $2 } END { print n + 0 }'; }
 phase() { echo "$(date -u +%FT%T.%NZ) $(missed) $*" >>"$work/phases"; }
 # Freezes a container several times, for so many seconds.
 freeze() { for _ in $(seq "$3"); do docker pause "$COMPOSE_PROJECT_NAME-$1-1" >/dev/null; sleep "$2"; docker unpause "$COMPOSE_PROJECT_NAME-$1-1" >/dev/null; sleep 1.5; done; }
@@ -23,6 +28,7 @@ id=$(curl -s $api/campaigns -d '{"brief":"big","unsupported":[],"language":"tr",
 curl -s -o /dev/null $api/campaigns/$id/approve -d '{"version":1}'
 
 phase "messages are being written"; for _ in $(seq 60); do [ "$(sql "SELECT count(*) FROM recipient_parts")" = 0 ] && break; sleep .5; done
+if [ $# = 0 ]; then
 phase "nothing is wrong";           sleep 12
 phase "database frozen 4 x 0.3 s";  freeze postgres .3 4
 phase "database frozen 2 x 3 s";    freeze postgres 3 2
@@ -30,6 +36,16 @@ phase "a worker frozen 4 x 0.7 s";  freeze worker .7 4
 phase "a worker frozen 33 s";       freeze worker 33 1; sleep 3
 phase "redis loses its data, 3 x";  for _ in 1 2 3; do docker compose exec -T redis redis-cli flushall </dev/null >/dev/null; sleep 3; done
 phase "provider frozen 4 x 0.7 s";  freeze mock-provider .7 4
+fi
+lose_everything() {
+  docker pause $COMPOSE_PROJECT_NAME-postgres-1 >/dev/null; sleep .6; docker unpause $COMPOSE_PROJECT_NAME-postgres-1 >/dev/null
+  sleep "$1"; docker exec $COMPOSE_PROJECT_NAME-redis-1 redis-cli flushall >/dev/null; sleep 4
+}
+for workers in "$@"; do
+  docker compose up -d --wait --no-recreate --scale worker="$workers" worker >/dev/null 2>&1; sleep 2
+  phase "$workers workers, nothing is wrong"; sleep 6
+  phase "$workers workers, worst case 4 x"; for late in 0 .1 .2 .4; do lose_everything $late; done
+done
 phase end
 
 docker compose logs worker --no-log-prefix 2>/dev/null | grep '"message leaves"' | sed 's/^/leave /' >"$work/times"

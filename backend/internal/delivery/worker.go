@@ -35,12 +35,20 @@ type Provider interface {
 	Send(ctx context.Context, letter Letter) Outcome
 }
 
+// Booking is the answer of the limiter.
+type Booking struct {
+	// Booked is false when too many places are booked already.
+	Booked bool
+	// Wait is the time until the first place, or until the next question.
+	Wait time.Duration
+}
+
 // Limiter shares the rate limit of a channel between all workers.
 type Limiter interface {
-	// Reserve books the next free places and returns the time until the first.
-	Reserve(ctx context.Context, channel Channel, places int) (time.Duration, error)
+	// Reserve books the next free places.
+	Reserve(ctx context.Context, channel Channel, places int) (Booking, error)
 	// ReserveAgain books one place for a message that has missed its own.
-	ReserveAgain(ctx context.Context, channel Channel) (time.Duration, error)
+	ReserveAgain(ctx context.Context, channel Channel) (Booking, error)
 }
 
 // Permit says whether a channel may be used right now.
@@ -159,6 +167,9 @@ func (w *Worker) sendBatch(ctx context.Context, channel Channel, places chan str
 	if err != nil {
 		return 0, err
 	}
+	if claimed.askAgainIn > 0 {
+		return min(claimed.askAgainIn, longestWait), nil
+	}
 	if batch.empty() {
 		return 0, w.waitForWork(ctx, channel)
 	}
@@ -199,16 +210,21 @@ type claimedBatch struct {
 	batch     Batch
 	turn      turn
 	checkedAt time.Time
+	// askAgainIn is set when the limiter had no places.
+	askAgainIn time.Duration
 }
 
 func (w *Worker) claimInTurn(ctx context.Context, channel Channel, size int) (claimedBatch, error) {
 	asked := time.Now()
-	wait, err := w.limiter.Reserve(ctx, channel, size)
+	booking, err := w.limiter.Reserve(ctx, channel, size)
 	if err != nil {
 		return claimedBatch{}, err
 	}
-	claimed := claimedBatch{turn: bookedTurn(asked, time.Now(), wait)}
-	sleep(ctx, wait)
+	if !booking.Booked {
+		return claimedBatch{askAgainIn: booking.Wait}, nil
+	}
+	claimed := claimedBatch{turn: bookedTurn(asked, time.Now(), booking.Wait)}
+	sleep(ctx, booking.Wait)
 	if ctx.Err() != nil {
 		return claimedBatch{}, ctx.Err()
 	}

@@ -132,7 +132,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 `make eval`, 92 segment ve 33 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Kötü niyetli 34 ve normal 22 brief ayrı çalışır: `docker compose run --rm --build -T eval -safety` ([rapor](docs/claude-api/safety.md)). Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
 
 ## Ölçekleme
-İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).
+İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. Her süreç en fazla 10 veritabanı bağlantısı açar ve Postgres 100 kabul eder; 20 worker ile denemek için `max_connections` artırılmalıdır. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).
 
 ## Kararlar
 Önemli kararlar ve nedenleri [DECISIONS.md](DECISIONS.md) dosyasında.

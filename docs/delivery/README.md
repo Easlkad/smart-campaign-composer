@@ -63,3 +63,20 @@ Tekrarlamak için: `docs/delivery/trial.sh true 28080`. Ortamı silmek için: `d
 - İki kez giden 0. Provider'ın 186 `over_limit` sayısı son satırdandır: istekler donan provider'ın kapısında birikti ([#42](../../DECISIONS.md)).
 - Arıza yokken hız değişmedi: kanal başına saniyede 95.
 - Çıktıdaki "sent" provider'ın sayısından biraz fazladır, çünkü gönderim sürerken birkaç an sonra okundu.
+
+### Worker sayısı fark eder mi?
+[Çıktı](workers.txt), aynı betik worker sayılarıyla bir kez koştu (`docs/delivery/rate-limit.sh 29180 1 2 5 10 20`, yaklaşık 4 dakika). En kötü durum: veritabanı 0,6 saniye donar, herkes geç kalır ve tam o sırada Redis verisini kaybeder; her sayıda 4 kez.
+
+| Worker | Arıza yok: çıkan / varan | En kötü durum: çıkan / varan | Sırasını kaçıran |
+|---|---|---|---|
+| 1 | 96 / 96 | 97 / 97 | 91 |
+| 2 | 96 / 96 | 97 / 99 | 180 |
+| 5 | 96 / 96 | 97 / 100 | 446 |
+| 10 | 96 / 96 | 98 / **101** | 436 |
+| 20 | 97 / 97 | 98 / 98 | 378 |
+
+- Bizden çıkan istek hiçbir sayıda 98'i geçmedi, iki kez giden 0. Provider 2 isteği limit üstü sayıp geri çevirdi.
+- O 2 istek yolda sıkıştı. Ayrı bir koşuda izlendi: 30 ms'den uzun süren isteklerin hepsi yeni açılan bağlantılardaydı; worker isteği 2 ms içinde yazmış, mock provider en geç 81 ms sonra işlemeye başlamıştı.
+- Arıza yokken toplam hız her sayıda aynı: kanal başına saniyede 95.
+- 20 worker, Postgres'in 100 bağlantısına sığmadı ve ilk koşuda bazıları yeniden başladı. Betik bu yüzden sınırı 400'e çıkarır.
+- Önceki sürüm de aynı denemede 98'i geçmedi. Sınır, bu denemenin yakalayamadığı uzun sıralar içindir; testlerde sınır kaldırılınca bir saniyede 190 mesaj çıkıyor.

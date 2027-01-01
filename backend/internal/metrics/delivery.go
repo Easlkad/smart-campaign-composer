@@ -139,9 +139,13 @@ func NewLimiter(registry prometheus.Registerer, limiter delivery.Limiter) *Limit
 	return &Limiter{Limiter: limiter, missed: missed}
 }
 
-func (l *Limiter) ReserveAgain(ctx context.Context, channel delivery.Channel) (time.Duration, error) {
-	l.missed.WithLabelValues(string(channel)).Inc()
-	return l.Limiter.ReserveAgain(ctx, channel)
+func (l *Limiter) ReserveAgain(ctx context.Context, channel delivery.Channel) (delivery.Booking, error) {
+	booking, err := l.Limiter.ReserveAgain(ctx, channel)
+	// A message may have to ask several times, but it has missed one turn.
+	if booking.Booked || err != nil {
+		l.missed.WithLabelValues(string(channel)).Inc()
+	}
+	return booking, err
 }
 
 // Breaker counts how often a channel was stopped.

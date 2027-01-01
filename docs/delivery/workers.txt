@@ -1,0 +1,15 @@
+up exit 0
+phase                         leave  arrive    sms+email/s  missed
+messages are being written       97      98            124       0
+1 workers, nothing is wrong      96      96            190       0
+1 workers, worst case 4 x        97      97            124      91
+2 workers, nothing is wrong      96      96            190       0
+2 workers, worst case 4 x        97      99            125     180
+5 workers, nothing is wrong      96      96            190       0
+5 workers, worst case 4 x        97     100            140     446
+10 workers, nothing is wrong     96      96            190       0
+10 workers, worst case 4 x       98     101            145     436
+20 workers, nothing is wrong     97      97            190       0
+20 workers, worst case 4 x       98      98            120     378
+provider: {"delivered":24814,"delivered_twice":0,"repeated":249,"over_limit":2,"throttled":578,"failed":1354,"rejected":287}
+messages: failed rejected 287|pending - 474826|pending no_answer 1|pending throttled 6|pending unavailable 8|sending - 30|sent - 24842

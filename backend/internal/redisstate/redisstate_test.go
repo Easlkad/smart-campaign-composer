@@ -1,7 +1,10 @@
 package redisstate
 
 import (
+	"context"
+	"fmt"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -25,71 +28,141 @@ func newTestClient(t *testing.T) *redis.Client {
 	return client
 }
 
+// forget makes a channel look as if nothing was sent for a long time.
+func forget(t *testing.T, client *redis.Client, channels ...delivery.Channel) {
+	t.Helper()
+	for _, channel := range channels {
+		longAgo := time.Now().Add(-time.Hour).UnixMicro()
+		if err := client.Set(t.Context(), "rate:"+string(channel), longAgo, 0).Err(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestReservedPlacesNeverOverlap(t *testing.T) {
 	client := newTestClient(t)
-	const workers, reservations = 5, 10
+	forget(t, client, delivery.SMS, delivery.Email)
+	const workers = 20
 
 	// Every worker has its own limiter, like separate processes.
 	var mutex sync.Mutex
-	var longest time.Duration
+	var waits []time.Duration
+	var refused int
 	var group sync.WaitGroup
 	startedAt := time.Now()
 	for range workers {
 		limiter := NewLimiter(client, 100)
 		group.Go(func() {
-			for range reservations {
-				wait, err := limiter.Reserve(t.Context(), delivery.SMS, 10)
-				if err != nil {
-					t.Error(err)
-				}
-				mutex.Lock()
-				longest = max(longest, wait)
-				mutex.Unlock()
+			booking, err := limiter.Reserve(t.Context(), delivery.SMS, 10)
+			if err != nil {
+				t.Error(err)
+			}
+			mutex.Lock()
+			defer mutex.Unlock()
+			if booking.Booked {
+				waits = append(waits, booking.Wait)
+			} else {
+				refused++
 			}
 		})
 	}
 	group.Wait()
+	passed := time.Since(startedAt)
 
-	// 50 reservations of 100ms: the last one starts 4.9s after the first. That
-	// one waits, because an empty Redis may have lost earlier reservations.
-	want := pauseAfterLoss + 4900*time.Millisecond
-	if passed := time.Since(startedAt); longest > want || longest < want-passed {
-		t.Errorf("got a longest wait of %s, want %s minus up to %s", longest, want, passed)
+	// Each booking takes 100ms, so eight fit into the 870ms ahead.
+	if fit := int(longestBooking / (100 * time.Millisecond)); passed < 100*time.Millisecond && (len(waits) != fit || refused != workers-fit) {
+		t.Errorf("booked %d and refused %d, want %d booked", len(waits), refused, fit)
 	}
-	if wait, err := NewLimiter(client, 100).Reserve(t.Context(), delivery.Email, 1); err != nil || wait != pauseAfterLoss {
-		t.Errorf("the other channel waits %s, error %v", wait, err)
+	slices.Sort(waits)
+	for i, wait := range waits {
+		if want := time.Duration(i) * 100 * time.Millisecond; wait > want || wait < want-passed {
+			t.Errorf("booking %d waits %s, want %s minus up to %s", i, wait, want, passed)
+		}
+	}
+	if booking, err := NewLimiter(client, 100).Reserve(t.Context(), delivery.Email, 1); err != nil || booking != (delivery.Booking{Booked: true}) {
+		t.Errorf("the other channel got %+v, error %v", booking, err)
 	}
 }
 
 func TestALimiterThatLostItsDataIsCareful(t *testing.T) {
 	client := newTestClient(t)
 	limiter := NewLimiter(client, 100)
-	reserve := func() time.Duration {
-		t.Helper()
-		wait, err := limiter.ReserveAgain(t.Context(), delivery.SMS)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return wait
-	}
-
-	// After a long time without messages nobody has to wait.
-	if err := client.Set(t.Context(), "rate:sms", time.Now().Add(-time.Hour).UnixMicro(), 0).Err(); err != nil {
-		t.Fatal(err)
-	}
-	if wait := reserve(); wait != 0 {
-		t.Errorf("waited %s after an hour without messages", wait)
+	booking, err := limiter.ReserveAgain(t.Context(), delivery.SMS)
+	if want := pauseAfterLoss + 10*time.Millisecond - longestBooking; err != nil || booking != (delivery.Booking{Wait: want}) {
+		t.Errorf("got %+v, error %v, want to ask again after %s", booking, err, want)
 	}
 	if left := client.TTL(t.Context(), "rate:sms").Val(); left != -1 {
 		t.Errorf("the place expires after %s, which would look like lost data", left)
 	}
+}
 
-	if err := client.FlushDB(t.Context()).Err(); err != nil {
-		t.Fatal(err)
+// Everybody books as much as possible, and Redis loses the data twice.
+func TestAnyNumberOfWorkersSurvivesALoss(t *testing.T) {
+	client := newTestClient(t)
+	const perSecond, runFor = 95, 7 * time.Second
+	var group sync.WaitGroup
+	for _, workers := range []int{1, 2, 9, 10, 20, 50} {
+		channel := delivery.Channel(fmt.Sprintf("with-%d", workers))
+		forget(t, client, channel)
+		group.Go(func() {
+			sent := sendThroughLosses(t, client, channel, workers, perSecond, runFor)
+			first, busiest := 0, 0
+			for i := range sent {
+				for sent[i].Sub(sent[first]) >= time.Second {
+					first++
+				}
+				busiest = max(busiest, i-first+1)
+			}
+			if busiest > 100 {
+				t.Errorf("%d workers sent %d messages within one second", workers, busiest)
+			}
+			if len(sent) < perSecond {
+				t.Errorf("%d workers sent only %d messages", workers, len(sent))
+			}
+		})
 	}
-	if wait := reserve(); wait != pauseAfterLoss {
-		t.Errorf("waited %s after the loss, want %s", wait, pauseAfterLoss)
+	group.Wait()
+}
+
+// sendThroughLosses returns when each message leaves, in order. A worker books
+// its next places while the last ones are still ahead.
+func sendThroughLosses(
+	t *testing.T, client *redis.Client, channel delivery.Channel, workers, perSecond int, runFor time.Duration,
+) []time.Time {
+	ctx, cancel := context.WithTimeout(t.Context(), runFor)
+	defer cancel()
+	var mutex sync.Mutex
+	var sent []time.Time
+	var group sync.WaitGroup
+	for range workers {
+		limiter := NewLimiter(client, perSecond)
+		group.Go(func() {
+			for ctx.Err() == nil {
+				booking, err := limiter.Reserve(ctx, channel, 10)
+				if err != nil {
+					return
+				}
+				if booking.Booked {
+					mutex.Lock()
+					for place := range 10 {
+						sent = append(sent, time.Now().Add(booking.Wait+time.Duration(place)*time.Second/time.Duration(perSecond)))
+					}
+					mutex.Unlock()
+				} else {
+					time.Sleep(booking.Wait)
+				}
+			}
+		})
 	}
+	for range 2 {
+		time.Sleep(runFor / 3)
+		if err := client.Del(ctx, "rate:"+string(channel)).Err(); err != nil {
+			t.Error(err)
+		}
+	}
+	group.Wait()
+	slices.SortFunc(sent, time.Time.Compare)
+	return sent
 }
 
 func TestBreaker(t *testing.T) {

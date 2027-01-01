@@ -783,6 +783,8 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 | Redis'e ulaşılamıyor | Gönderilmez, kuyruğa döner |
 | Redis verisini kaybetti | İlk sıra 2 saniye sonradır: dağıtılmış sıralar biter ve provider'ın saydığı saniye geçer |
 
+**Neden 2 saniye ve neden her worker sayısında yeter?** Redis en fazla 870 ms ilerisine sıra verir; yer yoksa worker'a ne zaman tekrar soracağını söyler. Veri kaybında geçmesi gereken süre böylece worker sayısından bağımsızdır: 870 ms dağıtılmış sıra + 30 ms tolerans + 100 ms ağ gecikmesi + provider'ın saydığı 1 saniye = 2 saniye. Bu sınır olmasaydı dağıtılan sıralar worker sayısıyla uzar, 10'dan fazla worker'da 2 saniye yetmezdi. 1, 2, 5, 10 ve 20 gerçek worker ile, testlerde 50'ye kadar denendi.
+
 **Lease (30 sn):** Kontrolü en fazla 2 saniyelik olan mesaj, 5 saniyelik istek ve 5 saniyelik kayıtla birlikte 12 saniyede biter. Yani worker, süresi dolup başkasına geçmiş bir mesajı göndermeye başlamaz. Bir test bu üç sürenin toplamını lease ile karşılaştırır. 33 saniye dondurulan worker ile denendi.
 
 **Provider tarafındaki yığılma bizden önlenemez:** Provider donarsa, doğru aralıklarla gönderdiğimiz istekler onun kapısında birikir ve uyanınca aynı anda sayılır. Denemede bizden saniyede en fazla 96 istek çıktı, provider 149 gördü. Fazlası `429` alır ve sonra tekrar denenir. Yığılmayı sınırlayan, worker'ın kanal başına en fazla 60 cevapsız istek tutmasıdır; provider uzun süre susarsa circuit breaker kanalı durdurur. Ağdaki bir takılma da aynı etkiyi yapar.
@@ -797,7 +799,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Kaçırılan sıra boşa gider; veritabanı takılırken gönderim yavaşlar.
 - Redis ilk açıldığında veya sıfırlandığında ilk mesaj 2 saniye bekler.
 - Redis'in cevabı sürekli 30 ms'den uzun sürerse hiçbir mesaj sırasını tutturamaz ve gönderim durur. Alarm bunu gösterir.
-- 2 saniyelik bekleme, kanal başına yaklaşık 1 saniyelik dağıtılmış sıraya yeter; bu da 9 worker demektir. Daha fazlası için artırılmalıdır.
+- Yola kalan pay yaklaşık 20 ms'dir: 95/sn hızda toplam 50 ms'den, tolerans 30 ms alır. Denemede yeni açılan bağlantılardaki ilk istekleri mock provider 81 ms'ye kadar geç işlemeye başladı; bizden 98 çıkarken orada bir saniyede 101 istek sayıldı. Fazlasını provider geri çevirir.
 - Kontrol ile isteğin çıkışı arasındaki çok kısa anda donan bir worker yine geç gönderebilir. Bunu yalnızca provider'ın kendi sınırı yakalar.
 
 **Kanıt:** [deneme](docs/delivery/README.md#saniyede-100-sınırı-arıza-anında), [alarm](docs/monitoring/README.md).

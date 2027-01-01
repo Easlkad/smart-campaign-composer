@@ -20,8 +20,8 @@ func TestALateMessageWaitsForAnotherTurn(t *testing.T) {
 		wantSent    int
 		wantDelayed bool
 	}{
-		"in time":                     {slow: turnTolerance, wantSent: 1},
-		"a little too late":           {slow: turnTolerance + time.Millisecond, wantAgain: 1, wantSent: 1},
+		"in time":                     {slow: TurnTolerance, wantSent: 1},
+		"a little too late":           {slow: TurnTolerance + time.Millisecond, wantAgain: 1, wantSent: 1},
 		"the consent check is recent": {slow: maxCheckAge - 100*time.Millisecond, wantAgain: 1, wantSent: 1},
 		"the consent check is old":    {slow: maxCheckAge - 99*time.Millisecond, wantAgain: 1, wantDelayed: true},
 		"much too late":               {slow: 4 * time.Second, wantDelayed: true},
@@ -52,8 +52,8 @@ func TestALateMessageWaitsForAnotherTurn(t *testing.T) {
 // limiterFailingLater loses Redis after the first booking.
 type limiterFailingLater struct{ fakeGate }
 
-func (limiterFailingLater) ReserveAgain(context.Context, Channel) (time.Duration, error) {
-	return 0, errors.New("redis is down")
+func (limiterFailingLater) ReserveAgain(context.Context, Channel) (Booking, error) {
+	return Booking{}, errors.New("redis is down")
 }
 
 func TestALateMessageIsNotSentWithoutTheLimiter(t *testing.T) {
@@ -77,7 +77,7 @@ func TestTheLeaseIsLongerThanAllWorkOnAMessage(t *testing.T) {
 	}
 }
 
-// timeline is the limiter of Redis without Redis.
+// timeline follows the rules of the limiter in Redis, and can lose its data.
 type timeline struct {
 	fakeGate
 	mutex    sync.Mutex
@@ -85,26 +85,50 @@ type timeline struct {
 	interval time.Duration
 }
 
-func (l *timeline) Reserve(_ context.Context, channel Channel, places int) (time.Duration, error) {
+func (l *timeline) Reserve(_ context.Context, channel Channel, places int) (Booking, error) {
+	const pauseAfterLoss, longestBooking = 2 * time.Second, 870 * time.Millisecond
 	l.mutex.Lock()
 	defer l.mutex.Unlock()
-	start := l.free[channel]
-	if now := time.Now(); start.Before(now) {
+	now := time.Now()
+	start, known := l.free[channel]
+	if !known {
+		start = now.Add(pauseAfterLoss)
+		l.free[channel] = start
+	}
+	if start.Before(now) {
 		start = now
 	}
-	l.free[channel] = start.Add(time.Duration(places) * l.interval)
-	return time.Until(start), nil
+	end := start.Add(time.Duration(places) * l.interval)
+	if tooFar := end.Sub(now) - longestBooking; tooFar > 0 {
+		return Booking{Wait: tooFar}, nil
+	}
+	l.free[channel] = end
+	return Booking{Booked: true, Wait: start.Sub(now)}, nil
 }
 
-func (l *timeline) ReserveAgain(ctx context.Context, channel Channel) (time.Duration, error) {
+func (l *timeline) ReserveAgain(ctx context.Context, channel Channel) (Booking, error) {
 	return l.Reserve(ctx, channel, 1)
 }
 
-// stumblingQueue is sometimes slow, each time differently.
-type stumblingQueue struct{ *fakeQueue }
+func (l *timeline) loseData() {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	clear(l.free)
+}
+
+// stumblingQueue is slow for everybody at the same time, for 0.5 of 3 seconds,
+// and sometimes for a single worker.
+type stumblingQueue struct {
+	*fakeQueue
+	startedAt time.Time
+}
+
+const stumblePeriod, stumbleTime = 3 * time.Second, 500 * time.Millisecond
 
 func (q stumblingQueue) Claim(ctx context.Context, channel Channel, limit int) (Batch, error) {
-	if rand.IntN(4) == 0 {
+	if phase := time.Since(q.startedAt) % stumblePeriod; phase < stumbleTime {
+		sleep(ctx, stumbleTime-phase)
+	} else if rand.IntN(10) == 0 {
 		sleep(ctx, rand.N(1500*time.Millisecond))
 	}
 	return q.fakeQueue.Claim(ctx, channel, limit)
@@ -122,36 +146,75 @@ func (a *arrivals) Send(context.Context, Letter) Outcome {
 	return Outcome{Kind: Delivered}
 }
 
-func TestNoSecondHasTooManyMessagesWhateverIsSlow(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		const perSecond, providerLimit = 95, 100
-		var messages []Message
-		for i := range 3000 {
-			message := messagesWithSMS("a")[0]
-			message.ID = fmt.Sprint(i)
-			messages = append(messages, message)
+func (a *arrivals) busiestSecond() int {
+	first, busiest := 0, 0
+	for i, arrival := range a.times {
+		for arrival.Sub(a.times[first]) >= time.Second {
+			first++
 		}
-		queue := stumblingQueue{&fakeQueue{waiting: messages, results: map[string]Result{}}}
-		limiter := &timeline{free: map[Channel]time.Time{}, interval: time.Second / perSecond}
-		provider := &arrivals{}
-		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-		defer cancel()
-		var workers sync.WaitGroup
-		for range 3 {
-			worker := NewWorker(queue, provider, limiter, limiter, Options{MessagesPerSecond: perSecond}, slog.New(slog.DiscardHandler))
-			workers.Go(func() { worker.Run(ctx) })
-		}
-		workers.Wait()
+		busiest = max(busiest, i-first+1)
+	}
+	return busiest
+}
 
-		first, busiest := 0, 0
-		for i, arrival := range provider.times {
-			for arrival.Sub(provider.times[first]) >= time.Second {
-				first++
-			}
-			busiest = max(busiest, i-first+1)
+// The limiter loses its data just when the database answers everybody again.
+func TestNoSecondHasTooManyMessagesWithAnyNumberOfWorkers(t *testing.T) {
+	const perSecond, providerLimit, minutes = 95, 100, 2
+	for _, workers := range []int{1, 2, 3, 5, 9, 10, 20, 50} {
+		t.Run(fmt.Sprint(workers), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var messages []Message
+				for i := range perSecond * 60 * minutes {
+					message := messagesWithSMS("a")[0]
+					message.ID = fmt.Sprint(i)
+					messages = append(messages, message)
+				}
+				queue := stumblingQueue{&fakeQueue{waiting: messages, results: map[string]Result{}}, time.Now()}
+				limiter := &timeline{free: map[Channel]time.Time{}, interval: time.Second / perSecond}
+				provider := &arrivals{}
+				ctx, cancel := context.WithTimeout(t.Context(), minutes*time.Minute)
+				defer cancel()
+
+				var group sync.WaitGroup
+				for range workers {
+					worker := NewWorker(queue, provider, limiter, limiter, Options{MessagesPerSecond: perSecond}, slog.New(slog.DiscardHandler))
+					group.Go(func() { worker.Run(ctx) })
+				}
+				group.Go(func() {
+					for range minutes * 2 {
+						sleep(ctx, 9*stumblePeriod+stumbleTime)
+						limiter.loseData()
+						sleep(ctx, stumblePeriod-stumbleTime)
+					}
+				})
+				group.Wait()
+
+				if busiest := provider.busiestSecond(); busiest > providerLimit {
+					t.Errorf("%d messages within one second", busiest)
+				}
+				if perSecond := len(provider.times) / (60 * minutes); perSecond < 35 {
+					t.Errorf("only %d messages per second", perSecond)
+				}
+			})
+		})
+	}
+}
+
+func TestAWorkerAsksAgainWhenTooMuchIsBooked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		limiter := &timeline{free: map[Channel]time.Time{SMS: time.Now().Add(5 * time.Second)}, interval: 10 * time.Millisecond}
+		queue := &fakeQueue{waiting: messagesWithSMS("a"), results: map[string]Result{}}
+		provider := &arrivals{}
+		gate := fakeGate{permit: Permit{Probe: true}, returned: &atomic.Int32{}}
+		startedAt := time.Now()
+		ctx, cancel := context.WithTimeout(t.Context(), 5100*time.Millisecond)
+		defer cancel()
+		NewWorker(queue, provider, limiter, gate, Options{MessagesPerSecond: 100}, slog.New(slog.DiscardHandler)).Run(ctx)
+		if len(provider.times) != 1 || provider.times[0].Sub(startedAt) != 5*time.Second {
+			t.Errorf("sent at %v, want once after 5s", provider.times)
 		}
-		if busiest > providerLimit || len(provider.times) < 1000 {
-			t.Errorf("sent %d messages, %d of them within one second", len(provider.times), busiest)
+		if gate.returned.Load() == 0 {
+			t.Error("a probe that waits for a place would block the channel")
 		}
 	})
 }

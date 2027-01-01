@@ -154,14 +154,14 @@ func (g fakeGate) Report(context.Context, Channel, bool, time.Duration) (time.Du
 	return 0, nil
 }
 
-func (g fakeGate) Reserve(_ context.Context, channel Channel, _ int) (time.Duration, error) {
+func (g fakeGate) Reserve(_ context.Context, channel Channel, _ int) (Booking, error) {
 	count(g.reserved, channel)
-	return 100 * time.Millisecond, g.limiterErr
+	return Booking{Booked: true, Wait: 100 * time.Millisecond}, g.limiterErr
 }
 
-func (g fakeGate) ReserveAgain(_ context.Context, channel Channel) (time.Duration, error) {
+func (g fakeGate) ReserveAgain(_ context.Context, channel Channel) (Booking, error) {
 	count(g.again, channel)
-	return 100 * time.Millisecond, g.limiterErr
+	return Booking{Booked: true, Wait: 100 * time.Millisecond}, g.limiterErr
 }
 
 func messagesWithSMS(texts ...string) []Message {

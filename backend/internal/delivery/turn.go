@@ -6,10 +6,10 @@ import (
 )
 
 const (
-	// turnTolerance is how late a message may leave. At 95 messages per second
+	// TurnTolerance is how late a message may leave. At 95 messages per second
 	// it adds at most three to any second, which stays below the 100 that the
 	// provider allows and leaves room for delays on the network.
-	turnTolerance = 30 * time.Millisecond
+	TurnTolerance = 30 * time.Millisecond
 	// maxCheckAge is how old the last look at the consent may be when a message
 	// leaves. It also keeps every message far inside its lease.
 	maxCheckAge = 2 * time.Second
@@ -22,7 +22,7 @@ type turn struct{ from, until time.Time }
 // The answer was given somewhere between them, so the turn begins as late and
 // ends as early as it can be.
 func bookedTurn(asked, answered time.Time, wait time.Duration) turn {
-	return turn{from: answered.Add(wait), until: asked.Add(wait + turnTolerance)}
+	return turn{from: answered.Add(wait), until: asked.Add(wait + TurnTolerance)}
 }
 
 func (t turn) after(pause time.Duration) turn {
@@ -44,12 +44,27 @@ func (w *Worker) waitForTurn(ctx context.Context, channel Channel, own turn, che
 		if !now.After(own.until) {
 			return true
 		}
-		wait, err := w.limiter.ReserveAgain(ctx, channel)
-		if err != nil {
+		var err error
+		if own, err = w.bookAgain(ctx, channel, deadline); err != nil {
 			w.logger.ErrorContext(ctx, "cannot book another turn", "channel", channel, "error", err)
 			return false
 		}
-		own = bookedTurn(now, time.Now(), wait)
 	}
 	return false
+}
+
+// bookAgain asks until there is a place. A turn after the deadline is of no use.
+func (w *Worker) bookAgain(ctx context.Context, channel Channel, deadline time.Time) (turn, error) {
+	for {
+		asked := time.Now()
+		booking, err := w.limiter.ReserveAgain(ctx, channel)
+		if err != nil {
+			return turn{}, err
+		}
+		own := bookedTurn(asked, time.Now(), booking.Wait)
+		if booking.Booked || own.from.After(deadline) {
+			return own, nil
+		}
+		sleep(ctx, booking.Wait)
+	}
 }
