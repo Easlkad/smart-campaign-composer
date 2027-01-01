@@ -27,7 +27,7 @@ type Draft struct {
 	Rule segment.Rule `json:"rule"`
 	// Texts has at most one text for each language and variant, those in the
 	// main language first.
-	Texts []content.Text `json:"texts"`
+	Texts []Text `json:"texts"`
 	// AngleB starts an A/B test. It is the angle of text B in every language,
 	// and empty without a test.
 	AngleB content.Angle `json:"angle_b"`

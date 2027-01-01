@@ -4,10 +4,30 @@
 // Validate has accepted it.
 package segment
 
+import "slices"
+
 // Rule selects the customers who meet every condition.
 // A rule without conditions selects all customers.
 type Rule struct {
 	Conditions []Condition
+}
+
+// Equal reports whether both rules say the same. The order does not matter,
+// because a customer has to meet every condition.
+func (r Rule) Equal(other Rule) bool { return slices.Equal(r.canonical(), other.canonical()) }
+
+func (r Rule) canonical() []string {
+	conditions := make([]string, 0, len(r.Conditions))
+	for _, condition := range r.Conditions {
+		if city, ok := condition.(City); ok {
+			condition = City{Cities: slices.Sorted(slices.Values(city.Cities))}
+		}
+		// Conditions hold only numbers and text, so encoding cannot fail.
+		encoded, _ := encodeCondition(condition)
+		conditions = append(conditions, string(encoded))
+	}
+	slices.Sort(conditions)
+	return conditions
 }
 
 // Condition is one testable statement about a customer.

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, mock, test } from 'node:test'
 import { effectScope, type EffectScope } from 'vue'
 
 import type { Rule } from '../segment/rule.ts'
-import type { Content } from './content.ts'
+import type { Content, Text } from './content.ts'
 import type { Angle } from './variants.ts'
 import { useTexts } from './useTexts.ts'
 
@@ -14,8 +14,10 @@ function contentOf(sms: string): Content {
   return { sms, email_subject: '', email_body: '' }
 }
 
-function draftOf(content: Content) {
-  return { content, sizes: {}, sms_size: { encoding: 'GSM-7', parts: 1 }, problems: [], warnings: [], previews: [] }
+const savedText: Text = { language: 'tr', variant: 'a', ...contentOf('saved'), written_for: null, edited: false }
+
+function draftOf(content: Content, outdated = false) {
+  return { outdated, content, sizes: {}, sms_size: { encoding: 'GSM-7', parts: 1 }, problems: [], warnings: [], previews: [] }
 }
 
 /** Writes "text in <language>", or "<angle> against <text A>", and fails for what is down. */
@@ -26,10 +28,10 @@ class FakeServer {
   campaigns = new Set<string>()
 
   fetch = async (path: string, options: RequestInit): Promise<Response> => {
-    const { language, main_language, content, alternative, campaign_id } = JSON.parse(options.body as string)
+    const { language, main_language, content, alternative, campaign_id, rule, written_for } = JSON.parse(options.body as string)
     this.requests.push(`${path} ${language} of ${main_language}${alternative ? ' as B' : ''}`)
     if (path.endsWith('/check')) {
-      return Response.json(draftOf(content))
+      return Response.json(draftOf(content, JSON.stringify(rule) !== JSON.stringify(written_for)))
     }
     this.campaigns.add(campaign_id)
     if (this.declining.has(alternative ? `${language} B` : language)) {
@@ -116,9 +118,9 @@ test('an edit changes only the text on the screen', async () => {
 
 test('another audience may need another language', async () => {
   const texts = newTexts()
-  await texts.restore(task, { texts: [{ language: 'tr', variant: 'a', ...contentOf('saved') }], angle: '' }, ['tr'])
+  await texts.restore(task, { texts: [savedText], angle: '' }, ['tr'])
   await texts.changeRule({ conditions: [{ type: 'city', cities: ['Ankara'] }] }, ['tr', 'en'])
-  assert.deepEqual(texts.states.value.map(({ language, phase, forOldRule }) => [language, phase, forOldRule]), [
+  assert.deepEqual(texts.states.value.map(({ language, phase, outdated }) => [language, phase, outdated]), [
     ['tr', 'editing', true], ['en', 'empty', false],
   ])
 
@@ -127,9 +129,30 @@ test('another audience may need another language', async () => {
   assert.equal(texts.copyTexts().length, 2, 'a finished text is kept, although nobody needs it now')
 })
 
+test('a text for another audience stays marked until it is checked', async () => {
+  const inAnkara: Rule = { conditions: [{ type: 'city', cities: ['Ankara'] }] }
+  const texts = newTexts()
+  await texts.writeAll(task, ['tr', 'en'])
+  texts.edit('sms', 'edited')
+  await texts.changeRule(inAnkara, ['tr', 'en'])
+  const outdated = () => texts.states.value.map((state) => state.outdated)
+  assert.deepEqual(outdated(), [true, true])
+
+  const reopened = newTexts()
+  await reopened.restore({ ...task, rule: inAnkara }, { texts: texts.copyTexts(), angle: '' }, ['tr', 'en'])
+  assert.deepEqual(reopened.states.value.map(({ outdated, edited }) => [outdated, edited]), [[true, true], [true, false]])
+
+  texts.confirm()
+  assert.deepEqual(outdated(), [false, true], 'only the text on the screen was checked')
+  await texts.changeRule(everyone, ['tr', 'en'])
+  assert.deepEqual(outdated(), [true, false], 'the other one is right again')
+  await texts.write('tr', 'a')
+  assert.deepEqual(outdated(), [false, false])
+})
+
 test('a saved campaign shows the text that it still needs', async () => {
   const texts = newTexts()
-  await texts.restore(task, { texts: [{ language: 'tr', variant: 'a', ...contentOf('saved') }], angle: '' }, ['tr', 'en'])
+  await texts.restore(task, { texts: [savedText], angle: '' }, ['tr', 'en'])
   assert.deepEqual(texts.states.value.map(({ language, phase }) => [language, phase]), [['tr', 'editing'], ['en', 'empty']])
   assert.equal(texts.states.value[0]?.review !== undefined, true)
 })
@@ -202,6 +225,6 @@ test('a new language needs both texts', async () => {
 
 test('a saved test is shown again', async () => {
   const texts = newTexts()
-  await texts.restore(task, { texts: [{ language: 'tr', variant: 'a', ...contentOf('saved') }], angle: 'reminder' }, ['tr'])
+  await texts.restore(task, { texts: [savedText], angle: 'reminder' }, ['tr'])
   assert.deepEqual(texts.states.value.map(({ variant, phase }) => [variant, phase]), [['a', 'editing'], ['b', 'empty']])
 })

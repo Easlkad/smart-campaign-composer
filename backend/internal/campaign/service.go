@@ -104,6 +104,7 @@ func (s *Service) Update(ctx context.Context, id string, version int, draft Draf
 	if err := checkTexts(saved.Language, draft); err != nil {
 		return Campaign{}, err
 	}
+	draft.rememberOrigins(saved.Draft)
 	unsupported := saved.Unsupported
 	if !reflect.DeepEqual(draft.Rule, saved.Rule) {
 		unsupported = segment.UncheckGaps(unsupported)
@@ -148,6 +149,9 @@ func (s *Service) Approve(ctx context.Context, id string, approval Approval) (Ca
 	}
 	if missing := saved.findMissingVariants(); len(missing) > 0 {
 		return Campaign{}, &MissingVariantError{Languages: missing}
+	}
+	if outdated := saved.findOutdatedTexts(); len(outdated) > 0 {
+		return Campaign{}, &OutdatedTextsError{Texts: outdated}
 	}
 	longest, err := s.audience.LongestValues(ctx, saved.Rule)
 	if err != nil {

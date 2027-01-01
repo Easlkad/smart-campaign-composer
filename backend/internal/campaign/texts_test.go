@@ -6,29 +6,30 @@ import (
 	"testing"
 
 	"smart-campaign-composer/internal/content"
+	"smart-campaign-composer/internal/segment"
 )
 
 func TestAMissingTextMustBeAccepted(t *testing.T) {
-	text := func(language string) content.Text {
-		return content.Text{Language: language, Variant: content.A, Content: validContent}
+	text := func(language string) Text {
+		return Text{Language: language, Variant: content.A, Content: validContent}
 	}
 
 	tests := []struct {
 		name     string
 		spoken   []string
-		texts    []content.Text
+		texts    []Text
 		accepted []string
 		want     []string
 	}{
-		{"every text is there", []string{"tr", "en"}, []content.Text{text("tr"), text("en")}, nil, nil},
-		{"nobody speaks English", []string{"tr"}, []content.Text{text("tr")}, nil, nil},
-		{"the English text failed", []string{"tr", "en"}, []content.Text{text("tr")}, nil, []string{"en"}},
-		{"that was accepted", []string{"tr", "en"}, []content.Text{text("tr")}, []string{"en"}, nil},
-		{"another language was accepted", []string{"en"}, []content.Text{text("tr")}, []string{"de"}, []string{"en"}},
-		{"no text is planned for German", []string{"de"}, []content.Text{text("tr")}, nil, nil},
-		{"the language is unknown", []string{""}, []content.Text{text("tr")}, nil, nil},
-		{"nobody needs the main text", []string{"en"}, []content.Text{text("en")}, nil, nil},
-		{"the main text cannot be replaced", []string{"en", "de"}, []content.Text{text("en")}, []string{"tr"}, []string{"tr"}},
+		{"every text is there", []string{"tr", "en"}, []Text{text("tr"), text("en")}, nil, nil},
+		{"nobody speaks English", []string{"tr"}, []Text{text("tr")}, nil, nil},
+		{"the English text failed", []string{"tr", "en"}, []Text{text("tr")}, nil, []string{"en"}},
+		{"that was accepted", []string{"tr", "en"}, []Text{text("tr")}, []string{"en"}, nil},
+		{"another language was accepted", []string{"en"}, []Text{text("tr")}, []string{"de"}, []string{"en"}},
+		{"no text is planned for German", []string{"de"}, []Text{text("tr")}, nil, nil},
+		{"the language is unknown", []string{""}, []Text{text("tr")}, nil, nil},
+		{"nobody needs the main text", []string{"en"}, []Text{text("en")}, nil, nil},
+		{"the main text cannot be replaced", []string{"en", "de"}, []Text{text("en")}, []string{"tr"}, []string{"tr"}},
 		{"nothing is left to fall back to", []string{"en"}, nil, []string{"en"}, []string{"tr"}},
 	}
 	for _, tt := range tests {
@@ -51,24 +52,24 @@ func TestAMissingTextMustBeAccepted(t *testing.T) {
 }
 
 func TestTextBMustExistInEveryLanguage(t *testing.T) {
-	text := func(language string, variant content.Variant) content.Text {
-		return content.Text{Language: language, Variant: variant, Content: validContent}
+	text := func(language string, variant content.Variant) Text {
+		return Text{Language: language, Variant: variant, Content: validContent}
 	}
 	tr, en, trB, enB := text("tr", content.A), text("en", content.A), text("tr", content.B), text("en", content.B)
 
 	tests := []struct {
 		name     string
 		angle    content.Angle
-		texts    []content.Text
+		texts    []Text
 		accepted []string
 		want     []string
 	}{
-		{"no test", "", []content.Text{tr, en}, nil, nil},
-		{"all texts are there", content.Urgency, []content.Text{tr, trB, en, enB}, nil, nil},
-		{"the English text B failed", content.Urgency, []content.Text{tr, trB, en}, nil, []string{"en"}},
-		{"accepting a fallback does not help", content.Urgency, []content.Text{tr, trB, en}, []string{"en"}, []string{"en"}},
-		{"every text B failed", content.Urgency, []content.Text{tr, en}, nil, []string{"tr", "en"}},
-		{"English gets both main texts", content.Urgency, []content.Text{tr, trB}, []string{"en"}, nil},
+		{"no test", "", []Text{tr, en}, nil, nil},
+		{"all texts are there", content.Urgency, []Text{tr, trB, en, enB}, nil, nil},
+		{"the English text B failed", content.Urgency, []Text{tr, trB, en}, nil, []string{"en"}},
+		{"accepting a fallback does not help", content.Urgency, []Text{tr, trB, en}, []string{"en"}, []string{"en"}},
+		{"every text B failed", content.Urgency, []Text{tr, en}, nil, []string{"tr", "en"}},
+		{"English gets both main texts", content.Urgency, []Text{tr, trB}, []string{"en"}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -99,17 +100,62 @@ func TestInvalidVariantsAreNotSaved(t *testing.T) {
 		draft Draft
 		valid bool
 	}{
-		"a test":              {Draft{Texts: []content.Text{a, b}, AngleB: content.Reminder}, true},
-		"B without an angle":  {Draft{Texts: []content.Text{a, b}}, false},
-		"an unknown angle":    {Draft{Texts: []content.Text{a}, AngleB: "fear"}, false},
-		"text B twice":        {Draft{Texts: []content.Text{a, b, b}, AngleB: content.Reminder}, false},
-		"an unknown variant":  {Draft{Texts: []content.Text{a, unnamed}, AngleB: content.Reminder}, false},
-		"text B is not there": {Draft{Texts: []content.Text{a}, AngleB: content.Reminder}, true},
+		"a test":              {Draft{Texts: []Text{a, b}, AngleB: content.Reminder}, true},
+		"B without an angle":  {Draft{Texts: []Text{a, b}}, false},
+		"an unknown angle":    {Draft{Texts: []Text{a}, AngleB: "fear"}, false},
+		"text B twice":        {Draft{Texts: []Text{a, b, b}, AngleB: content.Reminder}, false},
+		"an unknown variant":  {Draft{Texts: []Text{a, unnamed}, AngleB: content.Reminder}, false},
+		"text B is not there": {Draft{Texts: []Text{a}, AngleB: content.Reminder}, true},
 	} {
 		store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}}}
 		_, err := NewService(store, fakeAudience{}).Update(t.Context(), "id", 1, tt.draft)
 		if tt.valid != (err == nil) || !tt.valid && !errors.Is(err, ErrInvalidContent) {
 			t.Errorf("%s: got error %v", name, err)
 		}
+	}
+}
+
+func TestATextForAnotherAudienceMustBeChecked(t *testing.T) {
+	inAnkara := segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}}
+	everyone := segment.Rule{}
+	text := func(writtenFor *segment.Rule) []Text {
+		return []Text{{Language: "tr", Variant: content.A, Content: validContent, WrittenFor: writtenFor}}
+	}
+
+	tests := []struct {
+		name  string
+		saved *segment.Rule
+		// edits are saved one after the other.
+		edits []Draft
+		want  []string
+	}{
+		{"nothing changes", nil, []Draft{{Rule: everyone, Texts: text(nil)}}, nil},
+		{"the rule changes", nil, []Draft{{Rule: inAnkara, Texts: text(&everyone)}}, []string{"tr.a"}},
+		{"the browser does not say so", nil, []Draft{{Rule: inAnkara, Texts: text(nil)}}, []string{"tr.a"}},
+		{"it does not say so later either", nil, []Draft{{Rule: inAnkara, Texts: text(nil)}, {Rule: inAnkara, Texts: text(nil)}}, []string{"tr.a"}},
+		{"the rule changes back", nil, []Draft{{Rule: inAnkara, Texts: text(&everyone)}, {Rule: everyone, Texts: text(&everyone)}}, nil},
+		{"the text is checked or written again", &everyone, []Draft{{Rule: inAnkara, Texts: text(&inAnkara)}}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: everyone, Texts: text(tt.saved)}}}
+			service := NewService(store, fakeAudience{})
+			for _, edit := range tt.edits {
+				if _, err := service.Update(t.Context(), "id", 1, edit); err != nil {
+					t.Fatalf("update: %v", err)
+				}
+			}
+			_, err := service.Approve(t.Context(), "id", Approval{Version: 1})
+
+			var got []string
+			if outdated, ok := errors.AsType[*OutdatedTextsError](err); ok {
+				got = outdated.Texts
+			} else if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got outdated texts %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

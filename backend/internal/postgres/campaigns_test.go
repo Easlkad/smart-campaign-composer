@@ -18,12 +18,12 @@ const unknownID = "00000000-0000-0000-0000-000000000000"
 
 var everyone = campaign.Draft{
 	Rule:  segment.Rule{Conditions: []segment.Condition{}},
-	Texts: []content.Text{turkishText},
+	Texts: []campaign.Text{turkishText},
 }
 
 var (
-	turkishText = content.Text{Language: "tr", Variant: content.A, Content: content.Content{SMS: "Selam {{first_name}}", EmailSubject: "Konu", EmailBody: "Metin"}}
-	englishText = content.Text{Language: "en", Variant: content.A, Content: content.Content{SMS: "Hi {{first_name}}", EmailSubject: "Subject", EmailBody: "Body"}}
+	turkishText = campaign.Text{Language: "tr", Variant: content.A, Content: content.Content{SMS: "Selam {{first_name}}", EmailSubject: "Konu", EmailBody: "Metin"}}
+	englishText = campaign.Text{Language: "en", Variant: content.A, Content: content.Content{SMS: "Hi {{first_name}}", EmailSubject: "Subject", EmailBody: "Body"}}
 )
 
 func createCampaign(t *testing.T, campaigns *Campaigns, draft campaign.Draft) campaign.Campaign {
@@ -41,7 +41,9 @@ func createCampaign(t *testing.T, campaigns *Campaigns, draft campaign.Draft) ca
 func TestCampaignIsReadBackUnchanged(t *testing.T) {
 	campaigns := NewCampaigns(newSegmentTestPool(t))
 	draft := everyone
-	draft.Texts = []content.Text{turkishText, englishText} // The main language comes first.
+	draft.Texts = []campaign.Text{turkishText, englishText} // The main language comes first.
+	draft.Texts[0].Edited = true
+	draft.Texts[1].WrittenFor = &everyone.Rule
 	draft.Rule = segment.Rule{Conditions: []segment.Condition{
 		segment.City{Cities: []string{"İstanbul"}},
 		segment.Orders{Count: segment.AtMost(0), WithinDays: 30},
@@ -66,7 +68,7 @@ func TestUpdateNeedsTheCurrentVersion(t *testing.T) {
 	campaigns := NewCampaigns(newSegmentTestPool(t))
 	created := createCampaign(t, campaigns, everyone)
 	edited := everyone
-	edited.Texts = []content.Text{turkishText}
+	edited.Texts = []campaign.Text{turkishText}
 	edited.Texts[0].SMS = "Yeni metin"
 
 	updated, err := campaigns.Update(t.Context(), created.ID, 1, edited, segment.UncheckGaps(created.Unsupported))
@@ -243,5 +245,38 @@ func TestADeclineSurvivesAnOlderVersion(t *testing.T) {
 	got, err := campaigns.Get(t.Context(), created.ID)
 	if err != nil || got.Declined != "fraud" || !reflect.DeepEqual(got.Draft, created.Draft) {
 		t.Errorf("got %+v and error %v", got, err)
+	}
+}
+
+func TestTextsOfAnOlderVersionAreKeptApart(t *testing.T) {
+	const beforeOrigins = 13
+	pool := newSegmentTestPool(t)
+	campaigns := NewCampaigns(pool)
+	draft := everyone
+	draft.Texts = []campaign.Text{turkishText}
+	draft.Texts[0].WrittenFor = &segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}}
+	created := createCampaign(t, campaigns, draft)
+
+	migrator := newTestMigrator(t)
+	if _, err := migrator.DownTo(t.Context(), beforeOrigins); err != nil {
+		t.Fatalf("roll back: %v", err)
+	}
+	// This is how a version saves that does not know where texts come from.
+	execute(t, pool, `
+		INSERT INTO campaign_contents (campaign_id, language, variant, sms, email_subject, email_body)
+		SELECT id, 'en', 'a', 'Hi', 'Subject', 'Body' FROM campaigns`)
+	if _, err := migrator.Up(t.Context()); err != nil {
+		t.Fatalf("migrate again: %v", err)
+	}
+
+	got, err := campaigns.Get(t.Context(), created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if turkish := got.Texts[0]; !reflect.DeepEqual(turkish, draft.Texts[0]) {
+		t.Errorf("the origin was lost: got %+v", turkish)
+	}
+	if english := got.Texts[1]; english.WrittenFor != nil || !english.Edited {
+		t.Errorf("got %+v, want it protected and written for the rule of the campaign", english)
 	}
 }

@@ -18,7 +18,7 @@ func TestEverybodyGetsTheTextOfTheirLanguage(t *testing.T) {
 	pool := newSegmentTestPool(t)
 	campaigns, messages := NewCampaigns(pool), NewMessages(pool)
 	draft := everyone
-	draft.Texts = []content.Text{turkishText, englishText}
+	draft.Texts = []campaign.Text{turkishText, englishText}
 	id := createCampaign(t, campaigns, draft).ID
 	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestNoMessageIsQueuedWithoutAText(t *testing.T) {
 	pool := newSegmentTestPool(t)
 	campaigns := NewCampaigns(pool)
 	draft := everyone
-	draft.Texts = []content.Text{englishText}
+	draft.Texts = []campaign.Text{englishText}
 	id := createCampaign(t, campaigns, draft).ID
 
 	_, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1})
@@ -109,7 +109,7 @@ func TestOldCampaignsKeepTheirTexts(t *testing.T) {
 
 	campaigns := NewCampaigns(pool)
 	draft, err := campaigns.Get(t.Context(), "00000000-0000-7000-8000-00000000000a")
-	want := []content.Text{{Language: "tr", Variant: content.A, Content: content.Content{SMS: "Taslak", EmailSubject: "Konu 1", EmailBody: "Metin 1"}}}
+	want := []campaign.Text{{Language: "tr", Variant: content.A, Content: content.Content{SMS: "Taslak", EmailSubject: "Konu 1", EmailBody: "Metin 1"}, Edited: true}}
 	if err != nil || draft.Version != 3 || draft.Language != "tr" || !slices.Equal(draft.Texts, want) {
 		t.Errorf("got draft %+v, error %v", draft, err)
 	}

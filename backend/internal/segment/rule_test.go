@@ -123,3 +123,26 @@ func assertProblemPaths(t *testing.T, err error, want ...string) {
 		t.Errorf("got problems at %v, want %v", got, want)
 	}
 }
+
+func TestRulesAreEqualInAnyOrder(t *testing.T) {
+	rule := func(conditions ...Condition) Rule { return Rule{Conditions: conditions} }
+	orders := Orders{Count: AtLeast(1), WithinDays: 30}
+
+	tests := []struct {
+		name string
+		a, b Rule
+		want bool
+	}{
+		{"nobody is left out", Rule{}, rule(), true},
+		{"another order", rule(City{Cities: []string{"Ankara", "İzmir"}}, orders), rule(orders, City{Cities: []string{"İzmir", "Ankara"}}), true},
+		{"another number", rule(orders), rule(Orders{Count: AtLeast(1), WithinDays: 31}), false},
+		{"another type", rule(orders), rule(Carts(orders)), false},
+		{"one condition more", rule(orders), rule(orders, Membership{Days: AtLeast(1)}), false},
+		{"another bound", rule(Membership{Days: AtLeast(1)}), rule(Membership{Days: AtMost(1)}), false},
+	}
+	for _, tt := range tests {
+		if got := tt.a.Equal(tt.b); got != tt.want {
+			t.Errorf("%s: got %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}

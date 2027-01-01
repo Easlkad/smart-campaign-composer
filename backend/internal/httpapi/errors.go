@@ -40,6 +40,7 @@ func describeError(err error) (int, apiError) {
 	var invalid *validation.Error
 	var missing *campaign.MissingTextsError
 	var missingB *campaign.MissingVariantError
+	var outdated *campaign.OutdatedTextsError
 	var personal *compose.PersonalDataError
 	var declined *compose.DeclinedError
 	hasProblems := errors.As(err, &invalid)
@@ -52,6 +53,8 @@ func describeError(err error) (int, apiError) {
 		return http.StatusUnprocessableEntity, apiError{Code: "missing_texts", Message: missing.Error(), Details: missing.Languages}
 	case errors.As(err, &missingB):
 		return http.StatusUnprocessableEntity, apiError{Code: "missing_variant", Message: missingB.Error(), Details: missingB.Languages}
+	case errors.As(err, &outdated):
+		return http.StatusUnprocessableEntity, apiError{Code: "outdated_texts", Message: outdated.Error(), Details: outdated.Texts}
 	case errors.Is(err, compose.ErrInvalidAngle):
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_angle", Message: compose.ErrInvalidAngle.Error()}
 	case errors.Is(err, compose.ErrInvalidLanguage) && !errors.Is(err, compose.ErrUnusableAnswer):

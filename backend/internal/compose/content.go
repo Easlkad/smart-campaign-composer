@@ -80,6 +80,9 @@ type Task struct {
 	Rule  segment.Rule
 	content.Readers
 	Alternative *Alternative
+	// WrittenFor is the rule that a text to check was written for, or nil when
+	// that is Rule.
+	WrittenFor *segment.Rule
 }
 
 func (t Task) checkLanguages() error {
@@ -121,6 +124,8 @@ type ContentDraft struct {
 	Problems []validation.Problem `json:"problems"`
 	Warnings []validation.Problem `json:"warnings"`
 	Previews []Preview            `json:"previews"`
+	// Outdated means that the text was written for another audience.
+	Outdated bool `json:"outdated"`
 }
 
 // ContentComposer writes the SMS and the email of a campaign.
@@ -176,7 +181,9 @@ func (c *ContentComposer) Check(ctx context.Context, task Task, edited content.C
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	return review(task.Brief, edited, customers), nil
+	draft := review(task.Brief, edited, customers)
+	draft.Outdated = task.WrittenFor != nil && !task.WrittenFor.Equal(task.Rule)
+	return draft, nil
 }
 
 // customers are the people whom a text is reviewed for.

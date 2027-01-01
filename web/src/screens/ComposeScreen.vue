@@ -55,6 +55,7 @@ const readiness = computed(() =>
   findReadiness({
     reviews: finished.value.map((state) => state.review),
     writing: writing.value,
+    outdated: finished.value.some((state) => state.outdated),
     upToDate: campaign.upToDate.value,
     failed: campaign.error.value !== '' || finished.value.some((state) => state.error !== ''),
     editing: segment.editing.value,
@@ -175,6 +176,13 @@ function editContent(field: FieldName, text: string) {
   }
 }
 
+function confirmText() {
+  if (proposal.value) {
+    texts.confirm()
+    campaign.saveSoon(copyDraft(proposal.value.rule))
+  }
+}
+
 function addVariant(chosen: Angle) {
   saveAfter(texts.addVariant(chosen))
 }
@@ -214,7 +222,7 @@ function mayDiscardEdits(): boolean {
     <BriefForm v-model="brief" :examples="info?.examples ?? []" :busy="segment.loading.value" :locked="approved" @submit="composeSegment" />
     <p v-if="segment.error.value" class="notice notice-danger" role="alert">{{ segment.error.value }}</p>
 
-    <div v-if="briefChanged" class="notice notice-warning brief-changed" role="status">
+    <div v-if="briefChanged" class="notice notice-warning with-action" role="status">
       <p>Brief’i değiştirdiniz. Aşağıdaki hedef kitle ve mesajlar hâlâ önceki brief’e ait.</p>
       <button class="secondary" type="button" @click="brief = segment.brief.value">Önceki brief’e dön</button>
     </div>
@@ -237,9 +245,10 @@ function mayDiscardEdits(): boolean {
     </template>
 
     <p v-if="refusal" class="notice notice-danger" role="alert">{{ refusal }}</p>
-    <p v-if="current?.forOldRule && !locked" class="notice notice-warning" role="status">
-      Bu metin önceki hedef kitleye göre yazıldı. Kontrol edin veya mesajları baştan yazdırın.
-    </p>
+    <div v-if="current?.outdated && !locked" class="notice notice-warning with-action" role="status">
+      <p>Bu metin önceki hedef kitleye göre yazıldı. Yeni kitle için doğru mu? Değilse düzenleyin veya yeniden yazdırın.</p>
+      <button class="secondary" type="button" :disabled="writing" @click="confirmText">Kontrol ettim, uygun</button>
+    </div>
     <ContentEditor
       v-if="current"
       :states="states"

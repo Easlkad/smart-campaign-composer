@@ -10,14 +10,6 @@ var writtenLanguages = []string{"tr", "en"}
 
 var languageCode = regexp.MustCompile(`^[a-z]{2}$`)
 
-// Text is what one variant of a campaign says in one language.
-type Text struct {
-	// Language is a two-letter code, such as "tr".
-	Language string  `json:"language"`
-	Variant  Variant `json:"variant"`
-	Content
-}
-
 // IsLanguage checks the form of a code, not whether the language exists.
 func IsLanguage(code string) bool { return languageCode.MatchString(code) }
 

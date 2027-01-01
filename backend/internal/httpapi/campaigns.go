@@ -31,8 +31,8 @@ type campaignHandler struct {
 // draftRequest uses pointers to tell a missing rule, which would otherwise
 // select everyone, from an empty one.
 type draftRequest struct {
-	Rule  *segment.Rule  `json:"rule"`
-	Texts []content.Text `json:"texts"`
+	Rule  *segment.Rule   `json:"rule"`
+	Texts []campaign.Text `json:"texts"`
 	// AngleB is empty or missing without an A/B test.
 	AngleB content.Angle `json:"angle_b"`
 }

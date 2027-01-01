@@ -11,7 +11,6 @@ import (
 
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/compose"
-	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
 
@@ -19,7 +18,7 @@ const campaignColumns = `
 	id::text, brief, language, unsupported, rule,
 	(
 		SELECT coalesce(jsonb_agg(to_jsonb(text) ORDER BY text.language <> campaigns.language, text.language, text.variant), '[]')
-		FROM (SELECT language, variant, sms, email_subject, email_body FROM campaign_contents WHERE campaign_id = campaigns.id) text
+		FROM (SELECT language, variant, sms, email_subject, email_body, written_for, edited FROM campaign_contents WHERE campaign_id = campaigns.id) text
 	),
 	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined`
 
@@ -145,13 +144,13 @@ func (c *Campaigns) Update(ctx context.Context, id string, version int, draft ca
 }
 
 // writeTexts replaces every text of a campaign and returns the result.
-func writeTexts(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, texts []content.Text) (campaign.Campaign, error) {
+func writeTexts(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, texts []campaign.Text) (campaign.Campaign, error) {
 	if _, err := tx.Exec(ctx, "DELETE FROM campaign_contents WHERE campaign_id = $1", campaignID); err != nil {
 		return campaign.Campaign{}, fmt.Errorf("delete old texts: %w", err)
 	}
-	columns := []string{"campaign_id", "language", "variant", "sms", "email_subject", "email_body"}
-	err := copyRows(ctx, tx, "campaign_contents", columns, texts, func(text content.Text) []any {
-		return []any{campaignID, text.Language, text.Variant, text.SMS, text.EmailSubject, text.EmailBody}
+	columns := []string{"campaign_id", "language", "variant", "sms", "email_subject", "email_body", "written_for", "edited"}
+	err := copyRows(ctx, tx, "campaign_contents", columns, texts, func(text campaign.Text) []any {
+		return []any{campaignID, text.Language, text.Variant, text.SMS, text.EmailSubject, text.EmailBody, text.WrittenFor, text.Edited}
 	})
 	if err != nil {
 		return campaign.Campaign{}, err

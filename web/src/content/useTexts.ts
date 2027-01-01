@@ -36,7 +36,9 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
 
   /** A copy of the finished texts, as a campaign saves them. */
   function copyTexts(): Text[] {
-    return finished.value.map(({ language, variant, content }) => ({ language, variant, ...content }))
+    return finished.value.map(({ language, variant, content, writtenFor, edited }) => ({
+      language, variant, ...content, written_for: writtenFor, edited,
+    }))
   }
 
   function clear() {
@@ -108,7 +110,7 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     shared = task
     angle.value = saved.angle
     plan([...new Set([...saved.texts.map((text) => text.language), ...languages])])
-    await Promise.all(saved.texts.map(({ language, variant, ...content }) => find(language, variant)?.restore(content)))
+    await Promise.all(saved.texts.map((text) => find(text.language, text.variant)?.restore(text)))
   }
 
   /** Another audience may need other languages. Finished texts are never thrown away. */
@@ -145,6 +147,13 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     }
   }
 
+  /** The text on the screen is right for the audience of now. */
+  function confirm() {
+    if (current.value) {
+      find(current.value.language, current.value.variant)?.confirm()
+    }
+  }
+
   function find(language: string, variant: Variant): TextDraft | undefined {
     return drafts.value.find(({ state }) => state.language === language && state.variant === variant)
   }
@@ -153,6 +162,6 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
 
   return {
     states, current, writing, finished, refusal, angle,
-    select, copyTexts, writeAll, write, addVariant, removeVariant, restore, changeRule, edit, clear,
+    select, copyTexts, writeAll, write, addVariant, removeVariant, restore, changeRule, edit, confirm, clear,
   }
 }

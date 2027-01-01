@@ -315,12 +315,7 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 
 **Backend neyi garanti eder:** Kayıtlı bir kampanyada kural değişirse eski açıklamaları backend siler; tarayıcının bunu hatırlaması gerekmez.
 
-**Sınır:** "Önceki hedef kitleye göre yazıldı" uyarısı kaydedilmez, sayfa yenilenince kaybolur.
-
-**Sonra dönülecek (kullanıcı deneyimi iyileştirmeleri):**
-- Kural değişince metinleri otomatik yeniden yazmak. Maliyeti sınırlamak için ancak uygulanan kuralda, elle düzenlenmemiş metinlerde ve bir çağrı sınırıyla.
-- Değişikliği anında geçerli kılmak. Geçici olarak geçersiz kuralları, sık gelen sayım isteklerini ve geri almayı ayrıca yönetmek gerekir.
-- Uyarıların tek tek kapatılabilmesi.
+**Yeniden bakıldı:** Eski kitleye göre yazılmış metinler artık kalıcı olarak işaretleniyor (#33).
 
 ## 24. Ölçekleme: önce ölçüm
 
@@ -523,3 +518,21 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Yanlış bir ret de geri alınamaz; brief değiştirilip yeni kampanya açılır.
 - Migration'ın geri alma adımı alanı ve kuralı bilerek yerinde bırakır. Silmek ya ret nedenini kaybettirir ya da taslağı onaylanabilir yapardı. Bedeli, geri alınan şemanın eskisiyle birebir aynı olmamasıdır.
 - Önceki bazı migration'ların geri alınması veri siler (#31'de B metinleri, #29'da zamanlama), çünkü eski şemada yerleri yoktur. Gerçek veride geri almak yerine yeni bir migration yazılmalı, öncesinde yedek alınmalıdır.
+
+## 33. Kural değişince metinler
+
+**Karar 1, her metin yazıldığı kuralı saklar:** `campaign_contents.written_for`. Kampanyanın kuralı bundan farklıysa metin "önceki hedef kitleye göre yazıldı" diye işaretlenir. Uyarı sayfa yenilenince kaybolmaz ve yalnızca üç durumda kalkar: metin yeniden yazılınca, kural eski hâline dönünce veya kullanıcı "Kontrol ettim, uygun" deyince. Elle düzenlemek tek başına yetmez.
+
+**Onayı engeller:** İşaretli metin varken sunucu onayı `422 outdated_texts` ile reddeder. Sepeti boş kişiye "sepetindeki ürünler" gidebilirdi.
+
+**Karşılaştırma backend'dedir:** Koşulların ve şehirlerin sırası fark sayılmaz. Tarayıcı sonucu metin kontrolüyle alır, kuralın ikinci bir kopyasını tutmaz. Tarayıcı metnin kuralını bildirmezse backend kayıtlı olanı korur; bildirmemek uyarıyı kaldırmaz.
+
+**Karar 2, elle düzenlenen metin kaydedilir:** `campaign_contents.edited`. Önceden bu bilgi yalnızca sayfadaydı; yenilemeden sonra "Mesajları baştan yaz" düzenlenmiş metni sormadan siliyordu.
+
+**Otomatik yeniden yazma yok:** Claude yalnızca düğmeyle çağrılır. Otomatik yazmak elle yapılan işi siler ve her denemede çağrı harcar.
+
+**Alternatifler:**
+- Metin başına evet/hayır işareti: kural eski hâline dönse de uyarı kalırdı.
+- Kampanyanın sürüm numarası: metin düzenlenince de arttığı için yanıltırdı.
+
+**Eski veriler:** Eski metinlerin kampanyanın o anki kuralına göre yazıldığı ve elle düzenlendiği varsayılır. İkincisi bilinmiyor; yanlış varsayım yalnızca fazladan bir soru sordurur. Migration'ın geri alma adımı alanları yerinde bırakır (#32'deki gibi).

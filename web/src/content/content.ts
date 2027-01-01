@@ -1,5 +1,6 @@
 // The JSON shapes of backend/internal/content and backend/internal/compose.
 
+import type { Rule } from '../segment/rule.ts'
 import type { Variant } from './variants.ts'
 
 export interface Content {
@@ -12,6 +13,10 @@ export interface Content {
 export interface Text extends Content {
   language: string
   variant: Variant
+  /** The rule that it was written for or checked against, null for the one of the campaign. */
+  written_for: Rule | null
+  /** Whether the marketer has changed it by hand. */
+  edited: boolean
 }
 
 export type FieldName = keyof Content
@@ -51,4 +56,6 @@ export interface ContentDraft {
   /** Warnings only ask for attention. */
   warnings: Problem[]
   previews: Preview[]
+  /** The text was written for another audience. */
+  outdated: boolean
 }

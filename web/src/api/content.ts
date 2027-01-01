@@ -47,6 +47,7 @@ export async function composeContent(
   throw new ApiError('interrupted')
 }
 
-export function checkContent(task: TextTask, content: Content, signal: AbortSignal): Promise<ContentDraft> {
-  return postJSON('/content/check', { ...task, content }, signal)
+/** Also compares the audience of the task to the one that the text was written for. */
+export function checkContent(task: TextTask, content: Content, writtenFor: Rule, signal: AbortSignal): Promise<ContentDraft> {
+  return postJSON('/content/check', { ...task, content, written_for: writtenFor }, signal)
 }

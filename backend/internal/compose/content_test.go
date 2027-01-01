@@ -272,3 +272,18 @@ func TestComposeContentFails(t *testing.T) {
 		}
 	})
 }
+
+func TestCheckComparesTheAudiences(t *testing.T) {
+	task := taskFor("brief")
+	other := segment.Rule{Conditions: []segment.Condition{segment.Membership{Days: segment.AtLeast(7)}}}
+	for name, tt := range map[string]struct {
+		writtenFor *segment.Rule
+		want       bool
+	}{"the same": {&task.Rule, false}, "not said": {nil, false}, "another one": {&other, true}} {
+		task.WrittenFor = tt.writtenFor
+		draft, err := NewContentComposer(nil, contentStore{}).Check(t.Context(), task, content.Content{SMS: "Merhaba"})
+		if err != nil || draft.Outdated != tt.want {
+			t.Errorf("%s: got outdated %v and error %v, want %v", name, draft.Outdated, err, tt.want)
+		}
+	}
+}

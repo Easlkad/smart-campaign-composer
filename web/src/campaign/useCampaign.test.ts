@@ -8,7 +8,7 @@ import { useCampaign } from './useCampaign.ts'
 const origin = { brief: 'brief', language: 'tr', unsupported: [] }
 
 function draft(sms: string): Draft {
-  return { rule: { conditions: [] }, texts: [{ language: 'tr', variant: 'a', sms, email_subject: '', email_body: '' }], angle_b: '' }
+  return { rule: { conditions: [] }, texts: [{ language: 'tr', variant: 'a', sms, email_subject: '', email_body: '', written_for: null, edited: false }], angle_b: '' }
 }
 
 /** Behaves like the api: it checks the version and raises it. */

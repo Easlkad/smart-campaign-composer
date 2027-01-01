@@ -12,7 +12,7 @@ import (
 	"smart-campaign-composer/internal/segment"
 )
 
-var turkishTextB = content.Text{
+var turkishTextB = campaign.Text{
 	Language: "tr", Variant: content.B, Content: content.Content{SMS: "Bunu gördün mü?", EmailSubject: "Konu B", EmailBody: "Metin B"},
 }
 
@@ -20,7 +20,7 @@ func testDraft() campaign.Draft {
 	englishTextB := englishText
 	englishTextB.Variant, englishTextB.SMS, englishTextB.EmailBody = content.B, "Have you seen this?", "Body B"
 	draft := everyone
-	draft.Texts = []content.Text{turkishText, turkishTextB, englishText, englishTextB}
+	draft.Texts = []campaign.Text{turkishText, turkishTextB, englishText, englishTextB}
 	draft.AngleB = content.Curiosity
 	return draft
 }

@@ -56,6 +56,8 @@ func (r composeContentRequest) task() (compose.Task, error) {
 type checkContentRequest struct {
 	composeContentRequest
 	Content *content.Content `json:"content"`
+	// WrittenFor is missing when the text was written for the rule.
+	WrittenFor *segment.Rule `json:"written_for"`
 }
 
 // compose streams any number of "progress" events, followed by one "draft"
@@ -119,6 +121,7 @@ func (h contentHandler) check(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, err)
 		return
 	}
+	task.WrittenFor = request.WrittenFor
 	draft, err := h.composer.Check(r.Context(), task, *request.Content)
 	if err != nil {
 		writeError(r.Context(), w, h.logger, err)

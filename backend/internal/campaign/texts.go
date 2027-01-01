@@ -1,6 +1,7 @@
 package campaign
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"strings"
@@ -10,6 +11,28 @@ import (
 	"smart-campaign-composer/internal/segment"
 	"smart-campaign-composer/internal/validation"
 )
+
+// Text is what one variant of a campaign says in one language.
+type Text struct {
+	// Language is a two-letter code, such as "tr".
+	Language string          `json:"language"`
+	Variant  content.Variant `json:"variant"`
+	content.Content
+	// WrittenFor is the rule that the text was written for, or that the
+	// marketer has checked it against. Nil means the rule of the campaign. It
+	// is only compared, never used to select customers.
+	WrittenFor *segment.Rule `json:"written_for"`
+	// Edited means that the marketer has changed the text by hand.
+	Edited bool `json:"edited"`
+}
+
+// OutdatedTextsError names texts that were written for another audience, such
+// as "tr.a". They may say what is not true for the customers of now.
+type OutdatedTextsError struct{ Texts []string }
+
+func (e *OutdatedTextsError) Error() string {
+	return "these texts were written for another audience: " + strings.Join(e.Texts, ", ")
+}
 
 // MissingTextsError says that some recipients speak a language that the
 // campaign should have a text in, and nobody has accepted to do without it.
@@ -59,6 +82,30 @@ type textKey struct {
 	variant  content.Variant
 }
 
+// rememberOrigins fills in what the draft does not say about its texts. An
+// edit of the rule must not make an older text look as if it was made for it.
+func (d *Draft) rememberOrigins(saved Draft) {
+	origins := map[textKey]*segment.Rule{}
+	for _, text := range saved.Texts {
+		origins[textKey{text.Language, text.Variant}] = cmp.Or(text.WrittenFor, &saved.Rule)
+	}
+	for i, text := range d.Texts {
+		if text.WrittenFor == nil {
+			d.Texts[i].WrittenFor = origins[textKey{text.Language, text.Variant}]
+		}
+	}
+}
+
+func (c Campaign) findOutdatedTexts() []string {
+	var outdated []string
+	for _, text := range c.Texts {
+		if text.WrittenFor != nil && !text.WrittenFor.Equal(c.Rule) {
+			outdated = append(outdated, text.Language+"."+string(text.Variant))
+		}
+	}
+	return outdated
+}
+
 // TextLanguages lists the languages that the campaign has a text in. Text A
 // decides that, because text B never stands alone.
 func (c Campaign) TextLanguages() []string { return c.languagesOf(content.A) }
@@ -103,7 +150,7 @@ func (c Campaign) findMissingTexts(audience segment.Audience, fallbacksAccepted 
 }
 
 // validateTexts puts the language and the variant in front of the path of every problem.
-func validateTexts(texts []content.Text, longest content.Recipient) error {
+func validateTexts(texts []Text, longest content.Recipient) error {
 	all := &validation.Error{}
 	for _, text := range texts {
 		err := text.Validate(longest)

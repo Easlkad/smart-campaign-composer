@@ -4,7 +4,7 @@ import { checkContent, composeContent, type Alternative, type TextTask } from '.
 import { errorMessage } from '../api/errorMessage.ts'
 import { ApiError } from '../api/http.ts'
 import type { Rule } from '../segment/rule.ts'
-import type { Content, ContentDraft, ContentProgress, FieldName, FieldSize, Preview } from './content.ts'
+import type { Content, ContentDraft, ContentProgress, FieldName, FieldSize, Preview, Text } from './content.ts'
 import type { Variant } from './variants.ts'
 
 const checkDelayMs = 300
@@ -26,8 +26,10 @@ export interface TextState {
   declined: boolean
   /** Whether the marketer has changed the content of the model. */
   edited: boolean
-  /** Whether the segment has changed since the content was written. */
-  forOldRule: boolean
+  /** The rule that the content was written for, or that the marketer has checked it against. */
+  writtenFor: Rule
+  /** Whether that is another rule than the one of now. */
+  outdated: boolean
 }
 
 export type TextDraft = ReturnType<typeof createTextDraft>
@@ -36,7 +38,7 @@ export type TextDraft = ReturnType<typeof createTextDraft>
 export type SharedTask = Omit<TextTask, 'language'>
 
 export function createTextDraft(language: string, variant: Variant, shared: SharedTask) {
-  const state: TextState = reactive({ language, variant, ...emptyState() })
+  const state: TextState = reactive({ language, variant, writtenFor: shared.rule, ...emptyState() })
   let task: TextTask = { ...shared, language }
   // Only the newest request may change the state.
   let request = new AbortController()
@@ -65,6 +67,7 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
       }, signal)
       if (!signal.aborted) {
         state.content = draft.content
+        state.writtenFor = task.rule
         state.phase = 'editing'
         showReview(draft)
       }
@@ -80,8 +83,10 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
   }
 
   /** Shows the content of a saved campaign. */
-  function restore(content: Content): Promise<void> {
-    Object.assign(state, emptyState(), { content: { ...content }, phase: 'editing' })
+  function restore({ written_for, edited, sms, email_subject, email_body }: Text): Promise<void> {
+    Object.assign(state, emptyState(), {
+      content: { sms, email_subject, email_body }, writtenFor: written_for ?? task.rule, edited, phase: 'editing',
+    })
     return check(startRequest())
   }
 
@@ -102,16 +107,21 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
   async function changeRule(rule: Rule): Promise<void> {
     task = { ...task, rule }
     if (state.phase === 'editing') {
-      state.forOldRule = true
       state.review = undefined
       await check(startRequest())
     }
   }
 
+  /** The marketer has read the content and finds it right for the rule of now. */
+  function confirm() {
+    state.writtenFor = task.rule
+    state.outdated = false
+  }
+
   async function check(signal: AbortSignal) {
     state.error = ''
     try {
-      const draft = await checkContent(task, state.content, signal)
+      const draft = await checkContent(task, state.content, state.writtenFor, signal)
       if (!signal.aborted) {
         showReview(draft)
       }
@@ -126,12 +136,13 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
     state.review = draft
     state.sizes = draft.sizes
     state.previews = draft.previews
+    state.outdated = draft.outdated
   }
 
-  return { state, write, restore, edit, changeRule, stop }
+  return { state, write, restore, edit, changeRule, confirm, stop }
 }
 
-function emptyState(): Omit<TextState, 'language' | 'variant'> {
+function emptyState(): Omit<TextState, 'language' | 'variant' | 'writtenFor'> {
   return {
     phase: 'empty',
     content: { sms: '', email_subject: '', email_body: '' },
@@ -141,6 +152,6 @@ function emptyState(): Omit<TextState, 'language' | 'variant'> {
     error: '',
     declined: false,
     edited: false,
-    forOldRule: false,
+    outdated: false,
   }
 }
