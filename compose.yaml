@@ -82,6 +82,7 @@ services:
       <<: *database-env
       REDIS_ADDR: redis:6379
       PROVIDER_URL: http://mock-provider:8080
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       TRUSTED_SITES: ${TRUSTED_SITES-magaza.example}
       PROVIDER_IDEMPOTENT: ${PROVIDER_IDEMPOTENT:-true}
     deploy:
@@ -111,6 +112,7 @@ services:
     environment:
       PROVIDER_IDEMPOTENT: ${PROVIDER_IDEMPOTENT:-true}
       PROVIDER_FAILURES: ${PROVIDER_FAILURES:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
       - "127.0.0.1:${MOCK_PROVIDER_PORT:-18082}:8080"
     healthcheck:

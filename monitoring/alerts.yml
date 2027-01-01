@@ -15,6 +15,14 @@ groups:
         annotations:
           summary: "{{ $labels.channel }} gönderimi durdu: sırada {{ $value }} mesaj var, dakikalardır hiçbiri sonuçlanmıyor."
 
+      - alert: MessagesMissTheirTurn
+        # A tenth of the sending speed is lost. Single delays are normal.
+        expr: sum by (channel) (rate(campaign_turns_missed_total[2m])) > 10
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.channel }} gönderimi yavaşladı: saniyede {{ $value | printf \"%.0f\" }} mesaj sırasını kaçırıp yeniden bekliyor. Veritabanı, Redis veya worker yavaş."
+
       - alert: PreparationStalled
         expr: |
           sum(campaign_queue_messages{state="preparing"}) > 0

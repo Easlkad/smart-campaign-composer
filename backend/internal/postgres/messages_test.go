@@ -267,3 +267,64 @@ func TestBacklog(t *testing.T) {
 		t.Errorf("got %+v, want 3 due and 3 later messages and 90 seconds", email)
 	}
 }
+
+// A delayed message has not left the worker. It goes through all checks again.
+func TestADelayedMessageIsCheckedAgain(t *testing.T) {
+	delayed := delivery.Result{Status: delivery.Pending, Reason: delivery.ReasonDelayed}
+	for _, tt := range []struct {
+		name      string
+		meanwhile func(t *testing.T, pool *pgxpool.Pool, campaignID string)
+		want      string
+	}{
+		{"nothing changed", func(*testing.T, *pgxpool.Pool, string) {}, "Ada sending delayed 0"},
+		{"consent withdrawn", func(t *testing.T, pool *pgxpool.Pool, _ string) {
+			execute(t, pool, `UPDATE channel_consents SET granted = false`)
+		}, "Ada skipped no_consent 0"},
+		{"customer deleted", func(t *testing.T, pool *pgxpool.Pool, _ string) {
+			deleteCustomer(t, pool, `first_name = 'Ada'`)
+		}, " skipped customer_deleted 0"},
+		{"campaign stopped", func(t *testing.T, pool *pgxpool.Pool, id string) { stop(t, pool, id) }, "Ada skipped campaign_stopped 0"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			pool := newSegmentTestPool(t)
+			messages := NewMessages(pool)
+			id := approveFor(t, pool)
+			first := claim(t, messages, delivery.SMS)[0]
+			tt.meanwhile(t, pool, id)
+			finish(t, messages, first, delayed)
+			claim(t, messages, delivery.SMS)
+			expectStates(t, pool, delivery.SMS, tt.want)
+		})
+	}
+}
+
+// A frozen worker wakes up after its lease. Its message was not sent, so the
+// result must not disturb whoever has it now.
+func TestADelayedMessageAfterTheLease(t *testing.T) {
+	delayed := delivery.Result{Status: delivery.Pending, Reason: delivery.ReasonDelayed}
+	for _, tt := range []struct {
+		name      string
+		sendAgain bool
+		takenOver bool
+		want      string
+	}{
+		{"another worker has it", true, true, "Ada sending worker_lost 1"},
+		{"it counted as unknown", false, false, "Ada pending worker_lost 1"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			pool := newSegmentTestPool(t)
+			messages := NewMessages(pool)
+			approveFor(t, pool)
+			first := claim(t, messages, delivery.SMS)[0]
+			execute(t, pool, `UPDATE messages SET lease_until = now() - interval '1 second' WHERE status = 'sending'`)
+			if _, err := messages.Recover(t.Context(), tt.sendAgain); err != nil {
+				t.Fatal(err)
+			}
+			if tt.takenOver {
+				claim(t, messages, delivery.SMS)
+			}
+			finish(t, messages, first, delayed)
+			expectStates(t, pool, delivery.SMS, tt.want)
+		})
+	}
+}

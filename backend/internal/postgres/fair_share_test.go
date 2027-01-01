@@ -140,7 +140,7 @@ func TestTheQueueIsFastBeforeTheStatisticsKnowTheCampaign(t *testing.T) {
 				args []any
 			}{
 				"due campaigns": {dueCampaigns, []any{delivery.SMS}},
-				"claim":         {claimQuery, []any{delivery.SMS, id, 10, lease}},
+				"claim":         {claimQuery, []any{delivery.SMS, id, 10, delivery.Lease}},
 				"cancel":        {waitingQuery, []any{delivery.SMS, id, 10}},
 			} {
 				if pages := countPages(t, pool, query.sql, query.args...); pages > 300 {

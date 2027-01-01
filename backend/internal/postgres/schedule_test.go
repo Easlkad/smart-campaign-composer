@@ -144,7 +144,7 @@ func TestMessagesOfTheFutureDoNotSlowTheQueueDown(t *testing.T) {
 		args []any
 	}{
 		"due campaigns": {dueCampaigns, []any{delivery.SMS}},
-		"claim":         {claimQuery, []any{delivery.SMS, id, 10, lease}},
+		"claim":         {claimQuery, []any{delivery.SMS, id, 10, delivery.Lease}},
 	} {
 		if pages := countPages(t, pool, query.sql, query.args...); pages > 50 {
 			t.Errorf("%s reads %d pages to find nothing", name, pages)

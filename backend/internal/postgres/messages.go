@@ -14,10 +14,6 @@ import (
 	"smart-campaign-composer/internal/delivery"
 )
 
-// lease must be longer than one request to the provider can take. After it,
-// the worker of a message counts as lost.
-const lease = 30 * time.Second
-
 // Messages implements delivery.Queue.
 type Messages struct {
 	pool *pgxpool.Pool

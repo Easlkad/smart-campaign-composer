@@ -25,8 +25,9 @@ import (
 )
 
 // messagesPerSecond applies to each channel, for all workers together. The
-// provider allows 100. The margin absorbs delays on the network, which can
-// push the messages of one second closer together.
+// provider allows 100. The margin absorbs delays on the network and the small
+// ones that the worker itself allows (turnTolerance), which can push the
+// messages of one second closer together.
 const messagesPerSecond = 95
 
 func main() { process.Main(run) }
@@ -51,7 +52,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	worker := delivery.NewWorker(
 		metrics.NewQueue(registry, postgres.NewMessages(pool)),
 		metrics.NewProvider(registry, provider.NewClient(cfg.ProviderURL)),
-		redisstate.NewLimiter(shared, messagesPerSecond),
+		metrics.NewLimiter(registry, redisstate.NewLimiter(shared, messagesPerSecond)),
 		metrics.NewBreaker(registry, redisstate.NewBreaker(shared, redisstate.DefaultBreakerSettings)),
 		delivery.Options{Idempotent: cfg.ProviderIdempotent, MessagesPerSecond: messagesPerSecond, TrustedSites: cfg.TrustedSites},
 		logger,

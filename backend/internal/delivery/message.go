@@ -94,6 +94,7 @@ type Letter struct {
 var (
 	errUnfitContent  = errors.New("the personalized text breaks a limit")
 	errUntrustedLink = errors.New("the personalized text links to a site that is not trusted")
+	errDelayed       = errors.New("the last check of the customer is too old")
 )
 
 // personalize fills in the customer's values. The limits and links were checked

@@ -78,6 +78,8 @@ const (
 	ReasonLeftSegment     = "left_segment"
 	ReasonCustomerDeleted = "customer_deleted"
 	ReasonWorkerLost      = "worker_lost"
+	// ReasonDelayed belongs to a message that has not left the worker.
+	ReasonDelayed         = "delayed"
 	ReasonCampaignStopped = "campaign_stopped"
 	// ReasonNotPrepared belongs to recipients who have no message at all.
 	ReasonNotPrepared = "not_prepared"

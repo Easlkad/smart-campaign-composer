@@ -1,0 +1,12 @@
+up exit 0
+6s: collected from:  api=1 worker=1 worker=1
+6s: approved, status 200
+26s: a healthy campaign is sent, alerts:
+0s: the database is slow
+0s: approved, status 200
+0s: approved, status 200
+91s: MessagesMissTheirTurn fires: "sms gönderimi yavaşladı: saniyede 35 mesaj sırasını kaçırıp yeniden bekliyor. Veritabanı, Redis veya worker yavaş." "email gönderimi yavaşladı: saniyede 35 mesaj sırasını kaçırıp yeniden bekliyor. Veritabanı, Redis veya worker yavaş."
+91s: all alerts: MessagesMissTheirTurn sms , sent in the last minute: 5193
+91s: the database is fast again
+191s: MessagesMissTheirTurn has ended
+provider: {"delivered":20751,"delivered_twice":0,"repeated":205,"over_limit":0,"throttled":445,"failed":1138,"rejected":210}

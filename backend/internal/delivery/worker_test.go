@@ -27,6 +27,8 @@ type fakeQueue struct {
 	toPrepare []int
 	// stuck never answers, like a database behind a broken network.
 	stuck bool
+	// slow is how long taking messages lasts.
+	slow time.Duration
 }
 
 func (q *fakeQueue) waitIfStuck(ctx context.Context) error {
@@ -41,6 +43,7 @@ func (q *fakeQueue) Claim(ctx context.Context, channel Channel, limit int) (Batc
 	if err := q.waitIfStuck(ctx); err != nil {
 		return Batch{}, err
 	}
+	sleep(ctx, q.slow)
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 	if channel != SMS {
@@ -130,6 +133,8 @@ type fakeGate struct {
 	limiterErr error
 	// Both count the calls for sms when they are set.
 	reserved, returned *atomic.Int32
+	// again counts the messages that missed their turn.
+	again *atomic.Int32
 }
 
 func count(calls *atomic.Int32, channel Channel) {
@@ -151,6 +156,11 @@ func (g fakeGate) Report(context.Context, Channel, bool, time.Duration) (time.Du
 
 func (g fakeGate) Reserve(_ context.Context, channel Channel, _ int) (time.Duration, error) {
 	count(g.reserved, channel)
+	return 100 * time.Millisecond, g.limiterErr
+}
+
+func (g fakeGate) ReserveAgain(_ context.Context, channel Channel) (time.Duration, error) {
+	count(g.again, channel)
 	return 100 * time.Millisecond, g.limiterErr
 }
 

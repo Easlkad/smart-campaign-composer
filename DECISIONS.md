@@ -185,7 +185,7 @@ Hangisinin geçerli olduğunu `PROVIDER_IDEMPOTENT` ayarı söyler; mock provide
 
 **Redis kapalıysa** gönderim durur. Limitsiz göndermektense beklemek doğru.
 
-**Pay:** 100 yerine saniyede 95 mesaj göndeririz. Tam 100'de ağdaki küçük gecikmeler istekleri sıkıştırıyordu: denemede provider 89 isteği limit üstü saydı, 95'te 0.
+**Pay:** 100 yerine saniyede 95 mesaj göndeririz. Tam 100'de ağdaki küçük gecikmeler istekleri sıkıştırıyordu: denemede provider 89 isteği limit üstü saydı, 95'te 0. Daha büyük gecikmelere karşı bu pay yetmez; onun için #42'ye bakın.
 
 **Worker eklemek toplam hızı artırmaz:** Tavan bütün worker'lar için ortaktır ve provider'ın limitinden gelir. Fazladan worker yalnızca biri çöktüğünde veya provider yavaşladığında işe yarar.
 
@@ -253,6 +253,7 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 | Kuyrukta bekleyen, en eski gecikme | `queue_messages` (`state="due"` zamanı gelmiş, `"later"` ileri tarihli), `queue_delay_seconds` | API |
 | Mesaj sonuçları ve nedenleri | `message_results_total` | worker |
 | Provider süresi ve cevapları | `provider_request_duration_seconds` | worker |
+| Sırasını kaçıran mesajlar | `turns_missed_total` | worker |
 | Circuit breaker'ın kanalı durdurması | `channel_stops_total` | worker |
 | Çöken worker'dan kalan mesajlar | `messages_recovered_total` | worker |
 | Durdurulan kampanyaların toplu iptal edilen mesajları | `messages_cancelled_total` | worker |
@@ -583,6 +584,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 | Alarm | Ne zaman çalar |
 |---|---|
 | `SendingStalled` | Bir kanalda zamanı gelmiş mesaj var, ama 2 dakikadır hiçbiri sonuçlanmıyor ve bu 1 dakika sürüyor |
+| `MessagesMissTheirTurn` | Bir kanalda saniyede 10'dan fazla mesaj sırasını kaçırıyor (#42) ve bu 1 dakika sürüyor |
 | `PreparationStalled` | Onaylanan kampanyada hazırlanacak mesaj var, ama 2 dakikadır hiçbiri yazılmıyor ve bu 1 dakika sürüyor |
 | `RecipientsSetAside` | Mesajı hazırlanamayıp ayrılan kişi var |
 | `NoWorker` | 1 dakikadır hiçbir worker metrik vermiyor |
@@ -766,3 +768,36 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - İleri tarihli kampanyada silinen kişi, başlama saatine kadar "bekliyor" görünür.
 
 **Kanıt:** [deneme](docs/delivery/README.md#müşteriyi-silmek), [ölçüm](docs/performance/README.md#silinen-müşteriler).
+
+## 42. Sırasını kaçıran mesaj gönderilmez
+
+**Sorun:** Worker önce Redis'ten sıra alıyor, sonra veritabanından mesajları alıyordu. Arada veritabanı veya worker takılırsa mesajlar geç ama topluca çıkıyor, sonraki sıralarla üst üste biniyordu. Redis verisini kaybedince de aynı anlar ikinci kez dağıtılıyordu. Ölçümde bir saniyedeki istek 116'ya çıktı. Provider fazlasını `429` ile geri çevirdi, ama sınır bize konmuş bir kuraldır ve aşılmamalıdır.
+
+**Karar:** Her mesaj, çıkmadan hemen önce kendi sırasına bakar.
+
+| Durum | Ne olur |
+|---|---|
+| En fazla 30 ms geç | Gönderilir. Bu kadar gecikme bir saniyeye en çok 3 mesaj ekler: 95 + 3 < 100 |
+| Daha geç | Yeni sıra alır |
+| Müşteri kontrolü 2 saniyeden eski | Gönderilmez, kuyruğa döner. Yeniden alınırken izin, silinme, hedef kitle ve durdurma tekrar kontrol edilir |
+| Redis'e ulaşılamıyor | Gönderilmez, kuyruğa döner |
+| Redis verisini kaybetti | İlk sıra 2 saniye sonradır: dağıtılmış sıralar biter ve provider'ın saydığı saniye geçer |
+
+**Lease (30 sn):** Kontrolü en fazla 2 saniyelik olan mesaj, 5 saniyelik istek ve 5 saniyelik kayıtla birlikte 12 saniyede biter. Yani worker, süresi dolup başkasına geçmiş bir mesajı göndermeye başlamaz. Bir test bu üç sürenin toplamını lease ile karşılaştırır. 33 saniye dondurulan worker ile denendi.
+
+**Provider tarafındaki yığılma bizden önlenemez:** Provider donarsa, doğru aralıklarla gönderdiğimiz istekler onun kapısında birikir ve uyanınca aynı anda sayılır. Denemede bizden saniyede en fazla 96 istek çıktı, provider 149 gördü. Fazlası `429` alır ve sonra tekrar denenir. Yığılmayı sınırlayan, worker'ın kanal başına en fazla 60 cevapsız istek tutmasıdır; provider uzun süre susarsa circuit breaker kanalı durdurur. Ağdaki bir takılma da aynı etkiyi yapar.
+
+**İzleme:** Kaçırılan sıralar `campaign_turns_missed_total` ile sayılır. `MessagesMissTheirTurn` alarmı gönderim yavaşladığında çalar.
+
+**Alternatifler:**
+- Önce mesajı alıp sonra sıra beklemek: veritabanı yavaşken hız düşmez, ama her mesajın izni daha erken kontrol edilmiş olur ve ara worker sayısıyla açılır.
+- Hızı 90'a düşürmek: payı yaklaşık 50 ms'den 110 ms'ye çıkarır, 300 ms'lik bir takılma yine aşar.
+
+**Bedeli ve sınırlar:**
+- Kaçırılan sıra boşa gider; veritabanı takılırken gönderim yavaşlar.
+- Redis ilk açıldığında veya sıfırlandığında ilk mesaj 2 saniye bekler.
+- Redis'in cevabı sürekli 30 ms'den uzun sürerse hiçbir mesaj sırasını tutturamaz ve gönderim durur. Alarm bunu gösterir.
+- 2 saniyelik bekleme, kanal başına yaklaşık 1 saniyelik dağıtılmış sıraya yeter; bu da 9 worker demektir. Daha fazlası için artırılmalıdır.
+- Kontrol ile isteğin çıkışı arasındaki çok kısa anda donan bir worker yine geç gönderebilir. Bunu yalnızca provider'ın kendi sınırı yakalar.
+
+**Kanıt:** [deneme](docs/delivery/README.md#saniyede-100-sınırı-arıza-anında), [alarm](docs/monitoring/README.md).

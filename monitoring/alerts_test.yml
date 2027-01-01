@@ -85,6 +85,20 @@ tests:
           - exp_labels: {severity: warning}
             exp_annotations: {summary: "1 mesaj hazırlanamadı ve ayrıldı. Nedeni recipient_parts.last_error sütununda."}
 
+  - name: sms messages miss their turns, a few emails do too
+    interval: 1m
+    input_series:
+      - {series: 'campaign_turns_missed_total{channel="sms",instance="a"}', values: "0 0 0+900x6"}
+      - {series: 'campaign_turns_missed_total{channel="sms",instance="b"}', values: "0 0 0+900x6"}
+      - {series: 'campaign_turns_missed_total{channel="email",instance="a"}', values: "0+300x8"}
+    alert_rule_test:
+      - {eval_time: 2m, alertname: MessagesMissTheirTurn, exp_alerts: []}
+      - eval_time: 6m
+        alertname: MessagesMissTheirTurn
+        exp_alerts:
+          - exp_labels: {severity: warning, channel: sms}
+            exp_annotations: {summary: "sms gönderimi yavaşladı: saniyede 30 mesaj sırasını kaçırıp yeniden bekliyor. Veritabanı, Redis veya worker yavaş."}
+
   - name: nothing to send, or only later
     interval: 1m
     input_series:

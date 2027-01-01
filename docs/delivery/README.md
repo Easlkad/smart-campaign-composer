@@ -44,3 +44,22 @@ Tekrarlamak için: `docs/delivery/trial.sh true 28080`. Ortamı silmek için: `d
 
 - Silinenlerin mesajlarının hepsi "atlandı" oldu, sağlayıcıya hiçbiri verilmedi. Diğerleri gönderildi, toplamlar değişmedi.
 - Aynı müşteriyi ikinci kez silmek hiçbir şeyi değiştirmedi. Olmayan bir müşteri hata verdi.
+
+## Saniyede 100 sınırı, arıza anında
+[Çıktı](rate-limit.txt), 500 bin mesajlık kampanya ve 2 worker ile bir kez koştu ([rate-limit.sh](rate-limit.sh), yaklaşık 3 dakika). Worker her mesajın çıktığı, mock provider da vardığı anı yazdı (`LOG_LEVEL=debug`). Sayılar, bir kanalın herhangi bir 1 saniyesindeki en yüksek istek sayısıdır.
+
+| Arıza | Önceki sürüm: çıkan / varan | Bu sürüm: çıkan / varan | Sırasını kaçıran |
+|---|---|---|---|
+| Mesajlar hazırlanırken | 98 / 98 | 97 / 97 | 0 |
+| Arıza yok | 96 / 96 | 96 / 96 | 0 |
+| Veritabanı 4 kez 0,3 sn dondu | 115 / 115 | 96 / 97 | 160 |
+| Veritabanı 2 kez 3 sn dondu | ölçülmedi | 96 / 96 | 0 (kuyruğa döndü) |
+| Bir worker 4 kez 0,7 sn dondu | 115 / 115 | 96 / 96 | 99 |
+| Bir worker 33 sn dondu (lease 30 sn) | ölçülmedi | 96 / 96 | 20 |
+| Redis verisini 3 kez kaybetti | 116 / 116 | 96 / 96 | 0 |
+| Provider 4 kez 0,7 sn dondu | 96 / 155 | 96 / **149** | 0 |
+
+- Önceki sürüm, aynı arızalarla ama ölçüm satırları eklenmiş geçici bir kopyada ölçüldü; çıktısı burada yok. Redis'in verisi orada 4 kez silindi.
+- İki kez giden 0. Provider'ın 186 `over_limit` sayısı son satırdandır: istekler donan provider'ın kapısında birikti ([#42](../../DECISIONS.md)).
+- Arıza yokken hız değişmedi: kanal başına saniyede 95.
+- Çıktıdaki "sent" provider'ın sayısından biraz fazladır, çünkü gönderim sürerken birkaç an sonra okundu.

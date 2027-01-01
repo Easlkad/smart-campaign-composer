@@ -26,6 +26,7 @@ var knownResults = map[string][]string{
 	string(delivery.Skipped): {delivery.ReasonNoConsent, delivery.ReasonLeftSegment, delivery.ReasonCustomerDeleted},
 	resultRetry: {
 		delivery.ReasonThrottled, delivery.ReasonUnavailable, delivery.ReasonUnauthorized, delivery.ReasonNoAnswer,
+		delivery.ReasonDelayed,
 	},
 }
 
@@ -121,6 +122,26 @@ func (p *Provider) Send(ctx context.Context, letter delivery.Letter) delivery.Ou
 	outcome := p.provider.Send(ctx, letter)
 	p.duration.WithLabelValues(string(letter.Channel), outcome.Kind.String()).Observe(time.Since(startedAt).Seconds())
 	return outcome
+}
+
+// Limiter counts the messages that came too late for their turn.
+type Limiter struct {
+	delivery.Limiter
+	missed *prometheus.CounterVec
+}
+
+func NewLimiter(registry prometheus.Registerer, limiter delivery.Limiter) *Limiter {
+	missed := newCounter(registry, "turns_missed_total",
+		"Messages that had to wait for another turn, because this worker was too slow.", "channel")
+	for _, channel := range delivery.Channels {
+		missed.WithLabelValues(string(channel))
+	}
+	return &Limiter{Limiter: limiter, missed: missed}
+}
+
+func (l *Limiter) ReserveAgain(ctx context.Context, channel delivery.Channel) (time.Duration, error) {
+	l.missed.WithLabelValues(string(channel)).Inc()
+	return l.Limiter.ReserveAgain(ctx, channel)
 }
 
 // Breaker counts how often a channel was stopped.

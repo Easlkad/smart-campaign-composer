@@ -111,7 +111,7 @@ func claimFrom(ctx context.Context, tx pgx.Tx, channel delivery.Channel, campaig
 	if limit == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, claimQuery, channel, campaignID, limit, lease)
+	rows, err := tx.Query(ctx, claimQuery, channel, campaignID, limit, delivery.Lease)
 	if err != nil {
 		return nil, err
 	}

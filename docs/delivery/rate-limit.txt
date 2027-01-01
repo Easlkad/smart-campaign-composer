@@ -1,0 +1,12 @@
+up exit 0
+phase                         leave  arrive    sms+email/s  missed
+messages are being written       97      97            179       0
+nothing is wrong                 96      96            190       0
+database frozen 4 x 0.3 s        96      97            162     160
+database frozen 2 x 3 s          96      96             68       0
+a worker frozen 4 x 0.7 s        96      96            179      99
+a worker frozen 33 s             96      96            189      20
+redis loses its data, 3 x        96      96             83       0
+provider frozen 4 x 0.7 s        96     149            111       0
+provider: {"delivered":14705,"delivered_twice":0,"repeated":168,"over_limit":186,"throttled":325,"failed":823,"rejected":167}
+messages: failed rejected 167|pending - 485059|pending no_answer 4|pending throttled 4|pending unavailable 18|sending - 26|sending no_answer 1|sending throttled 1|sent - 14720

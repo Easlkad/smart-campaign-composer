@@ -39,6 +39,8 @@ type Provider interface {
 type Limiter interface {
 	// Reserve books the next free places and returns the time until the first.
 	Reserve(ctx context.Context, channel Channel, places int) (time.Duration, error)
+	// ReserveAgain books one place for a message that has missed its own.
+	ReserveAgain(ctx context.Context, channel Channel) (time.Duration, error)
 }
 
 // Permit says whether a channel may be used right now.
@@ -72,9 +74,14 @@ const (
 	// for it.
 	prepareInterval = 250 * time.Millisecond
 	// queueTimeout keeps a stuck database from holding up the worker, and its
-	// shutdown, forever. With the request to the provider it stays below the
-	// lease of a message.
+	// shutdown, forever.
 	queueTimeout = 5 * time.Second
+	// SendTimeout is the longest that a request to the provider may take.
+	SendTimeout = 5 * time.Second
+	// Lease is how long a message belongs to the worker that has taken it. After
+	// it, the worker counts as lost. So it must be longer than everything that a
+	// worker does with a message.
+	Lease = 30 * time.Second
 )
 
 type Options struct {
@@ -143,7 +150,8 @@ func (w *Worker) sendBatch(ctx context.Context, channel Channel, places chan str
 	if !take(ctx, places, size) {
 		return 0, nil // The worker stops. Another one may probe after a while.
 	}
-	batch, err := w.claimInTurn(ctx, channel, size)
+	claimed, err := w.claimInTurn(ctx, channel, size)
+	batch := claimed.batch
 	release(places, size-len(batch.Messages))
 	if permit.Probe && len(batch.Messages) == 0 {
 		err = errors.Join(err, w.breaker.ReturnProbe(context.WithoutCancel(ctx), channel))
@@ -160,8 +168,8 @@ func (w *Worker) sendBatch(ctx context.Context, channel Channel, places chan str
 	for i, message := range batch.Messages {
 		sending.Go(func() {
 			defer release(places, 1)
-			sleep(sendCtx, time.Duration(i)*w.interval())
-			w.deliver(sendCtx, message)
+			own := claimed.turn.after(time.Duration(i) * w.interval())
+			w.deliver(sendCtx, message, own, claimed.checkedAt)
 		})
 	}
 	return 0, nil
@@ -186,20 +194,31 @@ func (w *Worker) hasDue(ctx context.Context, channel Channel) (bool, error) {
 	return w.queue.HasDue(ctx, channel)
 }
 
-func (w *Worker) claimInTurn(ctx context.Context, channel Channel, size int) (Batch, error) {
+// claimedBatch comes with the turn of its first message.
+type claimedBatch struct {
+	batch     Batch
+	turn      turn
+	checkedAt time.Time
+}
+
+func (w *Worker) claimInTurn(ctx context.Context, channel Channel, size int) (claimedBatch, error) {
+	asked := time.Now()
 	wait, err := w.limiter.Reserve(ctx, channel, size)
 	if err != nil {
-		return Batch{}, err
+		return claimedBatch{}, err
 	}
+	claimed := claimedBatch{turn: bookedTurn(asked, time.Now(), wait)}
 	sleep(ctx, wait)
 	if ctx.Err() != nil {
-		return Batch{}, ctx.Err()
+		return claimedBatch{}, ctx.Err()
 	}
 	// Once started, taking messages must not be interrupted: they could be
 	// taken in the database without this worker knowing it.
 	claimCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), queueTimeout)
 	defer cancel()
-	return w.queue.Claim(claimCtx, channel, size)
+	claimed.checkedAt = time.Now()
+	claimed.batch, err = w.queue.Claim(claimCtx, channel, size)
+	return claimed, err
 }
 
 // interval is the distance between two messages at full speed.
@@ -207,8 +226,8 @@ func (w *Worker) interval() time.Duration {
 	return time.Second / time.Duration(w.options.MessagesPerSecond)
 }
 
-func (w *Worker) deliver(ctx context.Context, message Message) {
-	result := w.send(ctx, message)
+func (w *Worker) deliver(ctx context.Context, message Message, own turn, checkedAt time.Time) {
+	result := w.send(ctx, message, own, checkedAt)
 	finishCtx, cancel := context.WithTimeout(ctx, queueTimeout)
 	defer cancel()
 	if err := w.queue.Finish(finishCtx, message, result); err != nil {
@@ -217,9 +236,14 @@ func (w *Worker) deliver(ctx context.Context, message Message) {
 	}
 }
 
-func (w *Worker) send(ctx context.Context, message Message) Result {
+func (w *Worker) send(ctx context.Context, message Message, own turn, checkedAt time.Time) Result {
 	letter, err := message.personalize(w.options.TrustedSites)
+	if err == nil && !w.waitForTurn(ctx, message.Channel, own, checkedAt) {
+		err = errDelayed
+	}
 	if err == nil {
+		// Only the time and the channel: the text is personal.
+		w.logger.DebugContext(ctx, "message leaves", "channel", message.Channel)
 		outcome := w.provider.Send(ctx, letter)
 		w.report(ctx, message.Channel, outcome)
 		return decide(message, outcome, w.options.Idempotent)
@@ -227,6 +251,10 @@ func (w *Worker) send(ctx context.Context, message Message) Result {
 
 	if err := w.breaker.ReturnProbe(ctx, message.Channel); err != nil {
 		w.logger.ErrorContext(ctx, "cannot return the probe", "channel", message.Channel, "error", err)
+	}
+	if errors.Is(err, errDelayed) {
+		// It goes back to the queue, where the customer is checked again.
+		return Result{Status: Pending, Reason: ReasonDelayed}
 	}
 	if errors.Is(err, errUntrustedLink) {
 		return Result{Status: Failed, Reason: ReasonUntrustedLink}

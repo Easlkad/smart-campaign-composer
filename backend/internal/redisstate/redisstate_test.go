@@ -50,13 +50,45 @@ func TestReservedPlacesNeverOverlap(t *testing.T) {
 	}
 	group.Wait()
 
-	// 50 reservations of 100ms: the last one starts 4.9s after the first.
-	want := 4900 * time.Millisecond
+	// 50 reservations of 100ms: the last one starts 4.9s after the first. That
+	// one waits, because an empty Redis may have lost earlier reservations.
+	want := pauseAfterLoss + 4900*time.Millisecond
 	if passed := time.Since(startedAt); longest > want || longest < want-passed {
 		t.Errorf("got a longest wait of %s, want %s minus up to %s", longest, want, passed)
 	}
-	if wait, err := NewLimiter(client, 100).Reserve(t.Context(), delivery.Email, 1); err != nil || wait != 0 {
+	if wait, err := NewLimiter(client, 100).Reserve(t.Context(), delivery.Email, 1); err != nil || wait != pauseAfterLoss {
 		t.Errorf("the other channel waits %s, error %v", wait, err)
+	}
+}
+
+func TestALimiterThatLostItsDataIsCareful(t *testing.T) {
+	client := newTestClient(t)
+	limiter := NewLimiter(client, 100)
+	reserve := func() time.Duration {
+		t.Helper()
+		wait, err := limiter.ReserveAgain(t.Context(), delivery.SMS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return wait
+	}
+
+	// After a long time without messages nobody has to wait.
+	if err := client.Set(t.Context(), "rate:sms", time.Now().Add(-time.Hour).UnixMicro(), 0).Err(); err != nil {
+		t.Fatal(err)
+	}
+	if wait := reserve(); wait != 0 {
+		t.Errorf("waited %s after an hour without messages", wait)
+	}
+	if left := client.TTL(t.Context(), "rate:sms").Val(); left != -1 {
+		t.Errorf("the place expires after %s, which would look like lost data", left)
+	}
+
+	if err := client.FlushDB(t.Context()).Err(); err != nil {
+		t.Fatal(err)
+	}
+	if wait := reserve(); wait != pauseAfterLoss {
+		t.Errorf("waited %s after the loss, want %s", wait, pauseAfterLoss)
 	}
 }
 

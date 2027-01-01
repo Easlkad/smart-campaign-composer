@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	requestTimeout  = 5 * time.Second
 	maxRetryAfter   = 10 * time.Minute
 	idleConnections = 100
 )
@@ -30,7 +29,7 @@ func NewClient(baseURL string) *Client {
 	transport.MaxIdleConnsPerHost = idleConnections
 	return &Client{
 		url:  baseURL + "/messages",
-		http: &http.Client{Transport: transport, Timeout: requestTimeout},
+		http: &http.Client{Transport: transport, Timeout: delivery.SendTimeout},
 	}
 }
 

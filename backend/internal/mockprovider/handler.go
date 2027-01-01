@@ -2,6 +2,7 @@ package mockprovider
 
 import (
 	"encoding/json"
+	"log/slog"
 	"math/rand/v2"
 	"net/http"
 	"time"
@@ -26,12 +27,12 @@ func (m message) valid() bool {
 }
 
 // NewHandler serves the provider's API.
-func NewHandler(options Options) http.Handler {
-	return newHandler(options, rand.Float64)
+func NewHandler(options Options, logger *slog.Logger) http.Handler {
+	return newHandler(options, rand.Float64, logger)
 }
 
-func newHandler(options Options, luck func() float64) http.Handler {
-	h := &handler{provider: newProvider(options), luck: luck}
+func newHandler(options Options, luck func() float64, logger *slog.Logger) http.Handler {
+	h := &handler{provider: newProvider(options), luck: luck, logger: logger}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /messages", h.send)
 	mux.HandleFunc("GET /stats", h.stats)
@@ -42,6 +43,7 @@ func newHandler(options Options, luck func() float64) http.Handler {
 type handler struct {
 	provider *provider
 	luck     func() float64
+	logger   *slog.Logger
 }
 
 func (h *handler) send(w http.ResponseWriter, r *http.Request) {
@@ -52,6 +54,7 @@ func (h *handler) send(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_message"})
 		return
 	}
+	h.logger.DebugContext(r.Context(), "message arrives", "channel", msg.Channel)
 	if !h.provider.withinLimit(msg.Channel) {
 		respond(w, key, overLimit, h.luck())
 		return

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Breaks a temporary stack in one way and waits for the alert.
-# Usage: docs/monitoring/trial.sh healthy|provider|rejects|services|prepare first-port
+# Usage: docs/monitoring/trial.sh healthy|provider|rejects|services|turns|prepare first-port
 # Remove the stack with: docker compose -p sccmon-<name> --profile monitoring down -v
 name=$1; base=$2
 cd "$(dirname "$0")/../.." || exit 1
@@ -58,6 +58,16 @@ services)
   docker compose start worker >/dev/null 2>&1; at "the workers are back"; ends NoWorker
   docker compose pause postgres >/dev/null 2>&1; at "the database is frozen"; fires QueueUnreadable
   docker compose unpause postgres >/dev/null 2>&1; at "the database is back"; ends QueueUnreadable ;;
+turns)
+  approve ""; sleep 20; at "a healthy campaign is sent, alerts: $(alerts 'pending|firing')"
+  while [ "$(left)" != 0 ]; do sleep 2; done
+  # Taking a message lasts 20 ms longer now, a batch of ten 200 ms.
+  sql "CREATE FUNCTION be_slow() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_sleep(0.02); RETURN NEW; END'" >/dev/null
+  sql "CREATE TRIGGER be_slow BEFORE UPDATE ON messages FOR EACH ROW WHEN (NEW.status = 'sending') EXECUTE FUNCTION be_slow()" >/dev/null
+  began=$(date +%s); at "the database is slow"; approve ""; approve ""
+  fires MessagesMissTheirTurn; at "all alerts: $(alerts firing), sent in the last minute: $(value 'sum(increase(campaign_message_results_total{result="sent"}[1m]))' | cut -d. -f1)"
+  sql "DROP TRIGGER be_slow ON messages" >/dev/null; at "the database is fast again"; ends MessagesMissTheirTurn
+  echo "provider: $(curl -s "http://127.0.0.1:$MOCK_PROVIDER_PORT/stats")" ;;
 prepare)
   parts() { sql "SELECT count(*) || ' parts, set aside: ' || count(set_aside_at) || ', last error: ' || coalesce(max(last_error), '-') FROM recipient_parts"; }
   approve '{"type":"city","cities":["Ankara"]}'; sleep 15

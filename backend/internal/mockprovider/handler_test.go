@@ -3,6 +3,7 @@ package mockprovider
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -65,7 +66,7 @@ func TestOutcomes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := newHandler(Options{Failures: true}, func() float64 { return tt.luck })
+			handler := newHandler(Options{Failures: true}, func() float64 { return tt.luck }, slog.New(slog.DiscardHandler))
 			response := send(t, handler, "a", sms)
 			if response == nil || response.Code != tt.wantStatus {
 				t.Fatalf("got %+v, want status %d", response, tt.wantStatus)
@@ -100,7 +101,7 @@ func TestRepeatedKeyAfterALostAnswer(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			luck := luckyLost
-			handler := newHandler(Options{Failures: true, Idempotent: tt.idempotent}, func() float64 { return luck })
+			handler := newHandler(Options{Failures: true, Idempotent: tt.idempotent}, func() float64 { return luck }, slog.New(slog.DiscardHandler))
 
 			if response := send(t, handler, "a", sms); response != nil {
 				t.Fatalf("got answer %d, want none", response.Code)
@@ -118,7 +119,7 @@ func TestRepeatedKeyAfterALostAnswer(t *testing.T) {
 
 func TestAFailedMessageCanBeSentAgain(t *testing.T) {
 	luck := luckyFailed
-	handler := newHandler(Options{Failures: true, Idempotent: true}, func() float64 { return luck })
+	handler := newHandler(Options{Failures: true, Idempotent: true}, func() float64 { return luck }, slog.New(slog.DiscardHandler))
 
 	send(t, handler, "a", sms)
 	luck = luckyAccepted
@@ -129,7 +130,7 @@ func TestAFailedMessageCanBeSentAgain(t *testing.T) {
 
 func TestEachChannelHasItsOwnRateLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		handler := newHandler(Options{}, func() float64 { return luckyAccepted })
+		handler := newHandler(Options{}, func() float64 { return luckyAccepted }, slog.New(slog.DiscardHandler))
 		email := strings.Replace(sms, `"sms"`, `"email"`, 1)
 
 		for range ratePerSecond {
@@ -154,7 +155,7 @@ func TestEachChannelHasItsOwnRateLimit(t *testing.T) {
 }
 
 func TestInvalidMessagesAreNotProcessed(t *testing.T) {
-	handler := newHandler(Options{}, func() float64 { return luckyAccepted })
+	handler := newHandler(Options{}, func() float64 { return luckyAccepted }, slog.New(slog.DiscardHandler))
 	for _, tt := range []struct{ key, body string }{
 		{"", sms},
 		{"a", "not json"},

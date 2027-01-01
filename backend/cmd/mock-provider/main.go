@@ -32,6 +32,6 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		Failures:   cfg.Failures,
 		MinLatency: minLatency,
 		MaxLatency: maxLatency,
-	})
+	}, logger)
 	return process.Serve(ctx, cfg.HTTPAddr, handler, logger)
 }
