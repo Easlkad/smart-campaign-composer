@@ -147,11 +147,12 @@ func (c ContentCase) checkLanguage(written content.Content) []string {
 }
 
 // commonWords are frequent in one of the languages and rare in the others.
+// Spanish "de" and "en" are left out, because Turkish uses them too.
 var commonWords = map[string][]string{
 	"tr": {"ve", "bir", "için", "seni", "sizi", "senin", "sizin", "yeni", "bu", "ile", "indirim", "hemen", "şimdi", "kargo", "sezon"},
 	"en": {"the", "and", "your", "you", "our", "is", "are", "for", "new", "with", "now", "to", "it"},
 	"de": {"der", "die", "das", "und", "dein", "deinen", "deinem", "ihr", "ihren", "ihrem", "auf", "noch", "sie", "mit", "jetzt", "warenkorb", "rabatt"},
-	"es": {"el", "la", "las", "los", "de", "en", "un", "para", "con", "tu", "rebajas", "verano"},
+	"es": {"el", "la", "las", "los", "un", "para", "con", "tu", "rebajas", "verano"},
 }
 
 // detectLanguage counts common words. That is crude, but enough to tell
