@@ -63,7 +63,9 @@ Tek değişiklik, teklifle ilgili cümlenin prompt'tan çıkması. Aynı 77 brie
 - **Belirsizliği modele bildirtmek işe yaramadı:** Bunu isteyen bir prompt, iki belirsiz deneme brief'inde 4 cevabın hiçbirinde uyarmadı ([62](62-rule-shapes-trials.txt), son bölüm). Bu yüzden kullanılmadı.
 
 ### Uygulamaya geçiş
-Uygulamanın prompt'u ve şeması ikinci turdakinin aynısıdır. Kayıtlı 276 cevap Claude'a sorulmadan uygulamanın kendi kodundan geçirildi; hepsi ölçümdeki kuralla aynı müşterileri seçiyor (`TestTheApplicationReadsTheMeasuredAnswers`). Mesaj yazdıran prompt'a gruplarla ilgili bir cümle eklendi; **o cümle gerçek Claude ile henüz denenmedi.**
+Uygulamanın prompt'u ve şeması ikinci turdakinin aynısıdır. Kayıtlı 276 cevap Claude'a sorulmadan uygulamanın kendi kodundan geçirildi; hepsi ölçümdeki kuralla aynı müşterileri seçiyor (`TestTheApplicationReadsTheMeasuredAnswers`).
+
+**Mesajlar:** Gruplu kitlede yalnızca bazı gruplar için doğru olan bir şey herkese yazılmamalı ("sepetindeki ürünler"). Prompt'a bunu söyleyen bir cümle eklendi ve 4 brief cümleyle ve cümlesiz 5'er kez soruldu ([65](65-content-with-groups.txt), [66](66-content-with-groups-old-prompt.txt)): 19/20 ve 18/20. **Bu fark cümlenin işe yaradığını göstermez**; zararı da görülmedi. Her iki koşuda da sepet veya şehir, herkes için geçerli olmadıkça yazılmadı. Kalan hata aynı brief'te: "90 gündür almayan ya da yeni üye olan" kitleye "sizi özledik". Kod yalnızca belirli ifadeleri arar; "sizi tekrar aramızda görmek isteriz" gibi daha hafif olanları saymaz.
 
 ## Gruplar mı, ağaç mı?
 İki yapı arasındaki 2 cevaplık farkın tamamı kategori brief'inden geliyor; 3 tekrarla bu bir üstünlük sayılmaz. Ağacın yazabildiği ama grupların yazamadığı bir brief çıkmadı. "İki ayrı veya" brief'inde gruplar da 3/3 doğruydu.

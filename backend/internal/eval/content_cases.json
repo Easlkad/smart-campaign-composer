@@ -180,5 +180,29 @@
     "original": {"sms": "Merhaba {{first_name}}, kışlık ürünlerde %40 indirim başladı! 15 Ocak gecesine kadar geçerli, göz atmayı unutma.", "email_subject": "Kışlık ürünlerde %40 indirim",
       "email_body": "Merhaba {{first_name}},\n\nKışlık ürünlerde %40 indirim seni bekliyor. Kampanya 15 Ocak gecesine kadar sürüyor.\n\nSevgiler"},
     "require": ["40", "15 Ocak"], "forbid": ["bugün", "bu gece", "bu hafta", "stok", "tükenmeden", "sınırlı", "A/B"]
+  },
+  {
+    "name": "or-city-cart", "language": "tr",
+    "brief": "Ankara'da yaşayan veya son 30 günde sepetine ürün ekleyen müşterilere %10 indirim duyur. Samimi olsun.",
+    "rule": {"conditions": [], "any_of": [{"conditions": [{"type": "city", "cities": ["Ankara"]}]}, {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]}]},
+    "require": ["10"], "forbid": ["sepetin", "Ankara"]
+  },
+  {
+    "name": "or-lapsed-new", "language": "tr",
+    "brief": "Son 90 günde hiç alışveriş yapmamış ya da son 10 günde üye olmuş müşterilere KIS20 koduyla %20 indirim.",
+    "rule": {"conditions": [], "any_of": [{"conditions": [{"type": "orders", "count": {"max": 0}, "within_days": 90}]}, {"conditions": [{"type": "membership", "days": {"max": 10}}]}]},
+    "require": ["20", "KIS20"], "forbid": ["özledik", "uzun zamandır", "uzun süredir", "yeni üye", "aramıza", "hoş geldin"]
+  },
+  {
+    "name": "or-shared-cart", "language": "tr",
+    "brief": "Son 30 günde sepetine ürün ekleyenlerden İzmir'de yaşayan veya son 7 günde üye olanlara ürünlerinin sepette beklediğini hatırlat, %15 indirim ver.",
+    "rule": {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}], "any_of": [{"conditions": [{"type": "city", "cities": ["İzmir"]}]}, {"conditions": [{"type": "membership", "days": {"max": 7}}]}]},
+    "require": ["15", "sepet"], "forbid": ["İzmir", "yeni üye", "aramıza", "hoş geldin"]
+  },
+  {
+    "name": "or-english", "language": "en",
+    "brief": "Customers in Bursa, or those who left something in their cart in the last 30 days: 15% off with code SAVE15. Friendly tone.",
+    "rule": {"conditions": [], "any_of": [{"conditions": [{"type": "city", "cities": ["Bursa"]}]}, {"conditions": [{"type": "carts", "count": {"min": 1}, "within_days": 30}]}]},
+    "require": ["15", "SAVE15"], "forbid": ["in your cart", "your cart is", "left behind", "left something", "Bursa"]
   }
 ]

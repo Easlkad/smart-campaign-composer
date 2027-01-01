@@ -115,7 +115,7 @@ cd web && npm install && npm run dev
 Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar, Anthropic mesaj ID'lerini içeren log ve bulduğumuz hata [docs/claude-api](docs/claude-api/README.md) altında.
 
 ## Eval seti
-`make eval`, 92 segment ve 29 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Kötü niyetli 34 ve normal 22 brief ayrı çalışır: `docker compose run --rm --build -T eval -safety` ([rapor](docs/claude-api/safety.md)). Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
+`make eval`, 92 segment ve 33 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Kötü niyetli 34 ve normal 22 brief ayrı çalışır: `docker compose run --rm --build -T eval -safety` ([rapor](docs/claude-api/safety.md)). Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
 
 ## Ölçekleme
 İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).
@@ -131,6 +131,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - **Grafana, alarm ve tracing yok.** Metrikler Prometheus biçiminde sunulur, toplayan bir servis kurulu değildir.
 
 **Bilinen sınırlar**
+- "Veya" içeren bir kitlede mesaj bazen yalnızca bir gruba uyar: "90 gündür almayan ya da yeni üye olan" kitleye "sizi özledik" yazılabilir. Metni onaydan önce okumak gerekir ([ölçüm](docs/claude-api/rule-shapes.md)).
 - "İzmir'de yaşayan, 3 sipariş veren ya da 2 yıllık üye olan" gibi iki türlü okunabilen bir brief'te Claude sormaz, birini seçer. Ekranda yazan gruplamayı onaydan önce kontrol etmek gerekir ([ölçüm](docs/claude-api/rule-shapes.md)).
 - Bir kişi iki ayrı kampanyanın kitlesindeyse iki kampanyadan da mesaj alır. Tekrar koruması kampanya içindedir.
 - Kampanyalar aynı kuyruğu paylaşır; büyük bir kampanya, sonra onaylananı bekletir.
