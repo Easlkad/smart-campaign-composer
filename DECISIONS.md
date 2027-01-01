@@ -135,7 +135,7 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Alternatif:** Dosyaları Go API'ye gömmek bir container eksiltirdi, ama API imajını derlemek Node isterdi.
 
-**Bedeli:** Bir container ve ayar dosyası daha. Canlı akış fazladan bir katmandan geçer; nginx'in olayları biriktirmemesi için API `X-Accel-Buffering: no` gönderir.
+**Bedeli:** Bir container ve ayar dosyası daha. Canlı akış fazladan bir katmandan geçer; nginx'in olayları biriktirmemesi için API `X-Accel-Buffering: no` gönderir. API container'ı yenilenince adresi değişir; nginx adresi 5 saniyede bir Docker'ın DNS'inden yeniler, yoksa kendisi de yeniden başlatılmalıydı.
 
 ## 14. Alıcı listesi: onayda dondurulur, gönderimden önce daraltılır
 
