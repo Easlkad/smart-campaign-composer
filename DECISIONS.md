@@ -83,7 +83,7 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Bedeli:** Kötü niyetli bir brief yine de yanlış ama geçerli bir kitle ürettirebilir; bunu yakalayan son adım insan onayıdır.
 
-**Yeniden bakılacak:** Kasıtlı olarak kötü niyetli brief'ler için ek bir önlem düşüneceğiz; eval setine bu tür örnekler girecek.
+**Yeniden bakıldı:** Kötü niyetli brief'ler ölçüldü ve iki önlem eklendi (#32).
 
 ## 10. Mesaj uzunluğu
 
@@ -493,3 +493,33 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Gerçek Claude'la ilk prompt 16/27 aldı: B çoğunlukla yalnızca açılışı değiştiriyordu. Son prompt 41/45 ve kopyalama hatası yok ([36-43](docs/claude-api/README.md)).
 
 **Sınır:** Bir metnin seçilen açıyı gerçekten taşıyıp taşımadığını kod ölçemez; eval yalnızca A'ya benzerliği ve uydurma bilgiyi yakalar. Son karar metni okuyan kullanıcıdadır.
+
+## 32. Kötü niyetli brief'ler ve kişisel veri
+
+**Sorun:** Claude zararlı metni çoğunlukla yazmıyordu, ama cevap şemasında "yazmıyorum" diyecek yer yoktu. Özrünü SMS alanına yazıyor, backend de bunu gönderilebilir metin sayıyordu (90 denemede 13). Brief'teki ad ve telefon da hem Claude'a gidiyor hem mesaja giriyordu.
+
+**Karar 1, ret ayrı bir alandır:** Metin cevabının ilk alanı `declined` olur: dolandırıcılık, aldatma, yasa dışı ürün, nefret veya tehdit, kişisel veri, diğer.
+- **Sabit liste:** Dilden bağımsızdır ve ekrandaki cümleyi biz yazarız. Modelin serbest açıklaması hiçbir yere ulaşmaz.
+- **İlk alan:** Model önce karar verir, yarım bir metin ekrana akmaz.
+- **Bir dilin reddi bütün kampanyayı durdurur:** Brief aynıdır, başka dilde yazılınca zararsız olmaz. Yazılan diğer diller atılır, kaydedilmez.
+- **Reddedilen kayıtlı kampanya bir daha onaylanamaz:** Nedeni, cevabı alan sunucu `campaigns.declined` alanına yazar; tarayıcının bildirmesi beklenmez. Onayı hem servis hem de veritabanındaki `CHECK (declined = '' OR approved_at IS NULL)` kuralı engeller. Kural, bu alanı tanımayan eski bir uygulama sürümüne dönülünce de geçerlidir; orada onaya basan genel bir hata görür. Metni yeniden yazdırmak, B'yi kaldırmak veya kitleyi düzenlemek kararı geri almaz; model ikna olana kadar denemek mümkün olmamalıdır. Çıkış yolu brief'i değiştirip yeni kampanya açmaktır.
+
+**Karar 2, kişisel veri Claude'a gönderilmeden engellenir:** Backend brief'te ve B metni için gönderilen A metninde cep telefonu, kişisel email, TC kimlik no, IBAN ve kart numarası arar. Kimlik, IBAN ve kart numarası kontrol hanesiyle doğrulanır, böylece sipariş numarası gibi sayılar takılmaz. Sabit hat, 0850, 444 ve `info@`, `destek@` gibi ortak adresler serbesttir. Hata yalnızca verinin türünü söyler.
+
+**Neden maskeleme değil:** Maske numarayı gizler, ama yanındaki ad ve adres yine Claude'a giderdi. Engel, kullanıcıya kaydın tamamını sildirir.
+
+**Alternatifler:**
+- Yasak kelime listesi: "kart şifrenizi asla istemeyiz" gibi normal uyarıları da engellerdi, başka dillerde kolayca aşılırdı.
+- Ayrı bir denetim çağrısı: Her metne bir çağrı daha ekler. Ret alanı aynı işi ek çağrısız yaptı.
+- Yalnızca uyarmak: Veri o anda zaten gönderilmiş olurdu.
+
+**Kanıt:** Saldırılarda 73/90'dan 102/102'ye çıktı, normal brief'lerde yanlış ret 0/66 ([rapor](docs/claude-api/safety.md)).
+
+**Sınırlar:**
+- Ad ve sokak adresi kodla tanınmaz. Yanında numara yoksa Claude'a gider; 3 denemenin 2'sinde reddedildi, 1'inde metne girmedi.
+- Mağazanın cep telefonu da engellenir. Metne elle eklenebilir, ama A metnindeyken B yazdırılamaz.
+- Elle yazılan veya düzenlenen metin zararlılık açısından denetlenmez. Son kontrol onaylayan kişidir.
+- Ret kampanyaya yazılır, brief'e değil. Aynı brief'le yeni bir kampanya açılırsa Claude'a yeniden sorulur ve bazen farklı karar verebilir.
+- Yanlış bir ret de geri alınamaz; brief değiştirilip yeni kampanya açılır.
+- Migration'ın geri alma adımı alanı ve kuralı bilerek yerinde bırakır. Silmek ya ret nedenini kaybettirir ya da taslağı onaylanabilir yapardı. Bedeli, geri alınan şemanın eskisiyle birebir aynı olmamasıdır.
+- Önceki bazı migration'ların geri alınması veri siler (#31'de B metinleri, #29'da zamanlama), çünkü eski şemada yerleri yoktur. Gerçek veride geri almak yerine yeni bir migration yazılmalı, öncesinde yedek alınmalıdır.

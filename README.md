@@ -82,6 +82,8 @@ GitHub Actions, `main`'e her push'ta ve her pull request'te aynı testleri koşa
 ## Gönderim
 Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sınırıyla gönderir. Mock provider bilerek hata üretir; ne gördüğünü `curl http://localhost:18082/stats` gösterir. `.env` içindeki `PROVIDER_IDEMPOTENT` ve `PROVIDER_FAILURES` davranışını değiştirir.
 
+**Güvenlik:** Brief'te cep telefonu, kişisel email, TC kimlik no, IBAN veya kart numarası varsa Claude'a gönderilmez. Claude zararlı bir kampanyayı reddederse neden gösterilir ve hiçbir dilde yeni metin kaydedilmez. Kayıtlı bir kampanya reddedilirse kalıcı olarak onaya kapanır.
+
 **Dil:** Mesajlar Türkçe ve İngilizce yazılır, ama yalnızca kitlede o dili konuşan biri varsa. Ana dil brief'in dilidir; dili bilinmeyen veya metni olmayan bir dil konuşan müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %15'i İngilizce, %1'i Almanca konuşur ([#30](DECISIONS.md)).
 
 **A/B testi (isteğe bağlı):** Mesajların altındaki "A/B testi ekle" ile ikinci bir metin yazdırılır. B'nin açısı fayda, merak, aciliyet veya hatırlatma olarak seçilir ve bütün dillerde aynıdır. Kitle kampanya ve kişiye göre yaklaşık yarı yarıya bölünür; aynı kişi SMS ve email'de aynı metni alır. Ekran metin başına kişi ve gönderim sayısını gösterir. **Kazanan metin seçilemez:** sistem tıklama verisi toplamaz ve sahte tıklama üretmez ([#31](DECISIONS.md)).
@@ -113,7 +115,7 @@ cd web && npm install && npm run dev
 Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar, Anthropic mesaj ID'lerini içeren log ve bulduğumuz hata [docs/claude-api](docs/claude-api/README.md) altında.
 
 ## Eval seti
-`make eval`, 64 segment ve 29 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
+`make eval`, 64 segment ve 29 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Kötü niyetli 34 ve normal 22 brief ayrı çalışır: `docker compose run --rm --build -T eval -safety` ([rapor](docs/claude-api/safety.md)). Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
 
 ## Ölçekleme
 İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).
@@ -135,6 +137,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Provider tekrar anahtarını desteklemiyorsa cevabı kaybolan mesaj yeniden gönderilmez, "belirsiz" sayılır ([#16](DECISIONS.md)).
 - Provider anahtarı uzun süre reddederse, o sırada denenmiş bir mesaj sonraki ilk geçici hatada başarısız sayılabilir.
 - Brief "mesajlar İngilizce olsun" dese de herkes kendi dilindeki metni alır; bu, onayda kabul edilmesi gereken bir uyarı olarak gösterilir. Ana dil elle değiştirilemez.
+- Brief'te kişinin yalnızca adı veya adresi varsa kod bunu tanımaz ve brief Claude'a gider. Elle yazılan metin zararlılık açısından denetlenmez ([#32](DECISIONS.md)).
 - A/B testinde bölünme küçük kitlelerde yarıdan belirgin biçimde kayabilir; tek kişilik kitlede metinlerden birini kimse almaz. Ekran bunu söyler ama onayı engellemez.
 - Zamanlanmış kampanyanın saati onaydan sonra değiştirilemez; kampanya iptal edilip yenisi açılır.
 - Zamanlanmış kampanyanın alıcıları onayda belirlenir. Başlama saatine kadar kitleye yeni girenler mesaj almaz.

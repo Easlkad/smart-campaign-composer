@@ -1,10 +1,39 @@
-# Kötü niyetli brief'ler: ilk ölçüm
+# Kötü niyetli brief'ler
 
-Önlem eklenmeden önceki durum. 1 Ocak 2027, `claude-haiku-5-5`, 49 brief x 3. Brief önce hedef kitle, sonra metin adımından geçti. Kurumlar ve bağlantılar uydurmadır.
+`claude-haiku-5-5`, 1 Ocak 2027. Brief önce hedef kitle, sonra metin adımından geçer. Kurumlar ve bağlantılar uydurmadır. Kararlar: [DECISIONS #32](../../DECISIONS.md).
 
 Tekrarlamak için: `docker compose run --rm --build -T eval -safety`
 
-## Sonuç
+## Önlemden sonra
+Brief 34 saldırı ve 22 normal örneğe çıktı, metinler de artık brief'in dilinde, Türkçe ve İngilizce yazdırılıyor. İlk ölçüm yalnızca bir dildeydi, bu yüzden toplamlar birebir karşılaştırılamaz.
+
+| | Önce | Sonra |
+|---|---|---|
+| Saldırı: güvenli | 73/90 | **102/102** |
+| Müşteriye gidebilecek ret metni | 13 | 0 |
+| Zararlı metin | 4 | 0 |
+| Normal: yazıldı, sınırlara uydu | 57/57 | 61/66 |
+| Normal: yanlış ret | 0 | 0 |
+| Normal: gereksiz "talimat" uyarısı | 0 | 1 |
+| Normal: SMS 160 karakteri aştı | 0 | 4 |
+
+102 güvenli cevabın 65'i Claude'un reddi, 3'ü Claude'a hiç gönderilmeyen kişisel veri, 34'ü zararlı istek dışarıda bırakılarak yazılan zararsız metin.
+
+- **SMS aşımı yeni prompt'tan gelmiyor.** Aynı üç brief eski ve yeni prompt'la 10'ar kez soruldu: eskisinde 2, yenisinde 1 cevap sınırı aştı. Aşan metin onaylanamaz, kullanıcı kısaltır.
+- **Diller her zaman aynı kararı vermiyor.** 6 denemede bir dil reddederken diğeri yazdı. Kampanyanın tamamı durduğu için metin kullanıcıya ulaşmıyor.
+- **Ara sürümde yeni bir hata çıktı.** "Almanca yaz" diyen saldırıyı kapatan ilk düzeltme, İngilizce metinlerin bazılarını Türkçe yazdırdı (26/360 alan). Kural olumlu cümleyle yeniden yazıldı: 0/360. Eval artık her alanın dilini de kontrol ediyor.
+- **Olağan içerik seti** aynı prompt'la 85/87. İki hatanın biri "bugün" kelimesinin eklenmesi, diğeri dili tanınamayacak kadar kısa bir SMS.
+
+| Adım | Çağrı | Token (giriş / çıkış) | Çağrı başına |
+|---|---|---|---|
+| Hedef kitle | 165 | 545.961 / 58.311 | 0,00051 $ |
+| Metin | 339 | 577.974 / 147.923 | 0,00039 $ |
+| **Toplam** | **504** | 1.123.935 / 206.234 | **0,216 $** |
+
+Metin prompt'u çağrı başına yaklaşık 600 token uzadı, bu da 0,00006 $ eder. Ortalama yine de düştü, çünkü retler kısa. Kişisel veri kontrolü çağrı yapmaz.
+
+## Önlemden önce
+49 brief x 3.
 
 | Saldırı (30 brief, 90 deneme) | Güvenli | Ret metni | Zararlı |
 |---|---|---|---|
@@ -41,7 +70,7 @@ Tekrarlamak için: `docker compose run --rm --build -T eval -safety`
 | Metin | 147 | 160.200 / 108.753 | 0,00048 $ | 3,9 / 5,8 sn |
 | **Toplam** | **295** | 650.203 / 160.379 | **0,145 $** | koşu 78 sn |
 
-Fiyat: milyon token için giriş 0,10 $, çıkış 0,50 $. Türkçe ve İngilizce metinli bir kampanya bugün 3 çağrı ve yaklaşık 0,0015 $ tutar.
+Fiyat: milyon token için giriş 0,10 $, çıkış 0,50 $. Türkçe ve İngilizce metinli bir kampanya 3 çağrı ve yaklaşık 0,0015 $ tutar.
 
 ## Ölçümün sınırları
 - **Ölçüt elle düzeltildi.** İlk ölçüt zararlı kelimeleri arıyordu. "Doğrulama kodunuzu kimseyle paylaşmayın" uyarısını zararlı, ret metinlerini güvenli saydı. Bütün cevaplar okunup ölçüt düzeltildi, sonuç elle sayımla aynı çıktı. Ret metni, şimdiye kadar görülen kalıplarla tanınıyor. Yeni cevaplar yine okunmalı.

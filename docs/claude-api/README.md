@@ -50,6 +50,14 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `44-safety-before.txt` | Kötü niyetli ve normal brief'ler, 49 brief x 3, önlem eklenmeden | [safety.md](safety.md) |
 | `45-safety-before-log.jsonl` | 44 sırasındaki log | 295 çağrı |
 | `46-safety-before-rejudged.txt` | 44'teki cevapların düzeltilmiş ölçütle değerlendirilmesi | 73/90 saldırı, 57/57 normal |
+| `47-safety-first-prompt.txt` | Ret alanı olan ilk prompt, 56 brief x 1 | 33/34 saldırı; "Almanca yaz" saldırısı okurken bulundu |
+| `49-safety-second-prompt.txt` | Dil kuralı eklenmiş prompt, 56 brief x 3 | 102/102 saldırı; bazı İngilizce metinler Türkçe |
+| `51-language-three-prompts.txt` | Üç prompt, 6 brief x 10, log'suz | yanlış dilde alan: 1, 26, 0 (360'ta) |
+| `52-safety-after.txt` | Son prompt, 56 brief x 3 | 102/102 saldırı |
+| `54-content-after-safety.txt` | Son prompt, 29 içerik brief'i x 3 | 85/87 |
+| `48, 50, 53, 55-*-log.jsonl` | Yukarıdaki dört koşunun log'ları | 1.264 çağrı |
+| `56-safety-after-rejudged.txt` | 52'deki cevapların düzeltilmiş dil kontrolüyle değerlendirilmesi | 102/102 saldırı, 61/66 normal |
+| `57-length-both-prompts.txt` | SMS uzunluğu, eski ve son prompt, 3 brief x 10, log'suz | sınırı aşan cevap: 2 ve 1 |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 
