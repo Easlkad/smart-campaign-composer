@@ -188,7 +188,9 @@ services:
     build:
       context: backend
       target: delete-customer
-    environment: *database-env
+    environment:
+      <<: *database-env
+      REDIS_ADDR: redis:6379
     depends_on:
       migrate:
         condition: service_completed_successfully

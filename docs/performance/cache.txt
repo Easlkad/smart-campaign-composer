@@ -1,0 +1,26 @@
+# before: facts are only forgotten after a minute
+up exit 0
+nothing in the cache               median  479.0 ms, slowest of 20  548.1 ms, failed 0
+everything in the cache            median    1.2 ms, slowest of 20    2.0 ms, failed 0
+the customer is shown: 1
+customer deleted
+first check after it: 2.4 ms, the customer is shown: 1
+gone after 56 s
+everything in the cache again      median    1.5 ms, slowest of 20    2.4 ms, failed 0
+without redis:
+  customer deleted
+  deleted: 2
+
+# after: a deletion raises the version of the customers
+up exit 0
+nothing in the cache               median  461.6 ms, slowest of 20  473.3 ms, failed 0
+everything in the cache            median    1.3 ms, slowest of 20    2.4 ms, failed 0
+the customer is shown: 1
+customer deleted
+first check after it: 468.4 ms, the customer is shown: 0
+gone after 0 s
+everything in the cache again      median    1.3 ms, slowest of 20    2.1 ms, failed 0
+without redis:
+  the name may be shown in previews for another minute
+  customer deleted
+  deleted: 2

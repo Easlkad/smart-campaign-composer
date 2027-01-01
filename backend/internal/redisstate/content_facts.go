@@ -17,7 +17,14 @@ import (
 	"smart-campaign-composer/internal/segment"
 )
 
-const contentFactsKept = time.Minute
+const (
+	// contentFactsKept also limits the age when the customers were changed
+	// without ForgetCustomers.
+	contentFactsKept = time.Minute
+	// customersVersion is a part of every key. A higher one leaves all facts
+	// behind at once, and they expire.
+	customersVersion = "customers:version"
+)
 
 // ContentFacts remembers for a minute what the check of a text needs to know
 // about the customers. The check runs after every pause in typing, almost
@@ -60,6 +67,15 @@ func (f *ContentFacts) SampleRecipients(
 	})
 }
 
+// ForgetCustomers makes every api process read the customers again. Call it
+// after the change is saved.
+func ForgetCustomers(ctx context.Context, client *redis.Client) error {
+	if err := client.Incr(ctx, customersVersion).Err(); err != nil {
+		return fmt.Errorf("forget customers: %w", err)
+	}
+	return nil
+}
+
 func ruleKey(kind string, rule segment.Rule) (string, error) {
 	encoded, err := json.Marshal(rule)
 	if err != nil {
@@ -71,6 +87,15 @@ func ruleKey(kind string, rule segment.Rule) (string, error) {
 
 // remember works without Redis too, it is only slower then.
 func remember[T any](ctx context.Context, f *ContentFacts, key string, load func() (T, error)) (T, error) {
+	// The version is read before the customers. So when they change meanwhile,
+	// the old facts are saved under the old version, where nobody looks.
+	version, err := f.client.Get(ctx, customersVersion).Result()
+	if err != nil && !errors.Is(err, redis.Nil) {
+		f.logger.WarnContext(ctx, "content facts are not cached", "error", err)
+		return load()
+	}
+	key = "facts:" + version + ":" + key
+
 	var value T
 	encoded, err := f.client.Get(ctx, key).Bytes()
 	if err == nil && json.Unmarshal(encoded, &value) == nil {

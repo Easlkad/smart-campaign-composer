@@ -234,6 +234,8 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 
 **Alternatifler:** Polling daha basit ama aynı sayımı ister. WebSocket çift yönlüdür, panel ise yalnızca dinler; bağlantı maliyeti de aynıdır.
 
+**Eski sayılar:** Bir sayım 0,9 saniye taze sayılır ve 3 saniye saklanır. Daha uzun saklansaydı panele geri dönen biri, yeni sayım sürerken bir anlığına dakikalar öncesini görebilirdi. Saklanan sayı yoksa herkes ilk izleyicinin sayımını bekler (en fazla 2 saniye): aynı anda gelen 200 izleyici 10 saniyede 89 yerine 10 sorgu üretti.
+
 **Redis kapalıysa** panel doğrudan Postgres'ten sayar. Hız limitinin tersine, burada cache olmadan devam etmek zararsızdır.
 
 **Sınırlar:**
@@ -764,7 +766,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 **Bedeli ve sınırlar:**
 - Satır, siparişler ve mesaj geçmişi kişisel alanlar olmadan kalır. Bunun KVKK için yeterli olup olmadığı hukuki bir karardır.
 - Silme anında worker'ın elinde olan mesaj yine gidebilir; izin geri çekmede de böyledir.
-- Yazım ekranının örnek müşterileri Redis'te bir dakika saklanır, silinen kişinin adı ve şehri o süre görünebilir.
+- Silinen kişinin adı yazım ekranından hemen kalkar; yalnızca silme sırasında Redis kapalıysa bir dakika daha görünebilir (#43).
 - İleri tarihli kampanyada silinen kişi, başlama saatine kadar "bekliyor" görünür.
 
 **Kanıt:** [deneme](docs/delivery/README.md#müşteriyi-silmek), [ölçüm](docs/performance/README.md#silinen-müşteriler).
@@ -803,3 +805,30 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Kontrol ile isteğin çıkışı arasındaki çok kısa anda donan bir worker yine geç gönderebilir. Bunu yalnızca provider'ın kendi sınırı yakalar.
 
 **Kanıt:** [deneme](docs/delivery/README.md#saniyede-100-sınırı-arıza-anında), [alarm](docs/monitoring/README.md).
+
+## 43. Cache'i geçersiz kılmak: müşteri sürümü
+
+**Sorun:** Yazım ekranı örnek müşterileri, en uzun adları ve şehirleri Redis'te 1 dakika saklar. Silinen bir müşterinin adı bu süre boyunca görünmeye devam ediyordu; ölçümde 56 saniye.
+
+**Karar:** Her kaydın adında müşteri sürümü (`customers:version`) bulunur. Silme komutu, silme kaydedildikten sonra sürümü artırır; eski kayıtların hepsi aynı anda geçersiz olur ve kendiliğinden silinir.
+
+- **Silme ile okuma çakışırsa:** Sürüm, müşterilerden önce okunur. O sırada okunmuş eski veri eski sürümün altına yazılır ve ona artık kimse bakmaz.
+- **1 dakikalık süre yedek olarak durur:** Silme sırasında Redis kapalıysa veya müşteriler elle SQL ile değiştirilirse veri en geç bir dakikada yenilenir. Silme Redis'i beklemez; kapalıysa komut uyarır ve tekrar çalıştırmak sürümü artırır.
+- **Onay ve gönderim cache'e bakmaz**, doğrudan veritabanına sorar. Eski bir kayıt yanlış kişiye mesaj gönderemez.
+
+| Ölçüm (500 bin müşteri) | Önce | Sonra |
+|---|---|---|
+| Silinen kişi ne kadar daha görünüyor | 56 sn | 0, ilk kontrolde yok |
+| Metin kontrolü, cache dolu | 1,2-1,5 ms | 1,3 ms |
+| Metin kontrolü, cache boş | 479 ms | 462 ms |
+
+**Alternatifler:**
+- Süreyi 10 saniyeye indirmek: silinen kişi yine görünür, yarım saniyelik kontrol daha sık çalışır.
+- İlgili kayıtları bulup silmek: kayıtlar kurala göre adlandırıldığı için hepsi taranmalıdır ve o anda süren bir okuma eski veriyi geri yazabilir.
+- Veritabanı trigger'ı ile haber vermek: elle yapılan değişikliği de yakalar, ama bağlantı koptuğunda haber kaybolur ve her API'de dinleyen bir parça gerekir.
+
+**Redis'i `FLUSHALL` ile temizlemeyin:** Cache dışında gönderim sırası, circuit breaker ve saatlik Claude sayacı da oradadır. Gönderim 2 saniye durur, sayaç sıfırlanır. Yalnızca müşteri cache'i için `INCR customers:version` yeterlidir.
+
+**Bedeli:** Her kayıt için Redis'e bir küçük soru daha. Her silme bütün kuralların kaydını geçersiz kılar; toplu silmede bir sonraki kontrol yavaştır.
+
+**Kanıt:** [ölçüm](docs/performance/README.md#metin-kontrolünün-cachei).

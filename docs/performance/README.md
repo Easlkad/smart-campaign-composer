@@ -106,6 +106,16 @@ Fark iki yöne de çıkıyor ve en fazla 12 ms; bu yüzden ek indeks konmadı. B
 
 Onay ve hazırlık değişmedi. Yukarıdaki 500 bin mesajlık deneme aynı gün iki sürümle de koştu: hazırlık önceki sürümde 7,9 / 8,3 / 15,0 saniye, yenisinde 8,0 / 8,4 / 15,2 saniye; onay ikisinde de yaklaşık 1,2 saniye. İki kez giden 0. Yeni sürümün ilk koşusunda sağlayıcı 2 isteği limit üstü sayıp geri çevirdi, sonraki koşuda 0; önceki sürümlerin denemelerinde de ara sıra görülmüştü ([#17](../../DECISIONS.md)).
 
+## Metin kontrolünün cache'i
+500 bin müşteri; aynı metin arka arkaya kontrol edildi, arada önizlemede görünen müşteri silindi. Her sürümle bir kez koştu. Betik: [cache.sh](cache.sh), çıktı: [cache.txt](cache.txt).
+
+| | Önce | Sonra |
+|---|---|---|
+| Cache boşken, 20 kontrolün ortancası | 479 ms | 462 ms |
+| Cache doluyken, 300 kontrolün ortancası | 1,2 ms | 1,3 ms |
+| Silmeden sonraki ilk kontrol | 2 ms, kişi hâlâ görünüyor | 468 ms, kişi yok |
+| Kişinin kaybolması | 56 sn | hemen |
+
 ## Onayın süresi
 Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi [approval.txt](approval.txt) dosyasının sonundadır. 1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
 
@@ -120,6 +130,6 @@ Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi 
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
 
-`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh`, `deleted.sh` ve `approval.sh` güncel şemayla çalışır.
+`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh`, `deleted.sh`, `cache.sh` ve `approval.sh` güncel şemayla çalışır.
 
 Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler. Sonuna `ab` eklenirse A/B testli kampanyaları onaylar.

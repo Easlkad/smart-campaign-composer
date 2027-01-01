@@ -15,3 +15,8 @@ api stopped in 1078 ms; "Bağlantı koptu, yeniden bağlanılıyor."
 reconnected about 3 s later, final state after 59 s:
 SMS   3.515 / 3.515: 3.173 sent, 300 skipped (no_consent), 42 failed (rejected)
 Email 3.472 / 3.472: 3.416 sent, 56 failed (rejected)
+
+# 200 viewers who all come at the same time, for 10 seconds, while sending. Nobody
+# has watched before, so nothing is cached. Counts taken from the log of Postgres.
+before the first count was shared: 2000 events, 89 count queries
+after:                             2000 events, 10 count queries

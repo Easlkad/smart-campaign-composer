@@ -85,3 +85,60 @@ func TestContentFactsWithoutRedis(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestForgottenCustomersAreReadAgain(t *testing.T) {
+	client := newTestClient(t)
+	source := &fakeCustomers{}
+	// Two api processes share the facts.
+	first, second := newFacts(client, source), newFacts(client, source)
+	readAll := func(facts *ContentFacts) {
+		t.Helper()
+		_, vocabularyErr := facts.Vocabulary(t.Context())
+		_, longestErr := facts.LongestValues(t.Context(), livingIn("Ankara"))
+		_, samplesErr := facts.SampleRecipients(t.Context(), livingIn("Ankara"), content.Readers{Language: "tr", MainLanguage: "tr"}, 3)
+		if err := errors.Join(vocabularyErr, longestErr, samplesErr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for round := 1; round <= 3; round++ {
+		readAll(first)
+		readAll(second)
+		if source.calls != 3*round {
+			t.Errorf("round %d: asked the database %d times, want %d", round, source.calls, 3*round)
+		}
+		if err := ForgetCustomers(t.Context(), client); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, key := range client.Keys(t.Context(), "facts:*").Val() {
+		if left := client.TTL(t.Context(), key).Val(); left <= 0 || left > contentFactsKept {
+			t.Errorf("%s is kept for %s", key, left)
+		}
+	}
+}
+
+// deletingCustomers deletes somebody while the facts are being read.
+type deletingCustomers struct {
+	fakeCustomers
+	client *redis.Client
+	city   string
+}
+
+func (c *deletingCustomers) Vocabulary(ctx context.Context) (segment.Vocabulary, error) {
+	read := segment.Vocabulary{Cities: []string{c.city}}
+	if c.city == "old" {
+		c.city = "new"
+		return read, ForgetCustomers(ctx, c.client)
+	}
+	return read, nil
+}
+
+func TestFactsReadDuringAChangeAreNotKept(t *testing.T) {
+	client := newTestClient(t)
+	facts := NewContentFacts(client, &deletingCustomers{client: client, city: "old"}, slog.New(slog.DiscardHandler))
+	for _, want := range []string{"old", "new", "new"} {
+		if got, err := facts.Vocabulary(t.Context()); err != nil || got.Cities[0] != want {
+			t.Errorf("got %v, error %v, want %s", got.Cities, err, want)
+		}
+	}
+}

@@ -17,7 +17,12 @@ const (
 	// progressFresh is a little less than the second between two updates of
 	// a viewer, who would otherwise often see the same numbers twice.
 	progressFresh = 900 * time.Millisecond
-	progressKept  = time.Minute
+	// progressKept covers the time of a count. Later, old numbers would only
+	// mislead somebody who comes back.
+	progressKept = 3 * time.Second
+	// longestCount is how long a viewer waits for the count of somebody else.
+	longestCount       = 2 * time.Second
+	countCheckInterval = 50 * time.Millisecond
 )
 
 // ProgressSource counts the messages, which is slow for a large campaign.
@@ -39,17 +44,40 @@ func NewProgressCache(client *redis.Client, source ProgressSource, logger *slog.
 
 // Progress works without Redis too, it is only slower then.
 func (c *ProgressCache) Progress(ctx context.Context, id string) (campaign.Progress, error) {
-	cached, found, err := c.read(ctx, id)
-	if err != nil {
-		c.logger.WarnContext(ctx, "progress is not cached", "error", err)
-		return c.source.Progress(ctx, id)
+	for waitUntil := time.Now().Add(longestCount); time.Now().Before(waitUntil); {
+		mustCount, err := c.client.SetNX(ctx, freshKey(id), 1, progressFresh).Result()
+		if err != nil {
+			c.logger.WarnContext(ctx, "progress is not cached", "error", err)
+			break
+		}
+		if mustCount {
+			return c.count(ctx, id)
+		}
+		// Somebody else counts or has just done it. Until the new numbers are
+		// there, the ones from before are good enough.
+		progress, found, err := c.read(ctx, id)
+		if err != nil {
+			c.logger.WarnContext(ctx, "progress is not cached", "error", err)
+			break
+		}
+		if found {
+			return progress, nil
+		}
+		select {
+		case <-ctx.Done():
+			return campaign.Progress{}, ctx.Err()
+		case <-time.After(countCheckInterval):
+		}
 	}
-	if found {
-		return cached, nil
-	}
+	return c.source.Progress(ctx, id)
+}
 
+// count lets somebody else try at once when it fails.
+func (c *ProgressCache) count(ctx context.Context, id string) (campaign.Progress, error) {
 	counted, err := c.source.Progress(ctx, id)
 	if err != nil {
+		// A viewer who has left must not make the others wait.
+		c.client.Del(context.WithoutCancel(ctx), freshKey(id))
 		return campaign.Progress{}, err
 	}
 	if err := c.save(ctx, id, counted); err != nil {
@@ -58,20 +86,9 @@ func (c *ProgressCache) Progress(ctx context.Context, id string) (campaign.Progr
 	return counted, nil
 }
 
-// read finds nothing for the first caller after the numbers have become old.
-// That caller counts again, while the others still get the old numbers.
 func (c *ProgressCache) read(ctx context.Context, id string) (campaign.Progress, bool, error) {
-	mustCount, err := c.client.SetNX(ctx, "progress:fresh:"+id, 1, progressFresh).Result()
-	if err != nil {
-		return campaign.Progress{}, false, fmt.Errorf("check progress age: %w", err)
-	}
-	if mustCount {
-		return campaign.Progress{}, false, nil
-	}
-
 	encoded, err := c.client.Get(ctx, progressKey(id)).Bytes()
 	if errors.Is(err, redis.Nil) {
-		// The very first count is still running.
 		return campaign.Progress{}, false, nil
 	}
 	if err != nil {
@@ -94,5 +111,7 @@ func (c *ProgressCache) save(ctx context.Context, id string, progress campaign.P
 	}
 	return nil
 }
+
+func freshKey(id string) string { return "progress:fresh:" + id }
 
 func progressKey(id string) string { return "progress:" + id }

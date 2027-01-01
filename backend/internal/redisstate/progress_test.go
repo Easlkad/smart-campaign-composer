@@ -18,10 +18,13 @@ import (
 type countingSource struct {
 	calls atomic.Int32
 	err   error
+	// slow is how long a count lasts.
+	slow time.Duration
 }
 
 func (s *countingSource) Progress(context.Context, string) (campaign.Progress, error) {
 	calls := s.calls.Add(1)
+	time.Sleep(s.slow)
 	return campaign.Progress{SMS: campaign.ChannelProgress{Sent: int(calls)}}, s.err
 }
 
@@ -60,6 +63,24 @@ func TestViewersShareOneCount(t *testing.T) {
 	}
 }
 
+func TestTheFirstViewersShareOneCount(t *testing.T) {
+	client := newTestClient(t)
+	source := &countingSource{slow: 200 * time.Millisecond}
+	var viewers sync.WaitGroup
+	for range 50 {
+		cache := newCache(client, source)
+		viewers.Go(func() {
+			if sent := readSent(t, cache); sent != 1 {
+				t.Errorf("got the numbers of count %d", sent)
+			}
+		})
+	}
+	viewers.Wait()
+	if calls := source.calls.Load(); calls != 1 {
+		t.Errorf("counted %d times, want once", calls)
+	}
+}
+
 func TestProgressErrorsAreNotCached(t *testing.T) {
 	cache := newCache(newTestClient(t), &countingSource{err: campaign.ErrNotFound})
 	for range 2 {
@@ -74,5 +95,26 @@ func TestProgressWithoutRedis(t *testing.T) {
 	defer client.Close()
 	if sent := readSent(t, newCache(client, &countingSource{})); sent != 1 {
 		t.Errorf("got count %d, want 1", sent)
+	}
+}
+
+func TestNumbersAreForgottenSoon(t *testing.T) {
+	client := newTestClient(t)
+	readSent(t, newCache(client, &countingSource{}))
+	if left := client.PTTL(t.Context(), progressKey("a")).Val(); left <= progressFresh || left > 3*time.Second {
+		t.Errorf("the numbers are kept for %s", left)
+	}
+}
+
+func TestAViewerDoesNotWaitForeverForACount(t *testing.T) {
+	client := newTestClient(t)
+	// An api process took the count and disappeared.
+	if err := client.Set(t.Context(), freshKey("a"), 1, time.Minute).Err(); err != nil {
+		t.Fatal(err)
+	}
+	startedAt := time.Now()
+	readSent(t, newCache(client, &countingSource{}))
+	if waited := time.Since(startedAt); waited > longestCount+time.Second {
+		t.Errorf("waited %s", waited)
 	}
 }
