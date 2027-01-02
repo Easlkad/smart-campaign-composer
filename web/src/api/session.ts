@@ -1,5 +1,5 @@
 import type { Session, User } from '../session/user.ts'
-import { ApiError, get, post, sessionPath } from './http.ts'
+import { ApiError, deleteAt, get, post, sessionPath } from './http.ts'
 
 // The session itself is a cookie that scripts cannot read. The browser sends it
 // with every request.
@@ -11,6 +11,11 @@ export async function getSession(): Promise<Session> {
 
 export async function startSession(username: string, password: string): Promise<Session> {
   return readSession(await post(sessionPath, { username, password }))
+}
+
+/** Only the server can do this, because the cookie is out of reach here. */
+export function endSession(): Promise<void> {
+  return deleteAt(sessionPath)
 }
 
 /** When the server cannot answer, nobody has been signed out. */

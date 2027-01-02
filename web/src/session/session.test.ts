@@ -27,7 +27,7 @@ function open() {
   return createSession({
     forgetLastUser: () => events.push('forget'),
     reload: () => events.push('reload'),
-    announce: ({ user }) => events.push(`announce ${user.username}`),
+    announce: (current) => events.push(`announce ${current?.user.username ?? 'nobody'}`),
   })
 }
 
@@ -187,4 +187,21 @@ test('a wrong clock of this computer changes nothing', async () => {
   assert.equal(session.state.value, 'signed_in')
   mock.timers.tick(1000)
   assert.equal(session.state.value, 'expired')
+})
+
+test('signing out leaves nothing behind, and the other tabs are covered', async () => {
+  const session = await openAs(ayse)
+  refuse(502, 'internal')
+  await assert.rejects(session.signOut())
+  assert.equal(session.state.value, 'signed_in')
+  assert.deepEqual(events, [])
+
+  respond = () => new Response(null, { status: 204 })
+  await session.signOut()
+  assert.deepEqual(events, ['forget', 'announce nobody', 'reload'])
+  await assert.rejects(getJSON('/info'))
+
+  const other = await openAs(ayse)
+  other.follow(null)
+  assert.equal(other.state.value, 'expired')
 })

@@ -210,3 +210,15 @@ test('a page that is left without a session sends nothing', async () => {
   releaseRequests()
   assert.deepEqual(server.requests, ['POST /api/campaigns'])
 })
+
+test('saving now waits for the running save and sends the last edit', async () => {
+  const campaign = newCampaign()
+  void campaign.create(origin, draft('first'))
+  campaign.saveSoon(draft('second'))
+  assert.equal(await campaign.saveNow(), true)
+  assert.equal(server.campaign?.texts[0]?.sms, 'second')
+
+  campaign.saveSoon(draft('third'))
+  server.offline = true
+  assert.equal(await campaign.saveNow(), false)
+})

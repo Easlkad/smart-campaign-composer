@@ -26,28 +26,8 @@
   font-weight: 600;
 }
 
-.icon {
-  display: none;
-}
-
-/* There is no room for words next to the brand, so they are only read aloud. */
 @media (max-width: 900px) {
   .theme {
-    flex: none;
-    width: 40px;
     min-height: 40px;
-    padding: 0;
-  }
-
-  .icon {
-    display: block;
-  }
-
-  .label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }

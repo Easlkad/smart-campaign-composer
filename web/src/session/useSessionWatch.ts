@@ -1,11 +1,10 @@
 import { onScopeDispose } from 'vue'
 
-import { onAnnouncedSession } from './otherTabs.ts'
-import type { Session } from './user.ts'
+import { onAnnouncedSession, type Announcement } from './otherTabs.ts'
 
 interface Watched {
   check: () => void
-  follow: (session: Session) => void
+  follow: (session: Announcement) => void
 }
 
 /** Notices what happens to the session outside this tab. */

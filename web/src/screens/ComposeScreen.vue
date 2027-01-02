@@ -104,7 +104,7 @@ watch(() => saved.value?.id, (id) => {
   }
 })
 
-guardLeaving(() => !hasUnfinishedWork() || window.confirm('Bu sayfada yarım kalan iş kaybolacak. Devam edilsin mi?'))
+guardLeaving(() => !hasUnfinishedWork() || window.confirm('Bu sayfada yarım kalan iş kaybolacak. Devam edilsin mi?'), finishSaving)
 
 function languagesOf(variant: 'a' | 'b'): string[] {
   return finished.value.filter((state) => state.variant === variant).map((state) => state.language)
@@ -122,6 +122,11 @@ function hasUnfinishedWork(): boolean {
   const neverSaved = saved.value === undefined && brief.value.trim() !== ''
   const saveFailed = campaign.unsaved.value !== undefined && campaign.error.value !== ''
   return neverSaved || saveFailed || briefChanged.value || segment.editing.value || writing.value
+}
+
+async function finishSaving(): Promise<boolean> {
+  const acceptedLoss = hasUnfinishedWork() // The guard has asked before.
+  return (await campaign.saveNow()) || acceptedLoss
 }
 
 // The approval takes its panel away, and what counts from now on is at the top.

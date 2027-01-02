@@ -1,10 +1,10 @@
 import { readonly, ref, shallowReadonly, shallowRef } from 'vue'
 
 import { ApiError, holdRequests, releaseRequests, watchRequests } from '../api/http.ts'
-import { getSession, startSession } from '../api/session.ts'
+import { endSession, getSession, startSession } from '../api/session.ts'
 import { dismissals } from '../notices/dismissals.ts'
 import { createDeadline } from './deadline.ts'
-import { announceSession } from './otherTabs.ts'
+import { announceSession, type Announcement } from './otherTabs.ts'
 import type { Session, User } from './user.ts'
 
 /** The server writes down a longer session this often, so asking more often tells nothing new. */
@@ -19,7 +19,7 @@ interface Surroundings {
   /** Loads the page again, which throws away everything on it. */
   reload: () => void
   /** Tells the other tabs who is signed in and until when. */
-  announce: (session: Session) => void
+  announce: (session: Announcement) => void
 }
 
 /** Knows who uses the page. Nothing else of the application is shown before. */
@@ -52,6 +52,14 @@ export function createSession({ forgetLastUser, reload, announce }: Surroundings
     meet(started)
   }
 
+  /** Fails when the server could not end the session, which then goes on. */
+  async function signOut() {
+    await endSession()
+    forgetLastUser()
+    announce(null)
+    leave()
+  }
+
   /** Asks again who is signed in, because another tab may have changed it. */
   async function check() {
     if (user.value === undefined) {
@@ -78,8 +86,10 @@ export function createSession({ forgetLastUser, reload, announce }: Surroundings
   }
 
   /** Another tab has learned something about the session. */
-  function follow(current: Session) {
-    if (user.value === undefined) {
+  function follow(current: Announcement) {
+    if (current === null) {
+      expire() // What was typed here stays for the same user.
+    } else if (user.value === undefined) {
       void load()
     } else {
       meet(current)
@@ -117,7 +127,7 @@ export function createSession({ forgetLastUser, reload, announce }: Surroundings
     reload()
   }
 
-  return { state: readonly(state), user: shallowReadonly(user), load, signIn, check, follow }
+  return { state: readonly(state), user: shallowReadonly(user), load, signIn, signOut, check, follow }
 }
 
 export const session = createSession({

@@ -29,6 +29,7 @@ export function useCampaign() {
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   // Answers to requests of an earlier campaign are ignored.
   let session = 0
+  let running: Promise<boolean> | undefined
 
   function clear() {
     clearTimeout(saveTimer)
@@ -43,7 +44,12 @@ export function useCampaign() {
   }
 
   /** Runs one request at a time. The next save needs the version of this one. */
-  async function run(request: () => Promise<Campaign>): Promise<boolean> {
+  function run(request: () => Promise<Campaign>): Promise<boolean> {
+    running = perform(request)
+    return running
+  }
+
+  async function perform(request: () => Promise<Campaign>): Promise<boolean> {
     const startedIn = session
     busy.value = true
     error.value = ''
@@ -102,6 +108,16 @@ export function useCampaign() {
     }
   }
 
+  /** Sends the last edit without waiting any longer. Returns whether the server has everything. */
+  async function saveNow(): Promise<boolean> {
+    clearTimeout(saveTimer)
+    while (busy.value) {
+      await running
+    }
+    await save()
+    return unsaved.value === undefined
+  }
+
   function send(draft: Draft): Promise<Campaign> {
     if (saved.value) {
       return updateCampaign(saved.value.id, saved.value.version, draft)
@@ -146,7 +162,7 @@ export function useCampaign() {
     void save()
   })
 
-  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, approve, changeDecision, retry, clear }
+  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, saveNow, approve, changeDecision, retry, clear }
 }
 
 function isOutdated(reason: unknown): boolean {

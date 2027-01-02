@@ -27,6 +27,11 @@ export function get(path: string, signal?: AbortSignal): Promise<Response> {
   return send(path, { signal })
 }
 
+/** Named like this because delete is a word of the language. */
+export async function deleteAt(path: string): Promise<void> {
+  await send(path, { method: 'DELETE' })
+}
+
 /** Sends JSON and returns the response before its body has arrived. */
 export function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
   return send(path, { method: 'POST', body: JSON.stringify(body), signal })

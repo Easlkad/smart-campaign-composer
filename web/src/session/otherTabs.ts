@@ -3,17 +3,19 @@ import type { Session } from './user.ts'
 // All tabs share the cookie of the session, so what one of them learns about it
 // is true for all.
 
+/** Null means that somebody has signed out. */
+export type Announcement = Session | null
+
 const name = 'session'
 let channel: BroadcastChannel | undefined
 
-export function announceSession({ user, endsAt }: Session) {
-  // A copy, because the channel cannot send the objects of Vue.
-  getChannel().postMessage({ user: { ...user }, endsAt } satisfies Session)
+export function announceSession(session: Announcement) {
+  getChannel().postMessage(session)
 }
 
 /** Returns a function that stops listening. */
-export function onAnnouncedSession(listener: (session: Session) => void): () => void {
-  const receive = (event: MessageEvent<Session>) => listener(event.data)
+export function onAnnouncedSession(listener: (session: Announcement) => void): () => void {
+  const receive = (event: MessageEvent<Announcement>) => listener(event.data)
   getChannel().addEventListener('message', receive)
   return () => getChannel().removeEventListener('message', receive)
 }

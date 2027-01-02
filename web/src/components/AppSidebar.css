@@ -11,7 +11,7 @@
   background: var(--color-sidebar);
 }
 
-.themes {
+.account {
   margin-top: auto;
 }
 
@@ -87,7 +87,7 @@
     margin-top: 0;
   }
 
-  .themes {
+  .account {
     margin-top: 0;
   }
 
