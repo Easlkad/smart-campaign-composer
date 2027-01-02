@@ -116,6 +116,17 @@ Onay ve hazırlık değişmedi. Yukarıdaki 500 bin mesajlık deneme aynı gün 
 | Silmeden sonraki ilk kontrol | 2 ms, kişi hâlâ görünüyor | 468 ms, kişi yok |
 | Kişinin kaybolması | 56 sn | hemen |
 
+## Aynı anda yazanlar
+5 milyon müşteri, 5 farklı kural, 50 kişi; her biri yarım saniyede bir kontrol ister. Denemenin geçici bir kopyada alınmış çıktısı: [shared-loads.txt](shared-loads.txt). Her satır bir kez, 12 saniye koştu.
+
+| | Silme yok: ortanca / p99 | Saniyede bir silme: ortanca / p99 |
+|---|---|---|
+| Herkes kendi sorgusunu yapar | 23,4 sn / 28,5 sn | 24,8 sn / 29,7 sn |
+| API içinde paylaşılır | 2 ms / 2,5 sn | 1,3 sn / 8,0 sn |
+| Redis kilidiyle paylaşılır | 1 ms / 2,3 sn | 1,2 sn / 7,8 sn |
+
+Paylaşımla en çok 6 bağlantı kullanıldı. Yük altında 8 müşteri gerçek komutla silindi; silmeden sonraki kontrollerin hiçbirinde adları görünmedi.
+
 ## Onayın süresi
 Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi [approval.txt](approval.txt) dosyasının sonundadır. 1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
 

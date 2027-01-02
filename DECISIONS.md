@@ -858,3 +858,26 @@ Worker'a iki bağlantı yetiyor; kalan ikisi paydır. API'de ağır sorgular pay
 **Bedeli:** Bir API ile yaklaşık 20 worker'dan fazlası yine `max_connections` veya PgBouncer ister.
 
 **Kanıt:** [ham çıktı](docs/performance/pool.txt).
+
+## 45. Aynı anda gelen ağır sorular paylaşılır
+
+**Sorun:** Cache boşken, aynı şeyi soran herkes sorguyu ayrı ayrı çalıştırıyordu. 5 milyon müşteride 50 kişi yazarken kontrolün ortancası 23 saniyeye çıktı ve kampanya listesi de bekledi. Bir silme cache'i boşalttığı için (#43) bu durum her silmede yaşanabilir.
+
+**Karar:** Bir API süreci aynı soruyu aynı anda bir kez sorar; diğerleri cevabı bekler.
+
+- **Silmeden sonra gelen eski cevabı almaz:** Sorunun adında müşteri sürümü vardır; silmeden önce başlamış bir okumaya katılmaz. Redis kapalıyken sürüm bilinmez; o zaman süren bir okumanın cevabı gelebilir.
+- **İlk soran ayrılırsa** sorgu diğerleri için sürer, en fazla 30 saniye.
+- **Hata paylaşılır ama saklanmaz:** Sonraki soru yeniden dener.
+
+| 50 kişi, 5 milyon müşteri | Önce: ortanca / p99 | Sonra: ortanca / p99 |
+|---|---|---|
+| Silme yok | 23,4 sn / 28,5 sn | 2 ms / 2,5 sn |
+| Saniyede bir silme | 24,8 sn / 29,7 sn | 1,3 sn / 8,0 sn |
+
+**Alternatifler:**
+- Redis kilidi: API sayısından bağımsız tek sorgu. Ölçümde farkı yoktu; kilidi alan süreç çökerse diğerleri bekler.
+- `golang.org/x/sync/singleflight`: aynı işi yapar, ama bekleyenin vazgeçmesi ve ilk soranın ayrılması yine bizim kodumuz olurdu. Kısa bir standart kütüphane koduyla yetindik.
+
+**Bedeli:** Her API süreci kendi sorgusunu yapar. Sorgunun kendisi hızlanmaz; silmeden sonraki ilk kontrol hâlâ saniyeler sürer.
+
+**Kanıt:** [ölçüm](docs/performance/README.md#aynı-anda-yazanlar).

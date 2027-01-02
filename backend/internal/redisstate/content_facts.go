@@ -28,11 +28,13 @@ const (
 
 // ContentFacts remembers for a minute what the check of a text needs to know
 // about the customers. The check runs after every pause in typing, almost
-// always for the same rule. The approval asks the database itself.
+// always for the same rule. Editors who need the same facts at the same time
+// share one question to the database. The approval asks the database itself.
 type ContentFacts struct {
 	client *redis.Client
 	source compose.ContentStore
 	logger *slog.Logger
+	loads  sharedLoads
 }
 
 func NewContentFacts(client *redis.Client, source compose.ContentStore, logger *slog.Logger) *ContentFacts {
@@ -40,7 +42,7 @@ func NewContentFacts(client *redis.Client, source compose.ContentStore, logger *
 }
 
 func (f *ContentFacts) Vocabulary(ctx context.Context) (segment.Vocabulary, error) {
-	return remember(ctx, f, "vocabulary", func() (segment.Vocabulary, error) {
+	return remember(ctx, f, "vocabulary", func(ctx context.Context) (segment.Vocabulary, error) {
 		return f.source.Vocabulary(ctx)
 	})
 }
@@ -50,7 +52,7 @@ func (f *ContentFacts) LongestValues(ctx context.Context, rule segment.Rule) (co
 	if err != nil {
 		return content.Recipient{}, err
 	}
-	return remember(ctx, f, key, func() (content.Recipient, error) {
+	return remember(ctx, f, key, func(ctx context.Context) (content.Recipient, error) {
 		return f.source.LongestValues(ctx, rule)
 	})
 }
@@ -62,7 +64,7 @@ func (f *ContentFacts) SampleRecipients(
 	if err != nil {
 		return nil, err
 	}
-	return remember(ctx, f, key, func() ([]content.Recipient, error) {
+	return remember(ctx, f, key, func(ctx context.Context) ([]content.Recipient, error) {
 		return f.source.SampleRecipients(ctx, rule, readers, limit)
 	})
 }
@@ -86,16 +88,31 @@ func ruleKey(kind string, rule segment.Rule) (string, error) {
 }
 
 // remember works without Redis too, it is only slower then.
-func remember[T any](ctx context.Context, f *ContentFacts, key string, load func() (T, error)) (T, error) {
+func remember[T any](ctx context.Context, f *ContentFacts, key string, load func(context.Context) (T, error)) (T, error) {
 	// The version is read before the customers. So when they change meanwhile,
-	// the old facts are saved under the old version, where nobody looks.
+	// the old facts are saved under the old version, where nobody looks. For the
+	// same reason, nobody joins a load that began before the change.
 	version, err := f.client.Get(ctx, customersVersion).Result()
 	if err != nil && !errors.Is(err, redis.Nil) {
 		f.logger.WarnContext(ctx, "content facts are not cached", "error", err)
-		return load()
+		return shareLoad(ctx, f, key, load)
 	}
 	key = "facts:" + version + ":" + key
+	return shareLoad(ctx, f, key, func(ctx context.Context) (T, error) {
+		return readOrLoad(ctx, f, key, load)
+	})
+}
 
+func shareLoad[T any](ctx context.Context, f *ContentFacts, key string, load func(context.Context) (T, error)) (T, error) {
+	shared, err := f.loads.do(ctx, key, func(ctx context.Context) (any, error) { return load(ctx) })
+	if err != nil {
+		var nothing T
+		return nothing, err
+	}
+	return shared.(T), nil
+}
+
+func readOrLoad[T any](ctx context.Context, f *ContentFacts, key string, load func(context.Context) (T, error)) (T, error) {
 	var value T
 	encoded, err := f.client.Get(ctx, key).Bytes()
 	if err == nil && json.Unmarshal(encoded, &value) == nil {
@@ -103,10 +120,10 @@ func remember[T any](ctx context.Context, f *ContentFacts, key string, load func
 	}
 	if err != nil && !errors.Is(err, redis.Nil) {
 		f.logger.WarnContext(ctx, "content facts are not cached", "error", err)
-		return load()
+		return load(ctx)
 	}
 
-	value, err = load()
+	value, err = load(ctx)
 	if err != nil {
 		return value, err
 	}
