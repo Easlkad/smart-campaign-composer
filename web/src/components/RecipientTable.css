@@ -44,3 +44,11 @@
     padding-inline: var(--space-1);
   }
 }
+
+/* With large text on a phone four columns do not fit, so the table is scrolled instead of the page. */
+@media (max-width: 18rem) {
+  .recipients {
+    display: block;
+    overflow-x: auto;
+  }
+}
