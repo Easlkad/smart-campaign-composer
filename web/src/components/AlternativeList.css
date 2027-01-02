@@ -1,0 +1,40 @@
+ol {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--color-border);
+  list-style: none;
+}
+
+li {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+li > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.name,
+.size {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.size {
+  font-variant-numeric: tabular-nums;
+}

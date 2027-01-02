@@ -1,0 +1,40 @@
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.panel > * {
+  min-width: 0;
+}
+
+header {
+  display: grid;
+  gap: var(--space-2);
+}
+
+strong,
+.asked q {
+  font-weight: 600;
+}
+
+.asked {
+  overflow-wrap: anywhere;
+}
+
+.hint,
+dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+dl {
+  display: grid;
+  gap: var(--space-3);
+}
+
+dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

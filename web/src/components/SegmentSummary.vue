@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 
 import type { SegmentProposal } from '../api/segments.ts'
-import { nameLanguage, planLanguages } from '../segment/languages.ts'
 import { selectsEveryoneByAccident } from '../segment/obstacle.ts'
 import { groupsOf, selectsEveryone, type Rule } from '../segment/rule.ts'
 import ConditionList from './ConditionList.vue'
@@ -25,7 +24,6 @@ defineEmits<{ edit: []; apply: [rule: Rule]; cancel: [] }>()
 
 const rule = computed(() => props.proposal.rule)
 const groups = computed(() => groupsOf(rule.value))
-const textLanguages = computed(() => planLanguages(props.proposal.audience, props.proposal.language).map(nameLanguage).join(', '))
 </script>
 
 <template>
@@ -63,9 +61,6 @@ const textLanguages = computed(() => planLanguages(props.proposal.audience, prop
     </template>
 
     <slot v-if="!editing" />
-    <p v-if="!editing && textLanguages" class="note">
-      Bu kitle için metin dilleri: {{ textLanguages }}. Ana dil, brief’in dilidir ({{ nameLanguage(proposal.language) }}).
-    </p>
   </section>
 </template>
 

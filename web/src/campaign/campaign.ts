@@ -2,6 +2,7 @@
 
 import type { Text } from '../content/content.ts'
 import type { Angle } from '../content/variants.ts'
+import type { EditScope } from '../edits/edits.ts'
 import type { Gap, Rule } from '../segment/rule.ts'
 
 export interface Person {
@@ -17,12 +18,22 @@ export interface Origin {
   unsupported: Gap[]
 }
 
+/** A part of an accepted instruction that later texts have to follow as well, but only those in its scope. */
+export interface StoredInstruction {
+  text: string
+  scope: EditScope | null
+}
+
 /** The part that can change until the approval. */
 export interface Draft {
   rule: Rule
+  /** The languages that the campaign is written in. Everybody else gets the main one. */
+  languages: string[]
   texts: Text[]
   /** The angle of text B, empty without an A/B test. */
   angle_b: Angle | ''
+  /** The oldest first. Left out of a save, they stay as they are. */
+  instructions?: StoredInstruction[]
 }
 
 /** What is decided at the approval. */
@@ -35,6 +46,14 @@ export interface Decision {
   /** Languages whose missing text may be replaced by the main one. */
   fallbacksAccepted: string[]
   scheduledAt: string | null
+}
+
+/** What came of replacing the whole draft at once. */
+export interface ReplaceResult {
+  /** Empty when it has worked. */
+  error: string
+  /** False when the new draft is the same as the one of now. */
+  changed: boolean
 }
 
 export interface Campaign extends Origin, Draft {

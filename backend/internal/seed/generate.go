@@ -225,14 +225,20 @@ func fakeEmail(firstName, lastName string, number int) string {
 }
 
 // LanguageOf does not use the random numbers, so the customers of an older
-// seed can get the same language later. One in a hundred speaks German, which
-// campaigns are normally not written in.
+// seed can get the same language later. Some languages are rare, so that it is
+// worth choosing which ones to write in.
 func LanguageOf(number int) string {
 	switch rest := number % 100; {
-	case rest == 0:
+	case rest == 0 || rest == 12:
 		return "de"
-	case rest <= 15:
+	case rest < 12:
 		return "en"
+	case rest == 13:
+		return "fr"
+	case rest == 14:
+		return "es"
+	case rest == 15:
+		return "it"
 	default:
 		return "tr"
 	}

@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -9,9 +10,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/delivery"
 	"smart-campaign-composer/internal/seed"
+	"smart-campaign-composer/internal/segment"
 )
 
 func TestEverybodyGetsTheTextOfTheirLanguage(t *testing.T) {
@@ -74,7 +77,7 @@ func TestAcceptedFallbacksAreRemembered(t *testing.T) {
 // oldRows is what the application wrote when a campaign had one text.
 const oldRows = `
 	INSERT INTO customers (id, first_name, last_name, email, phone, city)
-	VALUES ('00000000-0000-7000-8000-000000000001', 'Ada', 'A', 'ada.a.15@example.com', '+900000000015', 'Ankara'),
+	VALUES ('00000000-0000-7000-8000-000000000001', 'Ada', 'A', 'ada.a.11@example.com', '+900000000011', 'Ankara'),
 		('00000000-0000-7000-8000-000000000002', 'Bora', 'B', 'bora@firma.test', '+900000000016', 'Ankara');
 	INSERT INTO channel_consents (customer_id, channel, granted) SELECT id, 'sms', true FROM customers;
 	INSERT INTO campaigns (id, brief, unsupported, rule, sms, email_subject, email_body, version, approved_at)
@@ -140,7 +143,7 @@ func TestOldCampaignsKeepTheirTexts(t *testing.T) {
 	}
 }
 
-func TestSeededCustomersSpeakThreeLanguages(t *testing.T) {
+func TestSeededCustomersSpeakSixLanguages(t *testing.T) {
 	pool := newTestPool(t)
 	if _, err := InsertSeed(t.Context(), pool, seed.Generate(1, time.Now(), 200)); err != nil {
 		t.Fatal(err)
@@ -149,7 +152,89 @@ func TestSeededCustomersSpeakThreeLanguages(t *testing.T) {
 	err := pool.QueryRow(t.Context(), `
 		SELECT string_agg(language || ' ' || people, ', ' ORDER BY language)
 		FROM (SELECT language, count(*) AS people FROM customers GROUP BY language) c`).Scan(&count)
-	if err != nil || count != "de 2, en 30, tr 168" {
+	if err != nil || count != "de 4, en 22, es 2, fr 2, it 2, tr 168" {
 		t.Errorf("got %q, error %v", count, err)
+	}
+}
+
+func TestTheChosenLanguagesAreKept(t *testing.T) {
+	campaigns := NewCampaigns(newTestPool(t))
+	draft := everyone
+	draft.Languages = []string{"tr", "fr"}
+	created := createCampaign(t, campaigns, draft)
+	if !slices.Equal(created.Languages, draft.Languages) {
+		t.Fatalf("created with %q", created.Languages)
+	}
+	edit := campaign.Edit{Before: created, After: created.Snapshot()}
+	edit.After.Languages = []string{"tr"}
+	edit.After.Instructions = []compose.Instruction{{Text: "Kısalt", Scope: &compose.Scope{Channels: []compose.Channel{compose.SMS}}}}
+	edited, err := campaigns.Update(t.Context(), created.ID, testUser, edit)
+	if err != nil || !slices.Equal(edited.Languages, []string{"tr"}) {
+		t.Fatalf("edited to %q, error %v", edited.Languages, err)
+	}
+	if !reflect.DeepEqual(edited.Instructions, edit.After.Instructions) {
+		t.Errorf("edited to %+v", edited.Instructions)
+	}
+	revision, err := campaigns.Revision(t.Context(), created.ID, 1)
+	if err != nil || !slices.Equal(revision.Languages, draft.Languages) {
+		t.Errorf("version 1 has %q, error %v", revision.Languages, err)
+	}
+	history, err := campaigns.History(t.Context(), created.ID, campaign.HistoryRequest{}, 10)
+	if err != nil || !history.Events[0].Changes.Languages || !history.Events[0].Changes.Instructions {
+		t.Errorf("got %+v, error %v", history.Events, err)
+	}
+}
+
+// What an older release has saved says nothing about languages.
+func TestACampaignFromBeforeTheChoiceKeepsItsLanguages(t *testing.T) {
+	pool := newTestPool(t)
+	campaigns := NewCampaigns(pool)
+	created := createCampaign(t, campaigns, everyone)
+	execute(t, pool, `UPDATE campaigns SET languages = NULL, language = 'de'`)
+	changeHistory(t, pool, `UPDATE campaign_events SET draft = draft - 'languages' - 'instructions'`)
+
+	want := []string{"de", "tr", "en"}
+	got, err := campaigns.Get(t.Context(), created.ID)
+	if err != nil || !slices.Equal(got.Languages, want) {
+		t.Fatalf("got %q, error %v, want %q", got.Languages, err, want)
+	}
+	if revision, err := campaigns.Revision(t.Context(), created.ID, 1); err != nil || !slices.Equal(revision.Languages, want) {
+		t.Errorf("version 1 has %q, error %v", revision.Languages, err)
+	}
+	edit := campaign.Edit{Before: got, After: got.Snapshot()}
+	edit.After.AngleB = content.Urgency
+	if _, err := campaigns.Update(t.Context(), created.ID, testUser, edit); err != nil {
+		t.Fatal(err)
+	}
+	history, err := campaigns.History(t.Context(), created.ID, campaign.HistoryRequest{}, 10)
+	if err != nil || history.Events[0].Changes.Languages || history.Events[0].Changes.Instructions {
+		t.Errorf("the history shows other languages: %+v, error %v", history.Events[0].Changes, err)
+	}
+}
+
+// The readers of a text are what the audience shows as its contactable people.
+func TestReadersMayBeContacted(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	segments := NewSegments(pool)
+	everybody := segment.Rule{Conditions: []segment.Condition{}}
+	has := func(language string, languages ...string) bool {
+		t.Helper()
+		found, err := segments.HasReaders(t.Context(), everybody, content.Readers{Language: language, MainLanguage: "tr", Languages: languages})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	// Bora is the only one who speaks English.
+	if !has("en", "tr", "en") || has("fr", "tr", "fr") {
+		t.Error("the readers do not depend on the language")
+	}
+	execute(t, pool, `UPDATE channel_consents SET granted = false WHERE customer_id IN (SELECT id FROM customers WHERE language = 'en')`)
+	if has("en", "tr", "en") {
+		t.Error("somebody without any consent counts as a reader")
+	}
+	execute(t, pool, `UPDATE customers SET language = 'en'`)
+	if has("tr", "tr", "en") || !has("tr", "tr") {
+		t.Error("the main text is for everybody whose language was not chosen, and only for them")
 	}
 }

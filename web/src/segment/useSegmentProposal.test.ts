@@ -8,7 +8,7 @@ const everyone: Rule = { conditions: [] }
 const ankara: Rule = { conditions: [{ type: 'city', cities: ['Ankara'] }] }
 
 function answer(rule: Rule) {
-  return Response.json({ language: 'tr', rule, unsupported: [], audience: { total: 1, sms: 1, email: 1, languages: [] } })
+  return Response.json({ language: 'tr', rule, unsupported: [], languages: ['tr', 'de'], audience: { total: 1, sms: 1, email: 1, languages: [{ language: 'de', text_language: 'de', available: true, total: 1, sms: 1, email: 1 }] } })
 }
 
 afterEach(() => mock.restoreAll())
@@ -46,4 +46,16 @@ test('an edit of an abandoned brief is ignored', async () => {
   segment.clear()
   assert.equal(await applying, false)
   assert.equal(segment.proposal.value, undefined)
+})
+
+test('an edited rule does not change the chosen languages', async () => {
+  mock.method(globalThis, 'fetch', async (path: string) => answer(path.endsWith('/edit') ? ankara : everyone))
+  const segment = useSegmentProposal()
+  await segment.compose('brief')
+  segment.chooseLanguages(['tr'])
+  assert.equal(segment.proposal.value?.audience.languages[0]?.text_language, 'tr')
+
+  await segment.applyRule(ankara)
+  assert.deepEqual(segment.proposal.value?.languages, ['tr'])
+  assert.equal(segment.proposal.value?.audience.languages[0]?.text_language, 'tr', 'the api does not know the choice')
 })

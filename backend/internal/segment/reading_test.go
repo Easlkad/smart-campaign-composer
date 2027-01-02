@@ -18,6 +18,7 @@ func TestReadingsOfAnOr(t *testing.T) {
 		{Meets: []bool{true, true, false}, Customers: 100},
 		{Meets: []bool{true, true, true}, Customers: 10},
 		{Meets: []bool{false, false, true}, Customers: 1},
+		{Meets: []bool{false, true, false}, Customers: 10000},
 		{Meets: []bool{false, false, false}, Customers: 5000},
 	}
 
@@ -25,12 +26,23 @@ func TestReadingsOfAnOr(t *testing.T) {
 	want := []Reading{
 		{Rule: rule, Total: 110, Groups: []int{110, 10}},
 		{
+			Rule:  Rule{Conditions: []Condition{}, AnyOf: []Group{{Conditions: []Condition{izmir, buyer}}, groups[1]}},
+			Total: 111, Groups: []int{110, 11},
+		},
+		{
 			Rule:  Rule{Conditions: []Condition{}, AnyOf: []Group{{Conditions: []Condition{izmir}}, groups[0], groups[1]}},
-			Total: 1111, Groups: []int{1110, 110, 11},
+			Total: 11111, Groups: []int{1110, 10110, 11},
 		},
 	}
 	if got := rule.Readings(overlaps); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestOneGroupHasNoReadingInBetween(t *testing.T) {
+	rule := Rule{Conditions: []Condition{izmir}, AnyOf: []Group{{Conditions: []Condition{buyer}}}}
+	if got := rule.Readings(nil); len(got) != 2 {
+		t.Errorf("got %d readings, want 2", len(got))
 	}
 }
 

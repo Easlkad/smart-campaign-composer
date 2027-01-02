@@ -9,7 +9,7 @@ const city: Condition = { type: 'city', cities: ['Ankara'] }
 const gap: Gap = { quote: 'kadın', reason: 'not_selectable', replaced_by: null, effect: 'wider' }
 
 function proposal(conditions: Condition[], unsupported: Gap[], total: number, consents = total) {
-  return { language: 'tr', rule: { conditions }, unsupported, audience: { total, sms: consents, email: 0, languages: [] } }
+  return { language: 'tr', rule: { conditions }, unsupported, languages: ['tr'], audience: { total, sms: consents, email: 0, languages: [] } }
 }
 
 test('a segment that was understood may continue', () => {

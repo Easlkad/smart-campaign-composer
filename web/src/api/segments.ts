@@ -7,6 +7,8 @@ export interface SegmentProposal {
   rule: Rule
   /** Parts of the brief that the rule cannot express. */
   unsupported: Gap[]
+  /** The languages that the campaign is written in, the main one first. */
+  languages: string[]
   audience: Audience
 }
 
@@ -19,7 +21,7 @@ export function composeSegment(brief: string): Promise<SegmentProposal> {
 }
 
 /** Checks an edited rule. The gaps of the old rule stay, but unchecked. */
-export function editSegment(rule: Rule, { unsupported, language }: SegmentProposal): Promise<SegmentProposal> {
+export function editSegment(rule: Rule, { unsupported, language }: SegmentProposal): Promise<Omit<SegmentProposal, 'languages'>> {
   return postJSON('/segments/edit', { rule, unsupported, language })
 }
 

@@ -42,4 +42,7 @@ check-secrets:
 
 # Uses the real Claude API when ANTHROPIC_API_KEY is set in .env.
 eval:
-	docker compose run --rm --build -T eval
+	docker compose run --rm --build -T eval; \
+	result=$$?; \
+	docker compose rm --stop --force --volumes postgres-eval; \
+	exit $$result
