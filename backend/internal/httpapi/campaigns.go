@@ -18,6 +18,8 @@ type CampaignService interface {
 	Create(ctx context.Context, by account.UserID, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error)
 	Get(ctx context.Context, id string) (campaign.Campaign, error)
 	List(ctx context.Context) ([]campaign.Summary, error)
+	Search(ctx context.Context, search campaign.Search) (campaign.Page, error)
+	Creators(ctx context.Context) ([]campaign.Person, error)
 	Update(ctx context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error)
 	RequestApproval(ctx context.Context, id string, by account.UserID, version int) (campaign.Campaign, error)
 	Approve(ctx context.Context, id string, by account.User, approval campaign.Approval) (campaign.Campaign, error)
@@ -91,7 +93,6 @@ func (h campaignHandler) list(w http.ResponseWriter, r *http.Request) {
 		writeError(r.Context(), w, h.logger, err)
 		return
 	}
-	// An object leaves room for paging later.
 	writeJSON(w, http.StatusOK, map[string][]campaign.Summary{"campaigns": campaigns})
 }
 

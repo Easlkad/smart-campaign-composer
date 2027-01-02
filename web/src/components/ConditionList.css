@@ -10,7 +10,7 @@
   color: var(--color-text-muted);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 30rem) {
   .condition {
     grid-template-columns: 1fr;
     gap: 0;

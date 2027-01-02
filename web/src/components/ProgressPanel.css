@@ -1,5 +1,6 @@
 .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -15,9 +16,4 @@
 
 .people {
   font-size: var(--text-small);
-}
-
-/* The focus comes here after the approval, not by the keyboard. */
-h2:focus {
-  outline: none;
 }

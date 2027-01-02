@@ -5,8 +5,9 @@
 
 .heading {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -17,7 +18,7 @@ h3 {
 
 .numbers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
   gap: var(--space-3);
 }
 

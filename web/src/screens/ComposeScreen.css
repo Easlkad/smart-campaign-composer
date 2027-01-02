@@ -57,7 +57,7 @@
 
 /* Wide enough for the preview next to the texts. Then the window is wider than
    900px as well, so the header of the page is the sticky one. */
-@container (min-width: 901px) {
+@container (min-width: 56.3125rem) {
   .split {
     display: grid;
     grid-template-rows: auto 1fr;

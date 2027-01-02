@@ -1,4 +1,4 @@
-import type { Campaign, Decision, Draft, Origin } from '../campaign/campaign.ts'
+import type { Campaign, Decision, Draft, Origin, Person } from '../campaign/campaign.ts'
 import type { CampaignSummary } from '../campaign/summary.ts'
 import type { VariantCounts } from '../content/variants.ts'
 import { getJSON, postJSON, putJSON } from './http.ts'
@@ -12,8 +12,28 @@ export function getCampaign(id: string): Promise<Campaign> {
 }
 
 /** The newest campaigns first. */
-export async function listCampaigns(): Promise<CampaignSummary[]> {
-  return (await getJSON<{ campaigns: CampaignSummary[] }>('/campaigns')).campaigns
+export async function listCampaigns(signal: AbortSignal): Promise<CampaignSummary[]> {
+  return (await getJSON<{ campaigns: CampaignSummary[] }>('/campaigns', signal)).campaigns
+}
+
+/** One page of everything that the query finds, see docs/api/campaign-list.md. */
+export interface CampaignPage {
+  campaigns: CampaignSummary[]
+  /** On all pages, but not counted beyond some number. */
+  total: number
+  total_is_minimum: boolean
+  /** Null where there is nothing more. */
+  previous_cursor: string | null
+  next_cursor: string | null
+}
+
+export function searchCampaigns(query: string, signal: AbortSignal): Promise<CampaignPage> {
+  return getJSON(`/campaigns/search?${query}`, signal)
+}
+
+/** Everybody who has created a campaign, by name. */
+export async function listCreators(): Promise<Person[]> {
+  return (await getJSON<{ creators: Person[] }>('/campaigns/creators')).creators
 }
 
 export function updateCampaign(id: string, version: number, draft: Draft): Promise<Campaign> {

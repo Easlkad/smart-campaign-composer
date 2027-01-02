@@ -68,7 +68,7 @@ progress {
   margin-top: var(--space-2);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 37.5rem) {
   .campaign {
     grid-template-columns: minmax(0, 1fr);
   }

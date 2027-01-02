@@ -11,6 +11,7 @@ const messages: Record<string, string> = {
   already_approved: 'Bu kampanya başka bir yerde onaylandı. Ekrandaki hali güncel değil.',
   approval_not_requested: 'Bu kampanya onay beklemiyor: onaya gönderilmemiş veya sonradan değiştirilmiş. Ekrandaki hali güncel değil.',
   other_schedule: 'Bu kampanya başka bir yerde, başka bir saat için onaylandı. Ekrandaki hali güncel değil.',
+  invalid_filter: 'Filtrelerden biri geçersiz. Filtreleri değiştirin veya temizleyin.',
   invalid_schedule: 'Başlama saati ileride ve en fazla 30 gün sonra olmalı. Başka bir saat seçin.',
   invalid_content: 'Metinlerde hata var. Düzeltip yeniden deneyin.',
   missing_texts: 'Kitlede, dilinde metin olmayan kişiler var. Eksik metni yazdırın veya ana dildeki metnin gitmesini kabul edin.',

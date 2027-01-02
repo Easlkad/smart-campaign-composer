@@ -10,8 +10,6 @@
 
 caption {
   padding: var(--space-4) var(--page-gutter) var(--space-1);
-  font-size: var(--text-heading);
-  font-weight: 600;
   text-align: left;
 }
 
@@ -107,7 +105,7 @@ tbody tr:hover {
 
 /* Too narrow for columns: every row becomes a small block. The sidebar takes
    room as well, so the width of the window would say too little. */
-@container (max-width: 860px) {
+@container (max-width: 53.75rem) {
   .campaigns,
   caption,
   tbody {
@@ -123,8 +121,8 @@ tbody tr:hover {
   }
 
   tbody tr {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
     padding: 12px var(--page-gutter);
     border-bottom: 1px solid var(--color-border);
@@ -140,12 +138,18 @@ tbody tr:hover {
   }
 
   tbody th {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
+  }
+
+  /* Next to the state, unless the text is so large that a word would not fit. */
+  tbody .number {
+    flex: 1 1 0;
+    min-width: min-content;
   }
 
   .created {
-    grid-row: 3;
-    grid-column: 1 / -1;
+    flex-basis: 100%;
+    order: 1;
     font-size: var(--text-small);
   }
 

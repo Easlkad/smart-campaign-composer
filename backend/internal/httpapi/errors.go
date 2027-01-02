@@ -75,6 +75,9 @@ func describeError(err error) (int, apiError) {
 	if status, body, ok := describeAccess(err); ok {
 		return status, body
 	}
+	if filter, ok := errors.AsType[*invalidFilterError](err); ok {
+		return http.StatusBadRequest, apiError{Code: "invalid_filter", Message: filter.Error(), Details: filter.Parameters}
+	}
 	var invalid *validation.Error
 	var missing *campaign.MissingTextsError
 	var missingB *campaign.MissingVariantError

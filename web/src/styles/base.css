@@ -45,6 +45,13 @@ a:hover {
   color: var(--color-primary-hover);
 }
 
+/* A link outside of a sentence can be hit next to its text, too. */
+.standalone {
+  display: inline-block;
+  margin-block: -12px;
+  padding-block: 12px;
+}
+
 input,
 select,
 textarea {
@@ -115,12 +122,12 @@ button,
   transition: border-color var(--transition), background-color var(--transition), color var(--transition);
 }
 
-button:hover:not(:disabled),
+button:hover:not(:disabled, [aria-disabled='true']),
 .button:hover {
   background: var(--color-primary-hover);
 }
 
-button:active:not(:disabled),
+button:active:not(:disabled, [aria-disabled='true']),
 .button:active {
   transform: translateY(1px);
 }
@@ -135,7 +142,8 @@ button:active:not(:disabled),
   color: var(--color-on-primary);
 }
 
-button:disabled {
+/* The second kind waits for an answer, and keeps the focus meanwhile. */
+button:is(:disabled, [aria-disabled='true']) {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -154,6 +162,11 @@ button.secondary:hover:not(:disabled, [aria-pressed='true']) {
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+/* Headings get the focus only from scripts, and there is nothing to do with them. */
+:is(h1, h2):focus {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -189,6 +202,7 @@ progress::-moz-progress-bar {
   padding: 12px var(--space-3);
   border-left: 3px solid var(--notice-tone);
   background: var(--color-subtle);
+  overflow-wrap: break-word;
 }
 
 .notice-warning {
@@ -211,8 +225,35 @@ progress::-moz-progress-bar {
   padding: var(--space-4) var(--page-gutter) var(--space-5);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 37.5rem) {
   :root {
     --page-gutter: var(--space-3);
+  }
+}
+
+/* With the high contrast of the system, backgrounds do not tell anything apart. */
+@media (forced-colors: active) {
+  :is([aria-current], [aria-pressed='true']) {
+    background: Highlight !important;
+    color: HighlightText !important;
+    forced-color-adjust: none;
+  }
+
+  progress {
+    border: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+
+  progress,
+  progress::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  progress::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  progress::-moz-progress-bar {
+    background: Highlight;
   }
 }

@@ -1,4 +1,4 @@
-import { stateOf, type CampaignState, type CampaignSummary } from './summary.ts'
+import type { CampaignState, CampaignSummary } from './summary.ts'
 
 type GroupName = 'active' | 'requested' | 'waiting' | 'past'
 
@@ -18,7 +18,7 @@ const groupOf: Record<CampaignState, GroupName> = {
 export function groupCampaigns(campaigns: CampaignSummary[]): Record<GroupName, CampaignSummary[]> {
   const groups: Record<GroupName, CampaignSummary[]> = { active: [], requested: [], waiting: [], past: [] }
   for (const campaign of campaigns) {
-    groups[groupOf[stateOf(campaign)]].push(campaign)
+    groups[groupOf[campaign.state]].push(campaign)
   }
   groups.requested.sort((one, other) => Date.parse(one.approval_requested_at!) - Date.parse(other.approval_requested_at!))
   return groups

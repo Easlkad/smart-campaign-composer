@@ -6,7 +6,6 @@
   font-size: var(--text-body);
   font-weight: 700;
   letter-spacing: -0.01em;
-  white-space: nowrap;
 }
 
 .mark {
@@ -23,10 +22,9 @@
   fill: var(--color-on-primary);
 }
 
-/* On a narrow phone the name takes two lines next to the themes. */
-@media (max-width: 900px) {
+/* On a narrow phone the name takes two lines next to the account. */
+@media (max-width: 56.25rem) {
   .brand {
     line-height: 1.2;
-    white-space: normal;
   }
 }
