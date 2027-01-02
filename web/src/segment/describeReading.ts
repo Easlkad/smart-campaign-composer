@@ -10,11 +10,10 @@ export function describeReading(rule: Rule): string {
     : `[${describeAll(rule.conditions)}] koşuluna mutlaka uyanlardan, ayrıca şunlardan en az birine uyanlar: ${groups}.`
 }
 
-/** Says how many people another reading would add or remove. Who they are may differ even at the same number. */
-export function compareTotals(reading: Reading, current: Reading): string {
-  const difference = reading.total - current.total
-  if (difference === 0) return 'şu ankiyle aynı sayıda kişi'
-  return `şu ankinden ${formatNumber(Math.abs(difference))} kişi ${difference > 0 ? 'fazla' : 'az'}`
+/** Says whom a reading leaves out. Each one selects everybody that the one before it does, so the last is the widest. */
+export function describeLeftOut(reading: Reading, readings: Reading[]): string {
+  const leftOut = (readings.at(-1)?.total ?? reading.total) - reading.total
+  return leftOut > 0 ? `en geniş seçeneğe göre ${formatNumber(leftOut)} kişi dışarıda kalır` : ''
 }
 
 function describeAll(conditions: Condition[]): string {

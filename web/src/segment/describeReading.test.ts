@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { compareTotals, describeReading } from './describeReading.ts'
+import { describeLeftOut, describeReading } from './describeReading.ts'
 import type { Condition } from './rule.ts'
 
 const izmir: Condition = { type: 'city', cities: ['İzmir'] }
@@ -25,9 +25,9 @@ test('the two readings of an "or" are told apart', () => {
   )
 })
 
-test('another reading is compared with the current one', () => {
+test('a reading says how many people of the widest one it leaves out', () => {
   const reading = (total: number) => ({ rule: { conditions: [] }, total, groups: [] })
-  assert.equal(compareTotals(reading(1111), reading(110)), 'şu ankinden 1.001 kişi fazla')
-  assert.equal(compareTotals(reading(100), reading(110)), 'şu ankinden 10 kişi az')
-  assert.equal(compareTotals(reading(110), reading(110)), 'şu ankiyle aynı sayıda kişi')
+  const readings = [reading(110), reading(1111), reading(1111)]
+  assert.deepEqual(readings.map((each) => describeLeftOut(each, readings)), ['en geniş seçeneğe göre 1.001 kişi dışarıda kalır', '', ''])
+  assert.equal(describeLeftOut(reading(110), [reading(110)]), '', 'there is no other one')
 })

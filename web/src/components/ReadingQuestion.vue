@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatNumber } from '../format.ts'
-import { compareTotals, describeReading } from '../segment/describeReading.ts'
+import { describeLeftOut, describeReading } from '../segment/describeReading.ts'
 import type { Reading } from '../segment/rule.ts'
 
 defineProps<{
@@ -44,8 +44,8 @@ defineEmits<{ choose: [reading: Reading]; retry: [] }>()
       <span>
         {{ describeReading(reading.rule) }}
         <span class="people">
-          <strong>{{ formatNumber(reading.total) }} kişi</strong>{{ ' ' }}
-          <template v-if="readings.length > 1 && current"> &middot; {{ reading === current ? 'şu anki kural' : compareTotals(reading, current) }}</template>
+          <strong>{{ formatNumber(reading.total) }} kişi</strong>
+          <template v-if="describeLeftOut(reading, readings)">{{ ` · ${describeLeftOut(reading, readings)}` }}</template>
         </span>
       </span>
     </label>
