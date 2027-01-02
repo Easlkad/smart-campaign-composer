@@ -32,7 +32,8 @@ test('the size of a new SMS is told with its parts', () => {
 })
 
 test('a reason that this page does not know is still shown', () => {
-  assert.notEqual(describeReason('no_change'), describeReason('something_new'))
-  assert.notEqual(describeReason('not_understood'), describeReason('something_new'))
+  for (const reason of ['no_change', 'no_readers', 'not_understood']) {
+    assert.notEqual(describeReason(reason), describeReason('something_new'), reason)
+  }
   assert.equal(describeReason('something_new'), 'Bu kısım yapılamadı.')
 })

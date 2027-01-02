@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { assignLanguages, assignTexts, findNewLanguages, nameLanguage, planLanguages } from './languages.ts'
+import { assignLanguages, assignTexts, findMissingVariants, findNewLanguages, nameLanguage, planLanguages } from './languages.ts'
 import type { Audience } from './rule.ts'
 
 const audience: Audience = {
@@ -32,6 +32,14 @@ test('a missing text is only replaced when that was accepted', () => {
   assert.deepEqual(getsOf(['tr'], []), { en: undefined, tr: 'tr', de: 'tr' })
   assert.deepEqual(getsOf(['tr'], ['en']), { en: 'tr', tr: 'tr', de: 'tr' })
   assert.deepEqual(getsOf(['en'], ['tr']), { en: 'en', tr: undefined, de: undefined })
+})
+
+test('text B is only missing where somebody would get it', () => {
+  const only = (language: string) => ({ ...audience, languages: audience.languages.filter((group) => group.language === language) })
+  assert.deepEqual(findMissingVariants(audience, 'tr', ['tr', 'en', 'fr'], ['tr']), ['en'], 'nobody speaks French')
+  assert.deepEqual(findMissingVariants(only('en'), 'tr', ['tr', 'en'], ['en']), [], 'nobody gets the main text')
+  assert.deepEqual(findMissingVariants(only('de'), 'tr', ['tr', 'en'], ['en']), ['tr'], 'there is no German text')
+  assert.deepEqual(findMissingVariants(only(''), 'tr', ['tr'], []), [], 'nobody may be contacted')
 })
 
 test('languages have Turkish names', () => {

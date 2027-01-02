@@ -46,6 +46,15 @@ export function assignTexts(
   })
 }
 
+/**
+ * The languages in which an A/B test lacks the text B for somebody. People
+ * without a text in their language get the main one, so that needs its text B, too.
+ */
+export function findMissingVariants(audience: Audience, mainLanguage: string, withA: string[], withB: string[]): string[] {
+  const sent = findRecipients(audience).map(({ language }) => (withA.includes(language) ? language : mainLanguage))
+  return withA.filter((language) => sent.includes(language) && !withB.includes(language))
+}
+
 function findRecipients(audience: Audience): LanguageAudience[] {
   return audience.languages.filter((group) => group.sms + group.email > 0)
 }

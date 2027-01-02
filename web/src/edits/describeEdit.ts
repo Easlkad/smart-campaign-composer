@@ -13,6 +13,7 @@ const reasons: Record<string, string> = {
   not_editable: 'Bu, talimatla yapılamaz. Sayfadaki düğmeleri kullanın.',
   instruction: 'Bu kampanyayla ilgili değil.',
   no_change: 'Hedef kitle zaten böyle.',
+  no_readers: 'Bu kitlede bu metinleri alacak, izni olan kimse yok. Bu yüzden yazdırılmadı.',
   not_understood: 'Yapay zekâ bu kısmı anlamadı. Başka kelimelerle yeniden isteyin.',
 }
 

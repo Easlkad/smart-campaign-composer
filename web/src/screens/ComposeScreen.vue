@@ -38,7 +38,7 @@ import type { Restoring } from '../history/restore.ts'
 import { guardLeaving, replaceRoute } from '../navigation/navigation.ts'
 import { formatDateTime } from '../format.ts'
 import type { Progress } from '../progress/progress.ts'
-import { findNewLanguages, nameLanguage, planLanguages } from '../segment/languages.ts'
+import { findMissingVariants, findNewLanguages, nameLanguage, planLanguages } from '../segment/languages.ts'
 import { findObstacle } from '../segment/obstacle.ts'
 import { groupsOf, type LanguageAudience, type Reading, type Rule } from '../segment/rule.ts'
 import { useReadings } from '../segment/useReadings.ts'
@@ -100,7 +100,9 @@ const briefChanged = computed(
 /** The languages with text A, which decides who is written to in which language. */
 const textLanguages = computed(() => languagesOf('a'))
 const missingVariants = computed(() =>
-  angle.value === '' ? [] : textLanguages.value.filter((language) => !languagesOf('b').includes(language)),
+  angle.value === '' || !proposal.value
+    ? []
+    : findMissingVariants(proposal.value.audience, proposal.value.language, textLanguages.value, languagesOf('b')),
 )
 const readiness = computed(() =>
   findReadiness({
@@ -557,7 +559,6 @@ function mayDiscardEdits(): boolean {
             @write="writeText"
             @addVariant="addVariant"
             @removeVariant="removeVariant"
-            :mainLanguage="proposal?.language ?? ''"
             :neededLanguages="neededLanguages"
             :paused="openInEditor"
           >

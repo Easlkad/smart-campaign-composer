@@ -32,8 +32,6 @@ const props = defineProps<{
   angle: Angle | ''
   /** Undefined until they are loaded. */
   trustedSites?: string[]
-  /** The one language that cannot be taken away. */
-  mainLanguage: string
   /** The languages that somebody in the audience gets a text in. */
   neededLanguages: string[]
   /** A proposal is open in here, and everything around it has to wait. */
@@ -116,8 +114,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
     <div v-if="current.phase === 'empty'" class="missing">
       <p :inert="paused">{{ title }} henüz yok.</p>
       <p v-if="unread && !locked">
-        Bu kitlede bu metni alacak, izni olan kimse yok, bu yüzden yazdırılmaz.
-        {{ current.language === mainLanguage ? 'Onaya göndermek için B’yi kaldırın.' : 'Onaya göndermek için bu dili “Mesaj dilleri”nden çıkarın.' }}
+        Bu kitlede bu metni alacak, izni olan kimse yok. Bu yüzden yazdırılmaz.
       </p>
       <p v-else-if="needsOriginal">Önce aynı dildeki A metnini yazdırın. B metni ondan sonra kendiliğinden yazılır.</p>
       <button v-else-if="!locked" type="button" :inert="paused" :disabled="writing || !mayWrite" @click="emit('write', current.language, current.variant)">
