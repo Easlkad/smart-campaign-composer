@@ -137,7 +137,7 @@ const status = computed(() => explanations[props.readiness])
     </div>
     <div v-if="gaps.length > 0" class="notice notice-warning gaps">
       <p>Brief’in şu kısmı tam karşılanamadı:</p>
-      <GapList :gaps="gaps" :rule="rule" />
+      <GapList :gaps="gaps" :rule="rule" short />
       <label>
         <input v-model="gapsAccepted" type="checkbox" />
         Bunu gördüm, bu kitleye gönderilmesini kabul ediyorum.

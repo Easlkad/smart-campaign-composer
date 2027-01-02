@@ -4,8 +4,8 @@ import { onUnmounted, watch } from 'vue'
 
 import { dismissals } from '../notices/dismissals.ts'
 
-// For notices that only inform. One that blocks the approval or needs a
-// decision must never be closable.
+// For notices that only inform, which is why they are quieter than others. One
+// that blocks the approval or needs a decision must never be closable.
 const props = defineProps<{
   /** See noticeId.ts. */
   id: string
