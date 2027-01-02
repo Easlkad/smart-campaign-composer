@@ -283,7 +283,7 @@ function mayDiscardEdits(): boolean {
 
           <p v-if="id === undefined" class="intro">Kime ne söylemek istediğinizi yazın, hedef kitleyi birlikte kontrol edelim.</p>
 
-          <ClosableNotice v-if="info?.llm === 'mock'" id="mock" tone="info">
+          <ClosableNotice v-if="info?.llm === 'mock' && !locked" id="mock" tone="info">
             Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe ve İngilizce kalıp anlaşılıyor. Brief kutusunun altındaki örneklerle başlayabilirsiniz.
           </ClosableNotice>
 
