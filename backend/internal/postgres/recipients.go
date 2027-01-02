@@ -21,11 +21,11 @@ func saveRecipients(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) 
 		return err
 	}
 
-	args = append(args, approved.ID, partSize, approved.TextLanguages(), approved.Language)
+	args = append(args, approved.ID, partSize, approved.TextLanguages(), approved.Language, approved.UnpairedLanguages())
 	places := len(args)
 	variant := "'a'"
 	if approved.AngleB != "" {
-		variant = variantOf(places - 3)
+		variant = variantOf(places - 4)
 	}
 	query := fmt.Sprintf(`
 		WITH recipients AS (
@@ -42,11 +42,14 @@ func saveRecipients(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) 
 			FROM numbered GROUP BY channel, language, variant, position
 			RETURNING language, size
 		)
-		SELECT coalesce(sum(size), 0), coalesce(sum(size) FILTER (WHERE language <> ALL ($%[3]d)), 0) FROM saved`,
-		places-3, places-2, places-1, textLanguage(places-1, places), filter, variant)
+		SELECT coalesce(sum(size), 0), coalesce(sum(size) FILTER (WHERE language <> ALL ($%[3]d)), 0),
+			coalesce(array_agg(DISTINCT language) FILTER (WHERE language = ANY ($%[7]d)), '{}')
+		FROM saved`,
+		places-4, places-3, places-2, textLanguage(places-2, places-1), filter, variant, places)
 
 	var recipients, withoutText int
-	if err := tx.QueryRow(ctx, query, args...).Scan(&recipients, &withoutText); err != nil {
+	var withoutB []string
+	if err := tx.QueryRow(ctx, query, args...).Scan(&recipients, &withoutText, &withoutB); err != nil {
 		return fmt.Errorf("save recipients: %w", err)
 	}
 	if recipients == 0 {
@@ -55,6 +58,9 @@ func saveRecipients(ctx context.Context, tx pgx.Tx, approved campaign.Campaign) 
 	if withoutText > 0 {
 		// Somebody has joined the audience since the service checked it.
 		return &campaign.MissingTextsError{Languages: []string{approved.Language}}
+	}
+	if len(withoutB) > 0 {
+		return &campaign.MissingVariantError{Languages: withoutB} // Half of them would get an empty message.
 	}
 	return nil
 }

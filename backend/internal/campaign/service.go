@@ -219,6 +219,15 @@ func (s *Service) RequestApproval(ctx context.Context, id string, by account.Use
 	if err := saved.checkPurpose(); err != nil {
 		return Campaign{}, err
 	}
+	if len(saved.UnpairedLanguages()) > 0 { // Counting a large audience takes long.
+		audience, err := s.audience.CountAudience(ctx, saved.Rule)
+		if err != nil {
+			return Campaign{}, err
+		}
+		if missing := saved.findMissingVariants(audience); len(missing) > 0 {
+			return Campaign{}, &MissingVariantError{Languages: missing}
+		}
+	}
 	if err := s.checkContent(ctx, saved); err != nil {
 		return Campaign{}, err
 	}
@@ -265,6 +274,9 @@ func (s *Service) Approve(ctx context.Context, id string, by account.User, appro
 	if missing := saved.findMissingTexts(audience, approval.FallbacksAccepted); len(missing) > 0 {
 		return Campaign{}, &MissingTextsError{Languages: missing}
 	}
+	if missing := saved.findMissingVariants(audience); len(missing) > 0 {
+		return Campaign{}, &MissingVariantError{Languages: missing}
+	}
 	if err := s.checkContent(ctx, saved); err != nil {
 		return Campaign{}, err
 	}
@@ -283,9 +295,6 @@ func (c Campaign) checkPurpose() error {
 }
 
 func (s *Service) checkContent(ctx context.Context, saved Campaign) error {
-	if missing := saved.findMissingVariants(); len(missing) > 0 {
-		return &MissingVariantError{Languages: missing}
-	}
 	if outdated := saved.findOutdatedTexts(); len(outdated) > 0 {
 		return &OutdatedTextsError{Texts: outdated}
 	}

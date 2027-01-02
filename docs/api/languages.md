@@ -64,6 +64,12 @@ Her dil ve her A/B metni ayrı bir Claude çağrısıdır: 3 dil ve A/B, 6 çağ
 ## Onay
 Kural aynıdır, yalnızca "gereken dil" artık kampanyanın seçtiği dildir. Seçilmiş ama metni olmayan dil `missing_texts` verir ve `fallbacks_accepted` ister. Seçilmemiş dil ayrıca onay istemez, onay ekranı kaç kişinin ana dilde mesaj alacağını gösterir.
 
+**A/B testinde B metni** yalnızca birinin gerçekten mesaj alacağı dillerde gerekir. Kural değişip bir dilin okuru kalmadıysa o dildeki A metni B'siz de onayı ve onay talebini engellemez. Arayüz aynı hesabı şöyle yapar:
+1. Kitlenin `sms + email > 0` olan her satırı için: `language` dilinde A metni varsa o dil, yoksa ana dil.
+2. Çıkan dillerden B metni olmayanlar eksiktir (`missing_variant`, `details`: diller).
+
+Ana dili konuşan kimse kalmasa da, metni olmayan bir dili konuşanlar veya dili bilinmeyenler ana dildeki metni alıyorsa ana dilde B gerekir. Onay sırasında kitleye böyle bir dilden biri girerse onay aynı hatayla geri alınır.
+
 ## Hatalar
 
 | Durum | `code` | Ne zaman |

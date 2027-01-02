@@ -46,7 +46,8 @@ func (e *MissingTextsError) Error() string {
 	return "texts are missing for these languages: " + strings.Join(e.Languages, ", ")
 }
 
-// MissingVariantError says that the A/B test has no text B in some languages.
+// MissingVariantError says that the A/B test has no text B in some of the
+// languages that recipients are written to in.
 // Nobody can accept that: the test would compare languages, not texts.
 type MissingVariantError struct{ Languages []string }
 
@@ -136,13 +137,24 @@ func (c Campaign) languagesOf(variant content.Variant) []string {
 	return languages
 }
 
-// findMissingVariants lists the languages that have only text A in an A/B test.
-func (c Campaign) findMissingVariants() []string {
+// UnpairedLanguages lists the languages that have only text A in an A/B test.
+func (c Campaign) UnpairedLanguages() []string {
 	if c.AngleB == "" {
 		return nil
 	}
 	written := c.languagesOf(content.B)
 	return slices.DeleteFunc(c.TextLanguages(), func(language string) bool { return slices.Contains(written, language) })
+}
+
+// findMissingVariants leaves out the unpaired texts that nobody gets. The main
+// text is also for everybody whose own language has none.
+func (c Campaign) findMissingVariants(audience segment.Audience) []string {
+	available := c.TextLanguages()
+	return slices.DeleteFunc(c.UnpairedLanguages(), func(unpaired string) bool {
+		return !slices.ContainsFunc(audience.Languages, func(group segment.LanguageAudience) bool {
+			return group.Reachable() && content.LanguageFor(group.Language, c.Language, available) == unpaired
+		})
+	})
 }
 
 // findMissingTexts lists the languages that a recipient needs. The main one
