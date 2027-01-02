@@ -49,7 +49,12 @@ type ShopperItem struct {
 
 func LoadShoppers() ([]Shopper, error) { return loadCases[Shopper](shoppers) }
 
+// mayBeQueued says what the shopper wants at the moment of the approval.
+func (s Shopper) mayBeQueued(channel delivery.Channel) bool {
+	return s.Consents[channel] && !s.Deleted
+}
+
 // mayReceive says what the shopper wants at the moment of sending.
 func (s Shopper) mayReceive(channel delivery.Channel) bool {
-	return s.Consents[channel] && !s.Deleted && !slices.Contains(s.Withdraws, channel)
+	return s.mayBeQueued(channel) && !slices.Contains(s.Withdraws, channel)
 }

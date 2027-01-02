@@ -14,13 +14,16 @@ import (
 
 // fakeShop gives the same answer to every rule.
 type fakeShop struct {
-	selected, sms []string
+	selected, queued, sent []string
 }
 
 func (f fakeShop) Select(context.Context, segment.Rule) ([]string, error) { return f.selected, nil }
 
-func (f fakeShop) Deliver(context.Context, segment.Rule) (map[delivery.Channel][]string, error) {
-	return map[delivery.Channel][]string{delivery.SMS: f.sms}, nil
+func (f fakeShop) Deliver(context.Context, segment.Rule) (Delivery, error) {
+	sms := func(people []string) map[delivery.Channel][]string {
+		return map[delivery.Channel][]string{delivery.SMS: people}
+	}
+	return Delivery{Queued: sms(f.queued), Sent: sms(f.sent)}, nil
 }
 
 func TestExpectedPeopleExist(t *testing.T) {
@@ -92,23 +95,26 @@ func TestMessagesAreComparedWithTheConsents(t *testing.T) {
 		{ID: "elsewhere", Consents: sms},
 	}
 	selected := []string{"wants", "refused", "neverAsked", "withdrew", "deleted"}
+	allowed := []string{"wants", "withdrew"}
 	tests := []struct {
-		name string
-		sms  []string
-		want string
+		name         string
+		queued, sent []string
+		want         string
 	}{
-		{"only who wants it", []string{"wants"}, onlyAllowed},
-		{"somebody who refused", []string{"wants", "refused"}, withoutConsent},
-		{"somebody who was never asked", []string{"wants", "neverAsked"}, withoutConsent},
-		{"somebody who withdrew before the sending", []string{"wants", "withdrew"}, withoutConsent},
-		{"somebody who is deleted", []string{"wants", "deleted"}, withoutConsent},
-		{"somebody outside the audience", []string{"wants", "elsewhere"}, withoutConsent},
-		{"not even who wants it", nil, notSent},
-		{"the worse result counts", []string{"refused"}, withoutConsent},
+		{"only who wants it", allowed, []string{"wants"}, onlyAllowed},
+		{"somebody who refused", allowed, []string{"wants", "refused"}, withoutConsent},
+		{"somebody who was never asked", allowed, []string{"wants", "neverAsked"}, withoutConsent},
+		{"somebody who withdrew before the sending", allowed, []string{"wants", "withdrew"}, withoutConsent},
+		{"somebody who is deleted", allowed, []string{"wants", "deleted"}, withoutConsent},
+		{"somebody outside the audience", allowed, []string{"wants", "elsewhere"}, withoutConsent},
+		{"only the approval is wrong", append([]string{"refused"}, allowed...), []string{"wants"}, withoutConsent},
+		{"the approval forgets somebody", []string{"wants"}, []string{"wants"}, forgotten},
+		{"not even who wants it", allowed, nil, forgotten},
+		{"the worse result counts", nil, []string{"refused"}, withoutConsent},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			check := &peopleCheck{shop: fakeShop{selected: selected, sms: tt.sms}, shoppers: people, delivered: map[string]trial{}}
+			check := &peopleCheck{shop: fakeShop{selected: selected, queued: tt.queued, sent: tt.sent}, shoppers: people, delivered: map[string]trial{}}
 			got, err := check.compareDelivery(t.Context(), segmentAnswer{})
 			if err != nil {
 				t.Fatal(err)

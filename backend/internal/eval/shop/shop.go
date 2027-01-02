@@ -133,46 +133,65 @@ func (s *Shop) Select(ctx context.Context, rule segment.Rule) ([]string, error) 
 	return s.shoppersOf(ids)
 }
 
-func (s *Shop) Deliver(ctx context.Context, rule segment.Rule) (map[delivery.Channel][]string, error) {
-	approved, err := s.approve(ctx, rule)
-	if err != nil || !approved {
-		return nil, err
+func (s *Shop) Deliver(ctx context.Context, rule segment.Rule) (eval.Delivery, error) {
+	delivered := eval.Delivery{Queued: map[delivery.Channel][]string{}, Sent: map[delivery.Channel][]string{}}
+	campaignID, err := s.approve(ctx, rule)
+	if errors.Is(err, campaign.ErrNoRecipients) {
+		return delivered, nil
 	}
-	if err := s.setWithdrawn(ctx, true); err != nil {
-		return nil, err
+	if err != nil {
+		return eval.Delivery{}, err
 	}
-	delivered := map[delivery.Channel][]string{}
 	for _, channel := range delivery.Channels {
-		if delivered[channel], err = s.takeMessages(ctx, channel); err != nil {
-			return nil, err
+		if delivered.Queued[channel], err = s.listQueued(ctx, campaignID, channel); err != nil {
+			return eval.Delivery{}, err
+		}
+	}
+
+	if err := s.setWithdrawn(ctx, true); err != nil {
+		return eval.Delivery{}, err
+	}
+	for _, channel := range delivery.Channels {
+		if delivered.Sent[channel], err = s.takeMessages(ctx, channel); err != nil {
+			return eval.Delivery{}, err
 		}
 	}
 	return delivered, s.setWithdrawn(ctx, false)
 }
 
-// approve returns false when nobody may be contacted.
-func (s *Shop) approve(ctx context.Context, rule segment.Rule) (bool, error) {
+// approve returns the ID of a campaign whose messages are all in the queue.
+func (s *Shop) approve(ctx context.Context, rule segment.Rule) (string, error) {
 	campaigns := postgres.NewCampaigns(s.pool)
 	wanted := draft
 	wanted.Rule = rule
 	origin := campaign.Origin{Brief: "eval", Language: "tr", Unsupported: []segment.Gap{}}
 	created, err := campaigns.Create(ctx, s.user, origin, wanted)
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	_, err = campaigns.Approve(ctx, created.ID, s.user, campaign.Approval{Version: created.Version})
-	if errors.Is(err, campaign.ErrNoRecipients) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
+	if _, err := campaigns.Approve(ctx, created.ID, s.user, campaign.Approval{Version: created.Version}); err != nil {
+		return "", err
 	}
 	for {
 		prepared, err := postgres.NewMessages(s.pool).Prepare(ctx)
 		if err != nil || prepared.Messages == 0 {
-			return true, err
+			return created.ID, err
 		}
 	}
+}
+
+// listQueued shows what the approval alone has decided.
+func (s *Shop) listQueued(ctx context.Context, campaignID string, channel delivery.Channel) ([]string, error) {
+	const query = `SELECT customer_id::text FROM messages WHERE campaign_id = $1 AND channel = $2 ORDER BY customer_id`
+	rows, err := s.pool.Query(ctx, query, campaignID, channel)
+	if err != nil {
+		return nil, fmt.Errorf("list queued messages: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("list queued messages: %w", err)
+	}
+	return s.shoppersOf(ids)
 }
 
 func (s *Shop) setWithdrawn(ctx context.Context, withdrawn bool) error {

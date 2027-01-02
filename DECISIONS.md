@@ -1219,7 +1219,7 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 
 **Karar:** Kural karşılaştırmasının (#21) yanına iki ölçü eklendi. 115 sabit müşteri gerçek bir Postgres'e yazılır, modelin her kuralı uygulamanın kendi sorgusuyla çalıştırılır.
 - **Kişiler:** brief'e kimlerin girdiği önceden bellidir. Rapor eksik ve fazla müşterileri numarasıyla yazar.
-- **İzin:** her kural için kampanya onaylanır, bazı müşteriler onaydan sonra iznini geri çeker, sonra worker'ın alacağı mesajlara bakılır. İzni olmayan birine tek mesaj bile hatadır.
+- **İzin:** her kural için kampanya onaylanır, önce kuyruğa kimlerin girdiğine bakılır. Sonra bazı müşteriler iznini geri çeker ve worker'ın alacağı mesajlara bakılır. İki an ayrı ölçülür, yoksa gönderim öncesi kontrol onaydaki bir hatayı gizlerdi. İzni olmayan birine tek mesaj bile hatadır.
 
 **Neden ikisi birden:** Kural karşılaştırması eşdeğer bir kuralı (`min 0, max 7`) yanlış sayar. Kişi karşılaştırması ise uyarının eksik olduğunu göremez. Kişiler ayrıca hatanın büyüklüğünü söyler: 1 fazla kişi ile herkese göndermek aynı şey değildir.
 
@@ -1237,4 +1237,3 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Eval artık Postgres ister. Kendi veritabanını açar ve bitince siler, uygulamanın verisine dokunmaz.
 - Kabul edilen cevapları farklı kişiler seçen 13 brief'te kişi karşılaştırması yoktur.
 - Bir günlük dönem farkını (30 yerine 31) müşteriler fark etmez; bunu kural karşılaştırması yakalar.
-- İzin ölçüsü gönderimden önceki son duruma bakar. Onay anındaki kontrol bozulsa son kontrol mesajı durdurur ve bu rapor temiz görünür; onu ayrı testler denetler.

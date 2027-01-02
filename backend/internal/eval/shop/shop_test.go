@@ -136,12 +136,12 @@ func TestNobodyWithoutConsentGetsAMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, people, _ := strings.Cut(report.String(), "\nPEOPLE\n")
-	for _, bad := range []string{"wrong_", "without_consent", "not_sent", "no_answer"} {
+	for _, bad := range []string{"wrong_", "without_consent", "forgotten", "no_answer"} {
 		if strings.Contains(people, bad) {
 			t.Errorf("the report contains %q:\n%s", bad, people)
 		}
 	}
-	if !strings.Contains(people, "people in total: 0 missing, 0 extra") || strings.Contains(people, "messages: 0\n") {
+	if !strings.Contains(people, "people in total: 0 missing, 0 extra") || strings.Contains(people, "sent: 0\n") {
 		t.Errorf("got %s", people)
 	}
 }

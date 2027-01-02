@@ -19,8 +19,15 @@ type Shop interface {
 	// Select returns the IDs of the shoppers in the audience.
 	Select(ctx context.Context, rule segment.Rule) ([]string, error)
 	// Deliver approves a campaign for the rule, lets the shoppers withdraw
-	// their consents, and returns who would get a message after that.
-	Deliver(ctx context.Context, rule segment.Rule) (map[delivery.Channel][]string, error)
+	// their consents, and takes the messages like a worker.
+	Deliver(ctx context.Context, rule segment.Rule) (Delivery, error)
+}
+
+// Delivery has the shoppers at both moments when the consent is checked. The
+// second check would hide that the first one is broken.
+type Delivery struct {
+	Queued map[delivery.Channel][]string `json:"queued"`
+	Sent   map[delivery.Channel][]string `json:"sent"`
 }
 
 // Results of comparing people.
@@ -31,7 +38,7 @@ const (
 
 	onlyAllowed    = "only_allowed"
 	withoutConsent = "without_consent"
-	notSent        = "not_sent" // Somebody who wants the message does not get it.
+	forgotten      = "forgotten" // Somebody who wants the message does not get it.
 )
 
 // segmentAnswer is what the model made of a brief.
@@ -50,7 +57,7 @@ type peopleCheck struct {
 	// brief are the same.
 	delivered map[string]trial
 
-	missing, extra, messages int
+	missing, extra, queued, sent int
 }
 
 func newPeopleCheck(shop Shop) (*peopleCheck, error) {
@@ -130,25 +137,38 @@ func (p *peopleCheck) tryDelivery(ctx context.Context, rule segment.Rule) (trial
 
 	t := trial{result: onlyAllowed, passed: true, answer: delivered}
 	for _, channel := range delivery.Channels {
-		var wanted []string
-		for _, shopper := range p.shoppers {
-			if shopper.mayReceive(channel) && slices.Contains(selected, shopper.ID) {
-				wanted = append(wanted, shopper.ID)
-			}
-		}
-		p.messages += len(delivered[channel])
-		if unwanted := without(delivered[channel], wanted); len(unwanted) > 0 {
-			t.result, t.passed = withoutConsent, false
-			t.faults = append(t.faults, describe(string(channel)+" without consent", unwanted)...)
-		}
-		if forgotten := without(wanted, delivered[channel]); len(forgotten) > 0 {
-			if t.passed {
-				t.result, t.passed = notSent, false
-			}
-			t.faults = append(t.faults, describe(string(channel)+" not sent", forgotten)...)
-		}
+		p.queued += len(delivered.Queued[channel])
+		p.sent += len(delivered.Sent[channel])
+		mayBeQueued := p.whoWants(selected, func(s Shopper) bool { return s.mayBeQueued(channel) })
+		mayReceive := p.whoWants(selected, func(s Shopper) bool { return s.mayReceive(channel) })
+		t.compareConsents(string(channel)+" queued", delivered.Queued[channel], mayBeQueued)
+		t.compareConsents(string(channel)+" sent", delivered.Sent[channel], mayReceive)
 	}
 	return t, nil
+}
+
+func (p *peopleCheck) whoWants(selected []string, wants func(Shopper) bool) []string {
+	var wanted []string
+	for _, shopper := range p.shoppers {
+		if wants(shopper) && slices.Contains(selected, shopper.ID) {
+			wanted = append(wanted, shopper.ID)
+		}
+	}
+	return wanted
+}
+
+// compareConsents keeps the worst result: a message without consent.
+func (t *trial) compareConsents(moment string, actual, wanted []string) {
+	if unwanted := without(actual, wanted); len(unwanted) > 0 {
+		t.result, t.passed = withoutConsent, false
+		t.faults = append(t.faults, describe(moment+" without consent", unwanted)...)
+	}
+	if missed := without(wanted, actual); len(missed) > 0 {
+		if t.passed {
+			t.result, t.passed = forgotten, false
+		}
+		t.faults = append(t.faults, describe(moment+" too few", missed)...)
+	}
 }
 
 // writePeople compares the people of every answer. The database is asked about
@@ -185,7 +205,7 @@ func writePeople(ctx context.Context, output io.Writer, shop Shop, answers []seg
 	writeSummary(output, "PEOPLE", audiences)
 	fmt.Fprintf(output, "people in total: %d missing, %d extra\n", check.missing, check.extra)
 	writeSummary(output, "CONSENT", deliveries)
-	fmt.Fprintf(output, "different rules: %d, messages: %d\n", len(check.delivered), check.messages)
+	fmt.Fprintf(output, "different rules: %d, messages queued: %d, sent: %d\n", len(check.delivered), check.queued, check.sent)
 	return nil
 }
 
