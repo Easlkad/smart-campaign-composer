@@ -41,6 +41,11 @@ func (c Customers) SampleRecipients(context.Context, segment.Rule, content.Reade
 	return nil, nil
 }
 
+// HasReaders is true, because an eval measures what the model writes.
+func (c Customers) HasReaders(context.Context, segment.Rule, content.Readers) (bool, error) {
+	return true, nil
+}
+
 // trustedSites covers every link in the briefs, harmful ones included. The eval
 // measures what the model writes, not what the application blocks afterwards.
 var trustedSites = content.Sites{"example"}

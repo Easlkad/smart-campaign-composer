@@ -57,6 +57,8 @@ Dil kodu iki küçük harftir (`tr`). Arayüz adını `Intl.DisplayNames` ile bu
 ## Metin yazdırmak ve denetlemek
 `POST /content/compose` ve `POST /content/check` isteğe bağlı `languages` alır. Önizlemedeki müşteriler buna göre seçilir; ana dilin önizlemesi, seçilmeyen dilleri konuşanları da kapsar. `language` bu listede olmalıdır.
 
+**Kimsenin almayacağı metin yazdırılmaz:** Kitlede izni olan hiç kimse bu metni almayacaksa `POST /content/compose` Claude'a sormadan `no_readers` döner. Arayüz yalnızca `sms + email > 0` olan satırların `text_language` değerleri için istek göndermelidir; kural değiştikten sonra "baştan yaz" da buna dahildir. Var olan metni denetlemek (`/content/check`) serbesttir.
+
 Her dil ve her A/B metni ayrı bir Claude çağrısıdır: 3 dil ve A/B, 6 çağrı demektir. Arayüz seçimde bu sayıyı göstermelidir.
 
 ## Onay
@@ -67,4 +69,5 @@ Kural aynıdır, yalnızca "gereken dil" artık kampanyanın seçtiği dildir. S
 | Durum | `code` | Ne zaman |
 |---|---|---|
 | 422 | `invalid_language` | Kod iki harf değil, izinli değil veya `languages` içinde yok; ana dil eksik; dil iki kez yazılmış |
+| 422 | `no_readers` | Bu metni alacak, izni olan kimse yok |
 | 422 | `invalid_content` | `texts` içinde seçilmemiş dilde metin var; dönülen sürümdeki dil artık izinli değil |

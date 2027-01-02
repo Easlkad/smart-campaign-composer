@@ -42,6 +42,10 @@ func (contentStore) LongestValues(context.Context, segment.Rule) (content.Recipi
 	return content.Recipient{FirstName: "Abdurrahman", LastName: "Yılmaz", City: "İstanbul"}, nil
 }
 
+func (contentStore) HasReaders(context.Context, segment.Rule, content.Readers) (bool, error) {
+	return true, nil
+}
+
 func (contentStore) SampleRecipients(context.Context, segment.Rule, content.Readers, int) ([]content.Recipient, error) {
 	return []content.Recipient{
 		{FirstName: "Abdurrahman", LastName: "Yılmaz", City: "İstanbul"},
@@ -317,6 +321,30 @@ func TestSamplesDependOnTheChosenLanguages(t *testing.T) {
 		_, err := composer.Check(t.Context(), task, content.Content{})
 		if !slices.Equal(asked.Languages, tt.want) || errors.Is(err, ErrInvalidLanguages) != (tt.want == nil) {
 			t.Errorf("%s of %q: asked for %q, error %v", tt.language, tt.chosen, asked.Languages, err)
+		}
+	}
+}
+
+// unreadStore has nobody who would get the English text.
+type unreadStore struct{ contentStore }
+
+func (unreadStore) HasReaders(_ context.Context, _ segment.Rule, readers content.Readers) (bool, error) {
+	return readers.Language != "en", nil
+}
+
+func TestNothingIsWrittenThatNobodyWouldGet(t *testing.T) {
+	for language, want := range map[string]error{"tr": nil, "en": ErrNoReaders} {
+		model := &writingModel{answer: toJSON(t, content.Content{SMS: "a"}), pieceSize: 10}
+		composer := NewContentComposer(model, unreadStore{}, nil, content.Languages{"tr", "en"})
+		task := Task{Brief: "brief", Readers: content.Readers{Language: language, MainLanguage: "tr"}}
+		if _, err := composer.Compose(t.Context(), task, ignoreProgress); !errors.Is(err, want) {
+			t.Errorf("%s: got error %v, want %v", language, err, want)
+		}
+		if asked := model.request.Brief != ""; asked != (want == nil) {
+			t.Errorf("%s: the model was asked: %t", language, asked)
+		}
+		if _, err := composer.Check(t.Context(), task, content.Content{}); err != nil {
+			t.Errorf("%s: a finished text cannot be checked: %v", language, err)
 		}
 	}
 }

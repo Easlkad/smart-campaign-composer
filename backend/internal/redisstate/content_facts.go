@@ -61,13 +61,27 @@ func (f *ContentFacts) LongestValues(ctx context.Context, rule segment.Rule) (co
 func (f *ContentFacts) SampleRecipients(
 	ctx context.Context, rule segment.Rule, readers content.Readers, limit int,
 ) ([]content.Recipient, error) {
-	key, err := ruleKey(fmt.Sprintf("samples:%s:%s:%s:%d", readers.Language, readers.MainLanguage, strings.Join(readers.Languages, ","), limit), rule)
+	key, err := ruleKey(fmt.Sprintf("samples:%s:%d", readersKey(readers), limit), rule)
 	if err != nil {
 		return nil, err
 	}
 	return remember(ctx, f, key, func(ctx context.Context) ([]content.Recipient, error) {
 		return f.source.SampleRecipients(ctx, rule, readers, limit)
 	})
+}
+
+func (f *ContentFacts) HasReaders(ctx context.Context, rule segment.Rule, readers content.Readers) (bool, error) {
+	key, err := ruleKey("readers:"+readersKey(readers), rule)
+	if err != nil {
+		return false, err
+	}
+	return remember(ctx, f, key, func(ctx context.Context) (bool, error) {
+		return f.source.HasReaders(ctx, rule, readers)
+	})
+}
+
+func readersKey(readers content.Readers) string {
+	return readers.Language + ":" + readers.MainLanguage + ":" + strings.Join(readers.Languages, ",")
 }
 
 // ForgetCustomers makes every api process read the customers again. Call it

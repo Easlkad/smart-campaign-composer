@@ -100,6 +100,8 @@ func describeError(err error) (int, apiError) {
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_angle", Message: compose.ErrInvalidAngle.Error()}
 	case errors.Is(err, compose.ErrInvalidLanguage) && !errors.Is(err, compose.ErrUnusableAnswer):
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_language", Message: compose.ErrInvalidLanguage.Error()}
+	case errors.Is(err, compose.ErrNoReaders):
+		return http.StatusUnprocessableEntity, apiError{Code: "no_readers", Message: compose.ErrNoReaders.Error()}
 	case errors.Is(err, compose.ErrInvalidInstruction):
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_instruction", Message: compose.ErrInvalidInstruction.Error()}
 	case errors.Is(err, compose.ErrInvalidLanguages):

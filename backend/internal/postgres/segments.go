@@ -171,6 +171,26 @@ func (s *Segments) SampleRecipients(
 	return samples, nil
 }
 
+// HasReaders stops at the first customer it finds. It expects a validated rule.
+func (s *Segments) HasReaders(ctx context.Context, rule segment.Rule, readers content.Readers) (bool, error) {
+	filter, args, err := buildSegmentFilter(rule, time.Now())
+	if err != nil {
+		return false, err
+	}
+	args = append(args, readers.Languages, readers.MainLanguage, readers.Language)
+	places := len(args)
+	query := fmt.Sprintf(`SELECT EXISTS (
+		SELECT FROM customers c WHERE (%s) AND %s = $%d
+			AND EXISTS (SELECT FROM channel_consents WHERE customer_id = c.id AND granted)
+	)`, filter, textLanguage(places-2, places-1), places)
+
+	var exists bool
+	if err := s.pool.QueryRow(ctx, query, args...).Scan(&exists); err != nil {
+		return false, fmt.Errorf("look for readers: %w", err)
+	}
+	return exists, nil
+}
+
 // textLanguage is content.LanguageFor as SQL, for the customer c. The places
 // are those of the available languages and of the main language.
 func textLanguage(available, mainLanguage int) string {

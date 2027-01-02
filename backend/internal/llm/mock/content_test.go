@@ -14,6 +14,10 @@ import (
 
 type contentStore struct{ fixedVocabulary }
 
+func (contentStore) HasReaders(context.Context, segment.Rule, content.Readers) (bool, error) {
+	return true, nil
+}
+
 func (contentStore) SampleRecipients(context.Context, segment.Rule, content.Readers, int) ([]content.Recipient, error) {
 	return nil, nil
 }

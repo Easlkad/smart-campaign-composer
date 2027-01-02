@@ -14,7 +14,10 @@ import (
 	"smart-campaign-composer/internal/validation"
 )
 
-var ErrInvalidAngle = errors.New("the angle of an alternative text is unknown")
+var (
+	ErrInvalidAngle = errors.New("the angle of an alternative text is unknown")
+	ErrNoReaders    = errors.New("nobody who may be contacted would get this text")
+)
 
 // ContentRequest is everything the model may know. It never contains customer
 // data. The rule is needed beside the brief, because the marketer may have
@@ -75,6 +78,8 @@ type ContentStore interface {
 	// SampleRecipients returns a few readers, the one with the longest values
 	// first.
 	SampleRecipients(ctx context.Context, rule segment.Rule, readers content.Readers, limit int) ([]content.Recipient, error)
+	// HasReaders is true when somebody would get the text who may be contacted.
+	HasReaders(ctx context.Context, rule segment.Rule, readers content.Readers) (bool, error)
 }
 
 // Task describes one text of a campaign.
@@ -168,6 +173,9 @@ func (c *ContentComposer) Compose(
 	if err != nil {
 		return ContentDraft{}, err
 	}
+	if err := c.confirmReaders(ctx, task); err != nil {
+		return ContentDraft{}, err
+	}
 	// The final text is checked more exactly, so its length may be smaller than
 	// the last one reported here.
 	longest, err := LongestValuesFor(ctx, c.store, task.Rule)
@@ -214,13 +222,9 @@ func (c *ContentComposer) Check(ctx context.Context, task Task, edited content.C
 
 // findSamples checks the task and returns a few of its readers.
 func (c *ContentComposer) findSamples(ctx context.Context, task Task) ([]content.Recipient, error) {
-	readers := task.Readers
-	var err error
-	if readers.Languages, err = ChooseLanguages(c.offered, readers.MainLanguage, readers.Languages); err != nil {
+	readers, err := c.completeReaders(task.Readers)
+	if err != nil {
 		return nil, err
-	}
-	if !slices.Contains(readers.Languages, readers.Language) {
-		return nil, ErrInvalidLanguages
 	}
 	vocabulary, err := c.store.Vocabulary(ctx)
 	if err != nil {
@@ -230,6 +234,31 @@ func (c *ContentComposer) findSamples(ctx context.Context, task Task) ([]content
 		return nil, err
 	}
 	return c.store.SampleRecipients(ctx, task.Rule, readers, maxPreviews)
+}
+
+func (c *ContentComposer) completeReaders(readers content.Readers) (content.Readers, error) {
+	var err error
+	if readers.Languages, err = ChooseLanguages(c.offered, readers.MainLanguage, readers.Languages); err != nil {
+		return content.Readers{}, err
+	}
+	if !slices.Contains(readers.Languages, readers.Language) {
+		return content.Readers{}, ErrInvalidLanguages
+	}
+	return readers, nil
+}
+
+// confirmReaders saves the call to the model for a text that nobody would get.
+// The browser asks only for the others, but it is not the one who pays.
+func (c *ContentComposer) confirmReaders(ctx context.Context, task Task) error {
+	readers, err := c.completeReaders(task.Readers)
+	if err != nil {
+		return err
+	}
+	needed, err := c.store.HasReaders(ctx, task.Rule, readers)
+	if err == nil && !needed {
+		return ErrNoReaders
+	}
+	return err
 }
 
 func decodeContent(answer []byte) (content.Content, error) {

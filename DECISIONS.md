@@ -1250,6 +1250,7 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 
 - **Seçim taslağın parçasıdır:** Sürümle saklanır, geçmişte görünür, değişmesi onay talebini düşürür.
 - **Öneri kitleden gelir:** Ana dil ve izni olan en az bir kişinin konuştuğu izinli diller. Kural sonradan değişirse seçim kendiliğinden değişmez.
+- **Gereksiz çağrıyı backend engeller:** Kitlede izni olan kimsenin almayacağı metin için Claude'a sorulmaz (`no_readers`). Arayüz zaten yalnızca gereken dilleri ister, ama ücret ona bırakılmaz. Sonuç, örnek müşteriler gibi kısa süre saklanır. Var olan metnin denetimi bundan etkilenmez.
 - **Ayardan çıkarılan dil** onu kullanan kampanyada kalır. Yoksa bir ayar değişikliği, kimsenin dokunmadığı bir taslağı onaylanamaz yapardı.
 - **Eski kampanyalar:** Yeni sütun boş eklenir, satırlar yazılmaz; boş olan "ana dil, tr, en" diye okunur. Davranışları değişmez, büyük tabloda kilit kısa sürer.
 

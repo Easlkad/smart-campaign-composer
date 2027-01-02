@@ -24,6 +24,10 @@ func (s twoAudiences) LongestValues(_ context.Context, rule segment.Rule) (conte
 	return content.Recipient{FirstName: "Derya"}, nil
 }
 
+func (twoAudiences) HasReaders(context.Context, segment.Rule, content.Readers) (bool, error) {
+	return true, nil
+}
+
 func (twoAudiences) SampleRecipients(context.Context, segment.Rule, content.Readers, int) ([]content.Recipient, error) {
 	return []content.Recipient{{FirstName: "Derya"}}, nil
 }

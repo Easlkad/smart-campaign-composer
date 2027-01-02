@@ -14,6 +14,7 @@ import (
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/delivery"
 	"smart-campaign-composer/internal/seed"
+	"smart-campaign-composer/internal/segment"
 )
 
 func TestEverybodyGetsTheTextOfTheirLanguage(t *testing.T) {
@@ -208,5 +209,32 @@ func TestACampaignFromBeforeTheChoiceKeepsItsLanguages(t *testing.T) {
 	history, err := campaigns.History(t.Context(), created.ID, campaign.HistoryRequest{}, 10)
 	if err != nil || history.Events[0].Changes.Languages || history.Events[0].Changes.Instructions {
 		t.Errorf("the history shows other languages: %+v, error %v", history.Events[0].Changes, err)
+	}
+}
+
+// The readers of a text are what the audience shows as its contactable people.
+func TestReadersMayBeContacted(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	segments := NewSegments(pool)
+	everybody := segment.Rule{Conditions: []segment.Condition{}}
+	has := func(language string, languages ...string) bool {
+		t.Helper()
+		found, err := segments.HasReaders(t.Context(), everybody, content.Readers{Language: language, MainLanguage: "tr", Languages: languages})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	// Bora is the only one who speaks English.
+	if !has("en", "tr", "en") || has("fr", "tr", "fr") {
+		t.Error("the readers do not depend on the language")
+	}
+	execute(t, pool, `UPDATE channel_consents SET granted = false WHERE customer_id IN (SELECT id FROM customers WHERE language = 'en')`)
+	if has("en", "tr", "en") {
+		t.Error("somebody without any consent counts as a reader")
+	}
+	execute(t, pool, `UPDATE customers SET language = 'en'`)
+	if has("tr", "tr", "en") || !has("tr", "tr") {
+		t.Error("the main text is for everybody whose language was not chosen, and only for them")
 	}
 }
