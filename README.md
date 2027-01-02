@@ -34,15 +34,15 @@ curl -N -b session.txt http://localhost:18081/content/compose \
   -d '{"brief":"Herkese %30 indirim duyur, samimi olsun","rule":{"conditions":[]},"language":"tr","main_language":"tr"}'
 ```
 
-- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe ve İngilizce kalıbı tanır, gerçek dil anlama yeteneği yoktur. Brief kutusunun altındaki 5 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
+- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe ve İngilizce brief kalıbı tanır, gerçek dil anlama yeteneği yoktur; metinleri altı dilde hazırdır, başka bir dil istenirse İngilizce yazar. Brief kutusunun altındaki 5 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
 - Gerçek Claude için `cp .env.example .env` yapıp `ANTHROPIC_API_KEY` değerini doldurun. Hangi modelin çalıştığını `GET /info` gösterir.
-- Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir. Bir kampanyanın baştan sona bir kez yazılması **en fazla 8 çağrıdır**, yani bir saate en az 25 kampanya sığar:
+- Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir. Bir kampanyanın baştan sona bir kez yazılması, varsayılan altı dilin hepsi seçilirse **en fazla 16 çağrıdır**, yani bir saate en az 12 kampanya sığar. İki dilde 6 çağrıdır:
 
   | | En fazla | Türkçe brief, iki dilli kitle |
   |---|---|---|
   | Hedef kitle (cevap geçersizse bir kez daha sorulur) | 2 | 1 |
-  | A metinleri (ana dil, Türkçe, İngilizce) | 3 | 2 |
-  | B metinleri (yalnızca A/B testinde) | 3 | 2 |
+  | A metinleri (seçilen her dil ve listede yoksa brief'in dili) | 7 | 2 |
+  | B metinleri (yalnızca A/B testinde) | 7 | 2 |
 
   "Mesajları baştan yaz" metin çağrılarını, brief'i yeniden çözdürmek hepsini tekrarlar; tekrar sayısının kampanya başına sınırı yoktur. Metin düzenlemek çağrı yapmaz. SDK'nın geçici hatalardaki kendi denemeleri bu sayıya girmez.
 - Portlar `.env` ile değiştirilebilir.
@@ -116,7 +116,7 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **Linkler:** Mesajlarda yalnızca `.env` içindeki `TRUSTED_SITES` adreslerine, `https://` ile link verilebilir (varsayılan `magaza.example`; alt siteler ayrıca yazılır). Başka bir link, `https://` eksiği veya linkin içinde müşteri bilgisi varsa kampanya onaylanamaz. Worker her mesajı göndermeden önce güncel listeye yeniden bakar ([#37](DECISIONS.md)).
 
-**Dil:** Mesajlar Türkçe ve İngilizce yazılır, ama yalnızca kitlede o dili konuşan biri varsa. Ana dil brief'in dilidir; dili bilinmeyen veya metni olmayan bir dil konuşan müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %15'i İngilizce, %1'i Almanca konuşur ([#30](DECISIONS.md)).
+**Dil:** Mesajlar `.env` içindeki `LANGUAGES` dillerinde yazılabilir (varsayılan Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, İtalyanca). Yeni dil eklemek için kod değişmez. Pazarlamacı her kampanyanın dillerini seçer; öneri, kitlede konuşulan dillerdir. Ana dil brief'in dilidir; dili bilinmeyen veya dili seçilmemiş müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %11'i İngilizce, %2'si Almanca, %1'er'i Fransızca, İspanyolca ve İtalyanca konuşur ([#57](DECISIONS.md)).
 
 **Müşteri silmek:** `docker compose run --rm --build delete-customer <müşteri-id>` kişisel verileri temizler ve izinleri geri çeker; satır, mesajlar ve istatistikler için kalır. Bekleyen mesajları gönderilmez, panelde "atlandı" görünür. Tekrarlamak zararsızdır ([#41](DECISIONS.md)).
 

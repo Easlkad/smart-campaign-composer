@@ -1237,3 +1237,26 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Eval artık Postgres ister. Kendi veritabanını açar ve bitince siler, uygulamanın verisine dokunmaz.
 - Kabul edilen cevapları farklı kişiler seçen 13 brief'te kişi karşılaştırması yoktur.
 - Bir günlük dönem farkını (30 yerine 31) müşteriler fark etmez; bunu kural karşılaştırması yakalar.
+
+## 57. Mesaj dilleri: izinli liste ayarda, seçim kampanyada
+
+**Karar:** İzinli diller kurulumun ayarıdır (`LANGUAGES`), pazarlamacı her kampanya için bunlardan seçer. Yeni dil eklemek kod değişikliği istemez ([sözleşme](docs/api/languages.md)). #30'daki "Türkçe ve İngilizce yazılır" kuralının yerine geçer; metnin dilinin mesaja yazılması ve eksik metnin onayda kabul edilmesi aynen kalır.
+
+| Alternatif | Neden seçilmedi |
+|---|---|
+| Kodda sabit liste | Her yeni dil bir sürüm demek |
+| Kitlede konuşulan her dilde yazmak | Birkaç kişilik diller de Claude çağrısı ve okunacak metin olur |
+| Her kampanyada serbest dil | Kimsenin denetleyemeyeceği bir dil seçilebilir |
+
+- **Seçim taslağın parçasıdır:** Sürümle saklanır, geçmişte görünür, değişmesi onay talebini düşürür.
+- **Öneri kitleden gelir:** Ana dil ve izni olan en az bir kişinin konuştuğu izinli diller. Kural sonradan değişirse seçim kendiliğinden değişmez.
+- **Ayardan çıkarılan dil** onu kullanan kampanyada kalır. Yoksa bir ayar değişikliği, kimsenin dokunmadığı bir taslağı onaylanamaz yapardı.
+- **Eski kampanyalar:** Yeni sütun boş eklenir, satırlar yazılmaz; boş olan "ana dil, tr, en" diye okunur. Davranışları değişmez, büyük tabloda kilit kısa sürer.
+
+**Bedeli ve sınırlar:**
+- Her dil, her A/B metni için ayrı bir Claude çağrısıdır: 6 dil ve A/B, 12 çağrı.
+- `languages` göndermeyen bir arayüz yeni kampanyada izinli dillerin hepsini seçmiş olur.
+- Brief'teki "mesajlar İngilizce olsun" isteği seçimi değiştirmez, eskisi gibi uyarı olarak gösterilir.
+- Sağdan sola yazılan diller denenmedi, şimdilik kapsam dışıdır.
+- Eval bir dilin doğru yazıldığını sık geçen kelimelerden anlar (`common_words.json`). Yeni dili ölçmek için oraya kelime, `content_cases.json`'a brief eklenir. Cümlelerin doğal olup olmadığını ölçmez.
+- Fransızca, İspanyolca ve İtalyanca metinler gerçek Claude ile henüz ölçülmedi.

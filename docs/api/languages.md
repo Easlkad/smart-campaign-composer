@@ -2,17 +2,17 @@
 
 Adresler API'ye göredir; tarayıcıda önlerine `/api` gelir. Hata biçimi ve oturum kuralları: [auth.md](auth.md).
 
-- **İzinli diller:** Kurulumun ayarıdır (`LANGUAGES=tr,en,de`). Yeni dil eklemek yalnızca bu ayarı değiştirmektir; backend'de ve arayüzde kod değişmez. Varsayılan `tr,en`, en fazla 10 dil.
+- **İzinli diller:** Kurulumun ayarıdır (`LANGUAGES=tr,en,de,fr,es,it`). Yeni dil eklemek yalnızca bu ayarı değiştirmektir; backend'de ve arayüzde kod değişmez. Varsayılan `tr,en,de,fr,es,it`, en fazla 10 dil.
 - **Ana dil:** Brief'in dili (`campaign.language`). İzinli listede olmasa da kampanyada her zaman vardır, çünkü kendi dilinde metni olmayan herkese o gider.
 - **Kampanyanın dilleri (`languages`):** Pazarlamacının bu kampanya için seçtikleri. Seçilmeyen dili konuşanlar ana dildeki metni alır.
 
-Dil kodu iki küçük harftir (`tr`). Arayüz adını `Intl.DisplayNames`, yazım yönünü metin alanında `dir="auto"` ile bulur; dillere özel liste tutmaz.
+Dil kodu iki küçük harftir (`tr`). Arayüz adını `Intl.DisplayNames` ile bulur; dillere özel liste tutmaz. Arapça gibi sağdan sola yazılan diller şimdilik kapsam dışıdır.
 
 ## İzinli diller
 `GET /info` cevabına eklenir:
 
 ```json
-"languages": ["tr", "en", "de"]
+"languages": ["tr", "en", "de", "fr", "es", "it"]
 ```
 
 ## Kampanyadaki seçim
