@@ -48,6 +48,19 @@ curl -N -b session.txt http://localhost:18081/content/compose \
 - Portlar `.env` ile değiştirilebilir.
 - Seed tarihleri ilk kurulum anına göredir. Veritabanı uzun süre beklediyse "son 30 gün" kitleleri küçülür; `docker compose down -v` sıfırlar.
 
+### Yeni sürüme geçmek
+Veritabanı, yeni API açılmadan önce yükseltilir. Eski API o sırada çalışıyorsa yaptığı işlemler kampanya geçmişine yazılmaz, eski worker'ların bitirdiği kampanyaların bitiş zamanı da eksik kalır. Bu yüzden önce ikisi durdurulur:
+
+```bash
+docker compose exec -T postgres pg_dump -U campaign -Fc campaign > yedek.dump
+docker compose stop api worker
+docker compose up -d --build
+```
+
+- **Kesinti:** Yeni API açılana kadar arayüz çalışmaz. Gönderim durur, yeni worker'lar kuyrukta kaldığı yerden devam eder. 300 bin kampanyada yükseltme 60 saniye sürdü.
+- **Yarıda kalırsa:** Yeni API ve worker açılmaz. Son komut tekrar çalıştırılınca kaldığı yerden devam eder; o arada eski sürümü başlatmayın.
+- **Geri almak geçmişi siler:** Geçmişi ekleyen migration geri alınırsa tablo da kaldırılır. Bu yüzden yedek alınmadan geri alınmamalıdır.
+
 ## Mimari
 
 ```mermaid
@@ -95,6 +108,8 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 **Giriş ve yetki:** Pazarlamacı yazar ve onaya gönderir, yalnızca onaylayıcı onaylar; durdurmayı ikisi de yapabilir. Onaylayıcı kendi kampanyasını doğrudan, başkasınınkini ancak onaya gönderilmişse onaylar. Oluşturan, onaya gönderen, onaylayan ve durduran kişi kampanyada görünür. Oturum 1 saat kullanılmazsa, her durumda 12 saat sonra biter; aynı kişi yeniden girerse sayfadaki kaydedilmemiş iş durur. Uçlar ve hatalar: [docs/api/auth.md](docs/api/auth.md), kararlar: [#48, #50, #51](DECISIONS.md).
 
 **Kampanya listesi:** Açılışta kampanyalar durumlarına göre gruplanır. Brief'te arama, durum, oluşturan ve tarih filtreleri ile "Bütün kampanyalar" sayfalı düz bir liste açar. Seçimler adreste durur, bu yüzden geri tuşu, yenileme ve paylaşılan link aynı listeyi açar. Uçlar: [docs/api/campaign-list.md](docs/api/campaign-list.md), kararlar: [#53, #54](DECISIONS.md).
+
+**Kampanya geçmişi:** Her kayıt, kimin ne zaman yaptığıyla birlikte saklanır ve değiştirilemez. Onay, zamanlama, iptal ve durdurma da oradadır. Taslak eski bir sürüme döndürülebilir. Şimdilik yalnızca API'de vardır. Uçlar: [docs/api/campaign-history.md](docs/api/campaign-history.md), karar: [#55](DECISIONS.md).
 
 - **Kullanıcı eklemek:** `docker compose run --rm --build user add ayse approver Ayşe Yılmaz` parolayı bir kez gösterir. Tekrarlamak yeni parola verir ve açık oturumları kapatır. Kapatmak: `user disable ayse`.
 - **Demo dışında:** `.env` içinde `DEMO_USERS=false` demo hesaplarını kapatır, HTTPS arkasında `SECURE_COOKIES=true` gerekir.
