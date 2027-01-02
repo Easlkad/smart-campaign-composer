@@ -19,6 +19,10 @@ type Store interface {
 	Get(ctx context.Context, id string) (Campaign, error)
 	// List returns the newest campaigns first.
 	List(ctx context.Context, limit int) ([]Summary, error)
+	// Search returns one page, and counts up to countTo matches.
+	Search(ctx context.Context, search Search, pageLength, countTo int) (Page, error)
+	// Creators lists everybody who has a campaign, by name.
+	Creators(ctx context.Context) ([]Person, error)
 	// CountVariants divides the recipients. Before the approval these are the
 	// customers whom the rule selects now, afterwards those with a message.
 	CountVariants(ctx context.Context, campaign Campaign) (VariantCounts, error)
@@ -47,8 +51,13 @@ type Audience interface {
 	CountAudience(ctx context.Context, rule segment.Rule) (segment.Audience, error)
 }
 
-// listLength is enough to find recent work again. There is no paging.
-const listLength = 50
+const (
+	// listLength is enough to find recent work again. Search finds the rest.
+	listLength = 50
+	pageLength = 25
+	// countTo keeps a search for a common word fast. Nobody reads that far.
+	countTo = 1000
+)
 
 type Service struct {
 	store    Store
@@ -98,6 +107,12 @@ func (s *Service) CountVariants(ctx context.Context, id string) (VariantCounts, 
 func (s *Service) List(ctx context.Context) ([]Summary, error) {
 	return s.store.List(ctx, listLength)
 }
+
+func (s *Service) Search(ctx context.Context, search Search) (Page, error) {
+	return s.store.Search(ctx, search, pageLength, countTo)
+}
+
+func (s *Service) Creators(ctx context.Context) ([]Person, error) { return s.store.Creators(ctx) }
 
 // Update ends a request for approval, unless the draft is the same as before.
 func (s *Service) Update(ctx context.Context, id string, version int, draft Draft) (Campaign, error) {

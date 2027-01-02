@@ -33,6 +33,18 @@ func (f fakeCampaigns) List(context.Context) ([]campaign.Summary, error) {
 	return []campaign.Summary{{ID: "7", Messages: 3, Waiting: 1, Sent: 2}}, f.err
 }
 
+func (f fakeCampaigns) Search(_ context.Context, search campaign.Search) (campaign.Page, error) {
+	// The brief tells what was asked for.
+	return campaign.Page{
+		Campaigns: []campaign.Summary{{ID: "7", Brief: fmt.Sprintf("%+v", search)}}, Total: 1000, TotalIsMinimum: true,
+		Next: &campaign.Cursor{CampaignID: "00000000-0000-7000-8000-000000000007"},
+	}, f.err
+}
+
+func (f fakeCampaigns) Creators(context.Context) ([]campaign.Person, error) {
+	return []campaign.Person{{Username: "ada", Name: "Ada"}}, f.err
+}
+
 func (f fakeCampaigns) Update(_ context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error) {
 	return campaign.Campaign{ID: id, Draft: draft, Version: version + 1}, f.err
 }
@@ -77,6 +89,7 @@ func TestCampaignEndpoints(t *testing.T) {
 		{"PUT", "/campaigns/7", `{"version":2,"angle_b":"urgency",` + draft + `}`, http.StatusOK, `"angle_b":"urgency"`},
 		{"GET", "/campaigns/7/variants", ``, http.StatusOK, `{"a":{"people":2,"sms":1,"email":2},"b":{"people":0,"sms":0,"email":0}}`},
 		{"GET", "/campaigns", ``, http.StatusOK, `{"campaigns":[{"id":"7",`},
+		{"GET", "/campaigns/creators", ``, http.StatusOK, `{"creators":[{"username":"ada","name":"Ada"}]}`},
 		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
 		{"POST", "/campaigns/7/approve", `{"version":2}`, http.StatusOK, `"gaps_accepted":false`},

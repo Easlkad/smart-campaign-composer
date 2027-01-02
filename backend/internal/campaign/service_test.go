@@ -35,6 +35,10 @@ func (*fakeStore) Stop(context.Context, string, account.UserID) (Campaign, error
 
 func (s *fakeStore) List(context.Context, int) ([]Summary, error) { return nil, nil }
 
+func (*fakeStore) Search(context.Context, Search, int, int) (Page, error) { return Page{}, nil }
+
+func (*fakeStore) Creators(context.Context) ([]Person, error) { return nil, nil }
+
 func (*fakeStore) CountVariants(context.Context, Campaign) (VariantCounts, error) {
 	return VariantCounts{}, nil
 }
