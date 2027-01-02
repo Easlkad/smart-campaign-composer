@@ -210,3 +210,16 @@ test('signing out leaves nothing behind, and the other tabs are covered', async 
   other.follow(null)
   assert.equal(other.state.value, 'expired')
 })
+
+test('a refused request makes the page ask again what the user may do', async () => {
+  const session = await openAs(mehmet)
+  mock.method(globalThis, 'fetch', async (path: string) =>
+    path === '/api/session'
+      ? Response.json({ user: { ...mehmet, can_approve: false }, expires_at: new Date(Date.now() + hour).toISOString() })
+      : Response.json({ code: 'not_allowed' }, { status: 403 }),
+  )
+  await assert.rejects(getJSON('/campaigns/7/approve'))
+  await new Promise(setImmediate)
+  assert.equal(session.user.value?.can_approve, false)
+  assert.equal(session.state.value, 'signed_in')
+})

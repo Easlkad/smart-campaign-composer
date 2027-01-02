@@ -13,9 +13,9 @@ test('a failed stop can be repeated', async () => {
     if (!online) {
       throw new TypeError('offline')
     }
-    return Response.json({})
+    return Response.json({ stopped_by: { username: 'ayse', name: 'Ayşe' } })
   })
-  const { stopped, stopping, error, stop } = useStop('7', false)
+  const { stopped, stoppedBy, stopping, error, stop } = useStop('7', false)
 
   await stop()
   assert.equal(stopped.value, false)
@@ -26,5 +26,6 @@ test('a failed stop can be repeated', async () => {
   assert.equal(stopping.value, true)
   await answer
   assert.deepEqual([stopped.value, stopping.value, error.value], [true, false, ''])
+  assert.equal(stoppedBy.value?.name, 'Ayşe')
   assert.deepEqual(requests, ['POST /api/campaigns/7/stop', 'POST /api/campaigns/7/stop'])
 })

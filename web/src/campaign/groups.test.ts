@@ -5,7 +5,7 @@ import { groupCampaigns } from './groups.ts'
 import type { CampaignSummary } from './summary.ts'
 
 const draft: CampaignSummary = {
-  id: 'draft', brief: 'x', created_at: '', approved_at: null, scheduled_at: null, stopped_at: null,
+  id: 'draft', brief: 'x', created_at: '', created_by: null, approved_at: null, scheduled_at: null, stopped_at: null,
   declined: '', started: false, messages: 0, waiting: 0, sent: 0,
 }
 const sending = { ...draft, id: 'sending', approved_at: '2026-01-01', started: true, messages: 3, waiting: 3 }

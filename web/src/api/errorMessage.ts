@@ -23,6 +23,7 @@ const messages: Record<string, string> = {
   invalid_rule: 'Hedef kitle kuralında hata var. Koşulları kontrol edip yeniden deneyin.',
   unclear_segment: 'Hedef kitle anlaşılamadığı için kampanya onaylanamaz.',
   not_signed_in: 'Oturumunuz sona erdiği için bu işlem yapılmadı. Yeniden deneyin.',
+  not_allowed: 'Bu işlem için yetkiniz yok. Kampanyayı bir onaylayıcı onaylayabilir.',
   wrong_credentials: 'Kullanıcı adı veya parola yanlış.',
   sign_in_busy: 'Şu anda çok fazla kişi giriş yapıyor. Biraz sonra yeniden deneyin.',
   unreachable: 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.',

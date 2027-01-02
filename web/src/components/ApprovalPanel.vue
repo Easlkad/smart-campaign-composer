@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 
 import type { Readiness } from '../campaign/readiness.ts'
 import type { Campaign, Decision } from '../campaign/campaign.ts'
+import { describePeople } from '../campaign/describePeople.ts'
 import { findStartProblem, fromTurkeyClock } from '../campaign/schedule.ts'
 import { formatNumber } from '../format.ts'
 import { assignTexts, nameLanguage, planLanguages } from '../segment/languages.ts'
@@ -17,6 +18,8 @@ import StartPicker from './StartPicker.vue'
 import VariantTable from './VariantTable.vue'
 
 const props = defineProps<{
+  /** Whoever may not approve sees what is left to decide, but decides nothing. */
+  canApprove: boolean
   audience: Audience
   rule: Rule
   mainLanguage: string
@@ -28,7 +31,7 @@ const props = defineProps<{
   missingVariants: string[]
   /** The campaign as the server knows it. */
   saved?: Campaign
-  /** The parts of the brief that the marketer has to accept as missing. */
+  /** The parts of the brief that have to be accepted as missing. */
   gaps: Gap[]
   readiness: Readiness
   /** Whether the "or" of the rule was accepted, which is asked next to the rule. */
@@ -90,22 +93,30 @@ function approve() {
   }
 }
 
-const explanations: Record<Readiness, string> = {
-  invalid: 'Onaylamak için metinlerdeki hataları düzeltin.',
-  outdated: 'Onaylamak için “kontrol edin” yazan metinlere bakın.',
-  failed: 'Onaylamak için önce yukarıdaki sorunu çözün.',
-  brief_changed: 'Brief değişti. Onaylamak için hedef kitleyi yeniden bulun veya önceki brief’e dönün.',
-  editing: 'Onaylamak için hedef kitledeki değişikliği uygulayın veya vazgeçin.',
-  unclear_or: 'Onaylamak için hedef kitledeki “veya” sorusunu yanıtlayın.',
+const people = computed(() => (props.saved ? describePeople(props.saved) : ''))
+
+const explanations: Record<Exclude<Readiness, 'ready'>, string> = {
+  invalid: 'Onay için metinlerdeki hataları düzeltin.',
+  outdated: 'Onay için “kontrol edin” yazan metinlere bakın.',
+  failed: 'Onay için önce yukarıdaki sorunu çözün.',
+  brief_changed: 'Brief değişti. Onay için hedef kitleyi yeniden bulun veya önceki brief’e dönün.',
+  editing: 'Onay için hedef kitledeki değişikliği uygulayın veya vazgeçin.',
+  unclear_or: 'Onay için hedef kitledeki “veya” sorusunu yanıtlayın.',
   busy: 'Kaydediliyor…',
-  ready: 'Kaydedildi. Onaydan sonra hedef kitle ve metinler değiştirilemez.',
 }
-const status = computed(() => explanations[props.readiness])
+const status = computed(() => {
+  if (props.readiness !== 'ready') return explanations[props.readiness]
+  if (mainMissing.value || props.missingVariants.length > 0) return 'Onay için eksik metinleri tamamlayın.'
+  return props.canApprove
+    ? 'Kaydedildi. Onaydan sonra hedef kitle ve metinler değiştirilemez.'
+    : 'Kaydedildi. Onaylama yetkiniz yok: gönderim zamanını bir onaylayıcı seçer ve kampanyayı onaylar. O zamana kadar değişiklik yapabilirsiniz.'
+})
 </script>
 
 <template>
   <section class="approval" aria-labelledby="approval-title">
-    <h2 id="approval-title" tabindex="-1">Onay</h2>
+    <h2 id="approval-title" tabindex="-1">{{ canApprove ? 'Onay' : 'Onay özeti' }}</h2>
+    <p v-if="people" class="status people">{{ people }}</p>
     <p>
       Yaklaşık <strong>{{ formatNumber(audience.sms) }} kişiye SMS</strong>,
       <strong>{{ formatNumber(audience.email) }} kişiye email</strong> gönderilecek. Kesin sayı onay anında belirlenir.
@@ -124,13 +135,16 @@ const status = computed(() => explanations[props.readiness])
         Bu kitle çok küçük: {{ emptyVariant.toUpperCase() }} metnini alacak kimse yok. Karşılaştırma yapılamaz.
       </ClosableNotice>
       <p v-if="missingVariants.length > 0" class="notice notice-warning">
-        B metni ({{ nameAngle(angle) }}) şu dillerde eksik: {{ missingVariants.map(nameLanguage).join(', ') }}. Onaylamak için yukarıdan eksik
+        B metni ({{ nameAngle(angle) }}) şu dillerde eksik: {{ missingVariants.map(nameLanguage).join(', ') }}. Onay için yukarıdan eksik
         metni yazdırın veya B’yi kaldırın.
       </p>
     </template>
     <div v-for="language in missingLanguages" :key="language" class="notice notice-warning gaps">
       <p>{{ nameLanguage(language) }} metin yok. Yukarıdan yazdırabilirsiniz.</p>
-      <label v-if="!mainMissing">
+      <p v-if="!mainMissing && !canApprove" class="later">
+        Yazdırmazsanız, bu kişilere {{ nameLanguage(mainLanguage) }} metnin gidip gitmeyeceğine onaylayıcı karar verir.
+      </p>
+      <label v-else-if="!mainMissing">
         <input v-model="fallbacksAccepted" type="checkbox" :value="language" />
         Bu kişilere {{ nameLanguage(mainLanguage) }} metnin gitmesini kabul ediyorum.
       </label>
@@ -138,7 +152,8 @@ const status = computed(() => explanations[props.readiness])
     <div v-if="gaps.length > 0" class="notice notice-warning gaps">
       <p>Brief’in şu kısmı tam karşılanamadı:</p>
       <GapList :gaps="gaps" :rule="rule" short />
-      <label>
+      <p v-if="!canApprove" class="later">Böyle gönderilip gönderilmeyeceğine onaylayıcı karar verir.</p>
+      <label v-else>
         <input v-model="gapsAccepted" type="checkbox" />
         Bunu gördüm, bu kitleye gönderilmesini kabul ediyorum.
       </label>
@@ -148,15 +163,16 @@ const status = computed(() => explanations[props.readiness])
         Hedef kitlede hiç koşul yok: kampanya, izni olan <strong>bütün müşterilere</strong> gider. Brief’te bir koşul yazdıysanız hedef
         kitleyi düzenleyin.
       </p>
-      <label>
+      <p v-if="!canApprove" class="later">Herkese gönderilip gönderilmeyeceğine onaylayıcı karar verir.</p>
+      <label v-else>
         <input v-model="everyoneAccepted" type="checkbox" />
         Evet, herkese gönderilsin.
       </label>
     </div>
-    <StartPicker v-model="start" />
+    <StartPicker v-if="canApprove" v-model="start" />
     <p v-if="startProblem" class="notice notice-danger" role="alert">{{ startProblem }}</p>
-    <p class="status" role="status">{{ status }}</p>
-    <button type="button" :disabled="readiness !== 'ready' || mustDecide" @click="approve">
+    <p id="approval-status" class="status" role="status">{{ status }}</p>
+    <button type="button" :disabled="!canApprove || readiness !== 'ready' || mustDecide" aria-describedby="approval-status" @click="approve">
       {{ start === undefined ? 'Onayla ve gönder' : 'Onayla ve zamanla' }}
     </button>
   </section>

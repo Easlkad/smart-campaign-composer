@@ -11,7 +11,7 @@ let answer: CampaignSummary[] | undefined
 const scope = { stop: () => {} }
 
 function summary(waiting: number): CampaignSummary {
-  return { id: '1', brief: 'x', created_at: '', approved_at: '2026-01-01', scheduled_at: null, stopped_at: null, declined: '', started: true, messages: 3, waiting, sent: 3 - waiting }
+  return { id: '1', brief: 'x', created_at: '', created_by: null, approved_at: '2026-01-01', scheduled_at: null, stopped_at: null, declined: '', started: true, messages: 3, waiting, sent: 3 - waiting }
 }
 
 function openList() {

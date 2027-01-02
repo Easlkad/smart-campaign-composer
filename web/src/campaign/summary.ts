@@ -1,8 +1,11 @@
+import type { Person } from './campaign.ts'
+
 // The JSON shape of backend/internal/campaign/summary.go.
 export interface CampaignSummary {
   id: string
   brief: string
   created_at: string
+  created_by: Person | null
   approved_at: string | null
   scheduled_at: string | null
   stopped_at: string | null

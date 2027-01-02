@@ -43,10 +43,16 @@ export const sessionPath = '/session'
 let held = false
 const resumed = new Set<() => void>()
 let reportSignedOut = () => {}
+let reportNotAllowed = () => {}
 
 /** Calls the listener whenever the server answers that nobody is signed in. */
 export function onSignedOut(listener: () => void) {
   reportSignedOut = listener
+}
+
+/** Calls the listener whenever the user may not do what was asked. */
+export function onNotAllowed(listener: () => void) {
+  reportNotAllowed = listener
 }
 
 /**
@@ -88,6 +94,8 @@ async function send(path: string, options?: RequestInit): Promise<Response> {
     const error = await readError(response)
     if (error.code === 'not_signed_in') {
       reportSignedOut()
+    } else if (error.code === 'not_allowed') {
+      reportNotAllowed()
     }
     throw error
   }

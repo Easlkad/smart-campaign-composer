@@ -30,6 +30,7 @@ import { findObstacle } from '../segment/obstacle.ts'
 import { groupsOf, type Reading, type Rule } from '../segment/rule.ts'
 import { useReadings } from '../segment/useReadings.ts'
 import { useSegmentProposal } from '../segment/useSegmentProposal.ts'
+import { session } from '../session/session.ts'
 
 const props = defineProps<{
   title: string
@@ -44,6 +45,7 @@ const { proposal } = segment
 const { states, current, writing, finished, angle } = texts
 const { saved, approved } = campaign
 
+const canApprove = computed(() => session.user.value?.can_approve === true)
 const brief = ref('')
 const info = shallowRef<Info>()
 /** The model has refused one of the texts, so this campaign ends here. */
@@ -79,7 +81,8 @@ const readiness = computed(() =>
     upToDate: campaign.upToDate.value,
     failed: campaign.error.value !== '' || finished.value.some((state) => state.error !== '' && state.review === undefined),
     editing: segment.editing.value,
-    unclearOr: question.unanswered.value,
+    // The answer is a part of the approval, so nobody else can give it for good.
+    unclearOr: canApprove.value && question.unanswered.value,
     briefChanged: briefChanged.value,
   }),
 )
@@ -263,7 +266,7 @@ function retry() {
     openCampaign(props.id)
   } else {
     texts.checkAgain()
-    campaign.retry({ mayApprove: !briefChanged.value })
+    campaign.retry({ mayApprove: canApprove.value && !briefChanged.value })
   }
 }
 
@@ -278,7 +281,7 @@ function mayDiscardEdits(): boolean {
       <div v-if="proposal" class="actions">
         <CampaignStateLabel v-if="!approved" :state="declined ? 'declined' : 'draft'" />
         <span v-if="saveStatus" class="save-status">{{ saveStatus }}</span>
-        <button v-if="canDecide" class="secondary" type="button" @click="showPanel('approval-title')">Onaya geç</button>
+        <button v-if="canDecide" class="secondary" type="button" @click="showPanel('approval-title')">{{ canApprove ? 'Onaya geç' : 'Onay özeti' }}</button>
       </div>
     </PageHeader>
     <AudienceNumbers v-if="proposal" :audience="proposal.audience" prominent />
@@ -377,6 +380,7 @@ function mayDiscardEdits(): boolean {
           />
           <ApprovalPanel
             v-if="proposal && canDecide"
+            :canApprove="canApprove"
             :audience="proposal.audience"
             :rule="proposal.rule"
             :mainLanguage="proposal.language"

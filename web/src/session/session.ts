@@ -1,6 +1,6 @@
 import { readonly, ref, shallowReadonly, shallowRef } from 'vue'
 
-import { ApiError, holdRequests, onSignedOut, releaseRequests } from '../api/http.ts'
+import { ApiError, holdRequests, onNotAllowed, onSignedOut, releaseRequests } from '../api/http.ts'
 import { endSession, getSession, startSession } from '../api/session.ts'
 import { dismissals } from '../notices/dismissals.ts'
 import { createDeadline } from './deadline.ts'
@@ -26,6 +26,8 @@ export function createSession({ forgetLastUser, reload, announce }: Surroundings
   const deadline = createDeadline(confirmEnd)
 
   onSignedOut(expire)
+  // The page believed that it was allowed, so the rights of the user have changed.
+  onNotAllowed(check)
 
   async function load() {
     state.value = 'loading'
