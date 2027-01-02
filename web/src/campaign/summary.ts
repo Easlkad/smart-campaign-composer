@@ -20,7 +20,10 @@ export interface CampaignSummary {
   sent: number
 }
 
-export type CampaignState = 'draft' | 'requested' | 'declined' | 'scheduled' | 'cancelled' | 'sending' | 'finished' | 'stopping' | 'stopped'
+/** In the order in which a campaign goes through them. */
+export const campaignStates = ['draft', 'requested', 'scheduled', 'sending', 'finished', 'stopping', 'stopped', 'cancelled', 'declined'] as const
+
+export type CampaignState = (typeof campaignStates)[number]
 
 export function stateOf(campaign: CampaignSummary): CampaignState {
   if (campaign.approved_at === null) {

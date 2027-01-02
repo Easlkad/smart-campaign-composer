@@ -2,13 +2,24 @@
 import { computed } from 'vue'
 
 import { groupCampaigns } from '../campaign/groups.ts'
+import { useCampaignFilters } from '../campaign/useCampaignFilters.ts'
 import { useCampaignList } from '../campaign/useCampaignList.ts'
+import { useCreators } from '../campaign/useCreators.ts'
 import ActiveCampaigns from '../components/ActiveCampaigns.vue'
 import AppLink from '../components/AppLink.vue'
+import CampaignFilterBar from '../components/CampaignFilterBar.vue'
 import CampaignTable from '../components/CampaignTable.vue'
 import PageHeader from '../components/PageHeader.vue'
+import { pushRoute, replaceRoute } from '../navigation/navigation.ts'
+import { campaignsRoute } from '../navigation/routes.ts'
 
-defineProps<{ title: string }>()
+const props = defineProps<{ title: string; search?: string }>()
+
+const { filters, text, active, type, applyText, change, clear } = useCampaignFilters(() => props.search ?? '', {
+  push: (search) => pushRoute(campaignsRoute(search)),
+  replace: (search) => replaceRoute(campaignsRoute(search)),
+})
+const { creators, failed: creatorsFailed } = useCreators()
 
 const { campaigns, error, load } = useCampaignList()
 const groups = computed(() => groupCampaigns(campaigns.value ?? []))
@@ -19,6 +30,18 @@ const groups = computed(() => groupCampaigns(campaigns.value ?? []))
     <PageHeader :title="title">
       <AppLink class="button create" :to="{ screen: 'compose' }">Yeni kampanya</AppLink>
     </PageHeader>
+
+    <CampaignFilterBar
+      :filters="filters"
+      :text="text"
+      :active="active"
+      :creators="creators"
+      :creatorsFailed="creatorsFailed"
+      @type="type"
+      @search="applyText"
+      @change="change"
+      @clear="clear"
+    />
 
     <div v-if="error" class="notice notice-danger failure" role="alert">
       <p>{{ error }}</p>

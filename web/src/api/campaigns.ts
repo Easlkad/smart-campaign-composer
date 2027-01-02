@@ -1,4 +1,4 @@
-import type { Campaign, Decision, Draft, Origin } from '../campaign/campaign.ts'
+import type { Campaign, Decision, Draft, Origin, Person } from '../campaign/campaign.ts'
 import type { CampaignSummary } from '../campaign/summary.ts'
 import type { VariantCounts } from '../content/variants.ts'
 import { getJSON, postJSON, putJSON } from './http.ts'
@@ -14,6 +14,11 @@ export function getCampaign(id: string): Promise<Campaign> {
 /** The newest campaigns first. */
 export async function listCampaigns(): Promise<CampaignSummary[]> {
   return (await getJSON<{ campaigns: CampaignSummary[] }>('/campaigns')).campaigns
+}
+
+/** Everybody who has created a campaign, by name. */
+export async function listCreators(): Promise<Person[]> {
+  return (await getJSON<{ creators: Person[] }>('/campaigns/creators')).creators
 }
 
 export function updateCampaign(id: string, version: number, draft: Draft): Promise<Campaign> {
