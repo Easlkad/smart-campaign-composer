@@ -1,0 +1,8 @@
+up exit 0
+list, nothing counted yet                        11645 ms
+49 campaigns were counted 8 s after the worker started
+list, a million messages being sent                128 ms
+sent meanwhile: 170 messages per second, both channels
+errors of the worker: 0
+50 campaigns counted
+list, everything finished                            1 ms

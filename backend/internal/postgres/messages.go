@@ -225,7 +225,7 @@ func (m *Messages) Finish(ctx context.Context, message delivery.Message, result 
 			next_attempt_at = now() + $6::interval,
 			finished_at = CASE WHEN $3 = 'pending' THEN NULL ELSE now() END
 		WHERE id = $1 AND claims = $2 AND status IN ('sending', 'unknown')
-		RETURNING id`
+		RETURNING id, campaign_id, old.status`
 
 	usedAttempts := 0
 	if result.UsedAttempt {
@@ -246,13 +246,20 @@ func (m *Messages) Recover(ctx context.Context, sendAgain bool) (int, error) {
 			finished_at = CASE WHEN $1 THEN NULL ELSE now() END,
 			reason = $2, attempts = attempts + 1, next_attempt_at = now(), lease_until = NULL
 		WHERE status = 'sending' AND lease_until < now()
-		RETURNING id`
+		RETURNING id, campaign_id, old.status`
 
 	recovered, err := m.changeAndCancel(ctx, query, sendAgain, delivery.ReasonWorkerLost)
 	if err != nil {
 		return 0, fmt.Errorf("recover messages: %w", err)
 	}
 	return recovered, nil
+}
+
+// changedMessage also tells the status from before the change.
+type changedMessage struct {
+	ID         pgtype.UUID
+	CampaignID pgtype.UUID
+	Before     delivery.Status
 }
 
 // changeAndCancel runs an update that may set messages back to "pending". Those
@@ -265,11 +272,21 @@ func (m *Messages) changeAndCancel(ctx context.Context, update string, args ...a
 		if err != nil {
 			return err
 		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
+		messages, err := pgx.CollectRows(rows, pgx.RowToStructByPos[changedMessage])
 		if err != nil {
 			return err
 		}
-		changed = len(ids)
+		changed = len(messages)
+		ids := make([]pgtype.UUID, 0, len(messages))
+		for _, message := range messages {
+			ids = append(ids, message.ID)
+			if message.Before != delivery.Unknown {
+				continue // The campaign was still running.
+			}
+			if err := forgetFinalNumbers(ctx, tx, message.CampaignID); err != nil {
+				return err
+			}
+		}
 		_, err = cancelIfStopped(ctx, tx, ids)
 		return err
 	})

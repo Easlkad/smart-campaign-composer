@@ -919,3 +919,37 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 **Bedeli:** 293 MB disk ve toplu eklemede yaklaşık %70 yavaşlama. Çok az kişiyi bulan bir kuralda örnek müşteri araması hâlâ 1 saniyeyi geçebilir.
 
 **Kanıt:** [deneme](docs/performance/README.md#uzunluk-kontrolü).
+
+## 47. Biten kampanyanın sayıları saklanır
+
+**Sorun:** Kampanya listesi, gösterdiği 50 kampanyanın bütün mesajlarını her açılışta yeniden sayıyordu. 5,9 milyon mesajda 11,6 saniye sürüyordu. Oysa biten bir kampanyanın sayıları artık değişmez.
+
+**Karar:** Kampanya bitince worker mesajlarını bir kez sayar ve toplam ile gönderilen sayısını `campaigns` tablosuna yazar. Liste yalnızca süren kampanyaları sayar. Worker 10 saniyede bir bakar; o ana kadar liste eskisi gibi kendisi sayar, yani hiçbir zaman eksik sayı göstermez.
+
+**Bitti sayılmanın koşulu:** Bekleyen veya gönderilmekte olan mesaj ve hazırlanacak kişi kalmaması. Ayrılan kişiler (#40) kampanyayı açık tutmaz.
+
+**Biten kampanya yine de iki durumda değişebilir:**
+- "Belirsiz" yazılan bir mesajın gerçek sonucu geç gelebilir.
+- Ayrılan kişiler onarılıp yeniden hazırlanabilir.
+
+İkisi de saklanan sayıyı aynı transaction'da siler, worker sonra yeniden sayar. Sayım ile değişiklik aynı ana gelirse kampanya satırındaki kilit sıraya sokar: değişiklik sayımı bekler ve sonucunu siler. Değişiklik önce başladıysa sayım vazgeçer ve sonraki turda dener. İki worker aynı kampanyayı aynı anda sayamaz.
+
+**JIT listede kapalı:** Postgres sorguyu derlemeye, çalıştırmaktan uzun süre harcıyordu (76-130 ms'ye karşı 0,9 ms).
+
+**Alternatifler** (ön denemede, aynı büyüklükte veriyle):
+
+| | Liste, biri sürerken | Bedeli |
+|---|---|---|
+| Önceki | 10,7-11,8 sn | yok |
+| `messages(campaign_id, status)` indeksi | 387-686 ms | 40 MB, 100 bin mesajı hazırlamak 0,48 yerine 0,58-0,70 sn; mesaj sayısıyla büyümeye devam eder |
+| **Saklanan sayı** | 213-249 ms | kampanya başına bir sayım |
+| İkisi birden | 70-83 ms | ikisinin bedeli |
+
+- Her mesajda sayaç artırmak: bütün worker'lar aynı satırı bekler.
+- Redis'te tutmak: süresi dolunca yeniden saymak gerekir, silmek de veritabanındaki değişiklikle aynı anda olmaz.
+
+**Bedeli:** Mesajları veritabanında elle değiştiren kişi sayıyı da silmelidir: `UPDATE campaigns SET final_messages = NULL, final_sent = NULL`. Aynı şey, güncelleme sırasında yeni worker'la yan yana çalışan eski bir worker için de geçerlidir; o sayıları silmeyi bilmez. Süren çok büyük bir kampanya hâlâ her açılışta sayılır.
+
+**Geri alma:** Migration geri alınınca yalnızca sayılar silinir. Yeniden uygulanınca worker tekrar sayar.
+
+**Kanıt:** [süreler](docs/performance/README.md#kampanya-listesi), [tutarlılık](docs/delivery/README.md#biten-kampanyanın-sayıları).

@@ -138,6 +138,18 @@ Paylaşımla en çok 6 bağlantı kullanıldı. Yük altında 8 müşteri gerçe
 
 Önceki sürümde benzer bir yükte (aynı sayıda kişi, saniyede bir silme) ortanca 1,3 sn, p99 9,7 sn idi. İndekslerin yazma bedeli, bir ön denemeden: [length-indexes.txt](length-indexes.txt). Oradaki sorgular son haline yakın, ama aynısı değildir.
 
+## Kampanya listesi
+49 bitmiş kampanya (toplam 4,9 milyon mesaj) ve gönderilmekte olan 1 milyon mesajlık bir kampanya, 2 worker. Her süre 3 isteğin ortancasıdır. Bir kez koştu: [list.sh](list.sh), [çıktı](list.txt).
+
+| | Liste |
+|---|---|
+| Hiçbir sayı saklanmamışken (önceki davranış) | 11.645 ms |
+| 49'u saklanmış, biri gönderilirken | 128 ms |
+| Hepsi bitince | 1 ms |
+
+- Worker'lar başladıktan 8 saniye sonra 49 kampanyanın hepsi sayılmıştı.
+- Bu sırada iki kanalda toplam saniyede 170 mesaj gönderildi. Önceki ölçümlerde 171-174 idi ([pool.txt](pool.txt)).
+
 ## Onayın süresi
 Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi [approval.txt](approval.txt) dosyasının sonundadır. 1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
 
@@ -152,6 +164,6 @@ Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi 
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
 
-`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh`, `deleted.sh`, `cache.sh`, `lengths.sh` ve `approval.sh` güncel şemayla çalışır.
+`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh`, `deleted.sh`, `cache.sh`, `lengths.sh`, `list.sh` ve `approval.sh` güncel şemayla çalışır.
 
 Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler. Sonuna `ab` eklenirse A/B testli kampanyaları onaylar.

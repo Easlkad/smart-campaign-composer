@@ -21,6 +21,8 @@ type fakeQueue struct {
 	// skipping is the number of batches without a message to send.
 	skipping int
 	results  map[string]Result
+	// counts is how often finished campaigns were counted.
+	counts int
 	// toCancel is what each step of CancelStopped finds.
 	toCancel []int
 	// toPrepare is what each step of Prepare finds.
@@ -105,6 +107,13 @@ func (q *fakeQueue) CancelStopped(ctx context.Context) (int, error) {
 	cancelled := q.toCancel[0]
 	q.toCancel = q.toCancel[1:]
 	return cancelled, ctx.Err()
+}
+
+func (q *fakeQueue) CountFinished(context.Context) (int, error) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+	q.counts++
+	return 0, errors.New("no database")
 }
 
 // fakeProvider needs a second for each message.
@@ -377,6 +386,18 @@ func TestABrokenPartDoesNotStopTheOthers(t *testing.T) {
 		worker.Run(ctx)
 		if len(queue.toPrepare) != 0 {
 			t.Errorf("%d steps are left, want only a short pause after each broken part", len(queue.toPrepare))
+		}
+	})
+}
+
+func TestFinishedCampaignsAreCountedAgainAfterAnError(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue := &fakeQueue{results: map[string]Result{}}
+		ctx, cancel := context.WithTimeout(t.Context(), 2*countInterval+time.Second)
+		defer cancel()
+		NewWorker(queue, &fakeProvider{}, fakeGate{}, fakeGate{}, Options{MessagesPerSecond: 100}, slog.New(slog.DiscardHandler)).Run(ctx)
+		if queue.counts != 3 {
+			t.Errorf("counted %d times, want at the start and after every interval", queue.counts)
 		}
 	})
 }

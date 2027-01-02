@@ -80,3 +80,10 @@ Tekrarlamak için: `docs/delivery/trial.sh true 28080`. Ortamı silmek için: `d
 - Arıza yokken toplam hız her sayıda aynı: kanal başına saniyede 95.
 - 20 worker, Postgres'in 100 bağlantısına sığmadı ve ilk koşuda bazıları yeniden başladı. Bu tablo sınır 400'e çıkarılarak alındı. Worker başına bağlantı 10'dan 4'e inince (#44) 20 worker varsayılan sınıra sığdı: bizden en fazla 98 istek çıktı, iki kez giden 0. Yeni açılan bağlantılardaki gecikme yüzünden mesajlar yazılırken bir saniyede 103 istek vardı; koşu boyunca 9'u limit üstü sayılıp geri çevrildi.
 - Önceki sürüm de aynı denemede 98'i geçmedi. Sınır, bu denemenin yakalayamadığı uzun sıralar içindir; testlerde sınır kaldırılınca bir saniyede 190 mesaj çıkıyor.
+
+## Biten kampanyanın sayıları
+[Çıktı](final-numbers.txt), 3 worker ve 6 kampanya ile bir kez koştu ([final-numbers.sh](final-numbers.sh)). Provider'ın mesajı tanımadığı ayar kullanıldı, çünkü "belirsiz" sonuçlar en çok onda oluşur.
+
+- **Bozulanlar:** Bir worker `SIGKILL` ile öldürüldü. Biri, elindeki mesajlar devralınana kadar donduruldu ve sonra uyandırıldı. Bir kampanya gönderilirken durduruldu. Ayrılmış 839 kişi, kampanyaları bittikten sonra onarıldı.
+- **Sonuç:** Saklanan sayılar koşu boyunca 172 kez mesajların kendisiyle karşılaştırıldı, hiçbiri yanlış değildi. Sonunda API'nin listesi 6 kampanyanın hepsinde mesajlarla aynıydı.
+- **Testlerde** aynı anda gelen sayım, geç sonuç ve onarım ayrıca denenir. Koruyan dört parçadan herhangi biri çıkarılınca en az bir test düşüyor.
