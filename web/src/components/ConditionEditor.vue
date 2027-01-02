@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { X } from '@lucide/vue'
 import { computed } from 'vue'
 
 import { conditionLabels } from '../segment/describeCondition.ts'
@@ -58,7 +59,9 @@ const unit = computed(() => units[condition.value.type])
     </div>
 
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-    <button class="secondary" type="button" :aria-label="`${label} koşulunu sil`" @click="$emit('remove')">Sil</button>
+    <button class="remove" type="button" :aria-label="`${label} koşulunu sil`" title="Koşulu sil" @click="$emit('remove')">
+      <X class="icon" :size="18" aria-hidden="true" />
+    </button>
   </fieldset>
 </template>
 

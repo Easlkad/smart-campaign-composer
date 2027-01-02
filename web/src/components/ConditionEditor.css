@@ -1,20 +1,37 @@
 .condition {
+  position: relative;
   display: grid;
   gap: var(--space-2);
   min-width: 0;
   margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  padding: 0 0 var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .condition legend {
-  padding: 0 var(--space-1);
+  float: left; /* Makes it a part of the grid instead of the border. */
+  padding: var(--space-2) 0 0;
   font-weight: 600;
 }
 
-.condition button {
-  justify-self: start;
+/* On the line of the legend, although it comes last for the keyboard. */
+.remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 11px;
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.remove:hover {
+  background: var(--color-subtle);
+  color: var(--color-danger-text);
+}
+
+.icon {
+  display: block;
 }
 
 .fields {
