@@ -8,7 +8,7 @@ import { countAll, countOpen, type ChannelProgress, type Progress } from './prog
 const campaign: Campaign = {
   id: '1', brief: 'x', language: 'tr', unsupported: [], rule: { conditions: [] }, texts: [], angle_b: '',
   version: 1, approved_at: '2027-01-01T00:00:00Z', scheduled_at: '2027-01-02T07:00:00Z', stopped_at: null, declined: '',
-  gaps_accepted: false, fallbacks_accepted: [], messages: { sms: 1000, email: 500 },
+  gaps_accepted: false, fallbacks_accepted: [], messages: { sms: 1000, email: 500 }, created_by: null, approval_requested_at: null, approval_requested_by: null, approved_by: null, stopped_by: null,
 }
 
 const channel: ChannelProgress = { preparing: 0, waiting: 0, sent: 0, failed: 0, skipped: 0, unknown: 0, reasons: {} }

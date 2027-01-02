@@ -16,6 +16,8 @@ const props = defineProps<{
   editing: boolean
   applying: boolean
   editError: string
+  /** The campaign waits for an approval, which another rule would take back. */
+  requested: boolean
   /** How many customers each group of an "or" selects, once that is known. */
   groupSizes?: number[]
 }>()
@@ -39,6 +41,7 @@ const textLanguages = computed(() => planLanguages(props.proposal.audience, prop
       <p v-if="selectsEveryoneByAccident(proposal)">Bu yüzden yukarıdaki sayı tüm müşterileri gösteriyor. Brief’i değiştirin veya kuralı düzenleyin.</p>
     </div>
 
+    <p v-if="editing && requested" class="notice notice-warning">Onay bekliyor. Değişikliği uygularsanız onay talebi düşer.</p>
     <RuleEditor
       v-if="editing"
       :rule="proposal.rule"

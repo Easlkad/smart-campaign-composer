@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import { effectScope, type EffectScope } from 'vue'
 
+import { holdRequests, releaseRequests } from '../api/http.ts'
 import type { Rule } from '../segment/rule.ts'
 import type { Content, Text } from './content.ts'
 import type { Angle } from './variants.ts'
@@ -263,4 +264,18 @@ test('a text stays when writing it again fails', async () => {
   assert.deepEqual(server.requests, ['/api/content/compose tr of tr'], 'text B still belongs to text A')
   const [first] = texts.states.value
   assert.equal(first?.error !== '' && first?.review !== undefined, true, 'the error is shown, and the text can be approved')
+})
+
+test('a failed check can be repeated, and a good one is not', async () => {
+  const texts = newTexts()
+  holdRequests()
+  await texts.restore(task, { texts: [savedText], angle: '' }, ['tr'])
+  assert.notEqual(texts.current.value?.error, '')
+  releaseRequests()
+
+  await texts.checkAgain()
+  await texts.checkAgain()
+  assert.equal(texts.current.value?.error, '')
+  assert.notEqual(texts.current.value?.review, undefined)
+  assert.equal(server.requests.length, 1)
 })

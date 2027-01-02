@@ -11,32 +11,7 @@
   background: var(--color-sidebar);
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 40px;
-  font-size: var(--text-body);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-.mark {
-  flex: none;
-  width: 32px;
-  height: 32px;
-}
-
-.mark rect {
-  fill: var(--color-primary);
-}
-
-.mark path {
-  fill: var(--color-on-primary);
-}
-
-.themes {
+.account {
   margin-top: auto;
 }
 
@@ -92,12 +67,6 @@
     border-bottom: 1px solid var(--color-border);
   }
 
-  /* On a narrow phone the name takes two lines next to the themes. */
-  .brand {
-    line-height: 1.2;
-    white-space: normal;
-  }
-
   /* More entries than fit are scrolled sideways. */
   nav {
     display: flex;
@@ -118,7 +87,7 @@
     margin-top: 0;
   }
 
-  .themes {
+  .account {
     margin-top: 0;
   }
 

@@ -54,8 +54,14 @@ thead th {
   font-variant-numeric: tabular-nums;
 }
 
-.start {
+.start,
+.creator {
   font-size: var(--text-small);
+}
+
+.creator {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 /* Says what the column does, for when there are no columns. */
@@ -141,5 +147,13 @@ tbody tr:hover {
     grid-row: 3;
     grid-column: 1 / -1;
     font-size: var(--text-small);
+  }
+
+  .creator {
+    display: inline;
+  }
+
+  .creator::before {
+    content: ' · ';
   }
 }

@@ -36,6 +36,15 @@ test('only the newest are remembered', () => {
   assert.deepEqual([notices.isDismissed('0'), notices.isDismissed('1'), notices.isDismissed('200')], [false, true, true])
 })
 
+test('another user starts without the closed notices of the last one', () => {
+  const storage = newStorage()
+  const notices = createDismissals(() => storage)
+  notices.dismiss('mock')
+  notices.forgetAll()
+  assert.equal(notices.isDismissed('mock'), false)
+  assert.equal(createDismissals(() => storage).isDismissed('mock'), false)
+})
+
 test('broken or blocked storage does not stop the page', () => {
   for (const saved of ['{', '{"a":1}', 'null', '[1]']) {
     assert.equal(createDismissals(() => newStorage(saved)).isDismissed('1'), false)

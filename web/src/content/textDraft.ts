@@ -120,6 +120,13 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
     }
   }
 
+  /** Repeats a check that has failed. */
+  async function checkAgain(): Promise<void> {
+    if (state.phase === 'editing' && state.review === undefined) {
+      await check(startRequest())
+    }
+  }
+
   /** The marketer has read the content and finds it right for the rule of now. */
   function confirm() {
     state.writtenFor = task.rule
@@ -153,7 +160,7 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
     state.outdated = draft.outdated
   }
 
-  return { state, write, restore, edit, changeRule, confirm, askForRecheck, stop }
+  return { state, write, restore, edit, changeRule, checkAgain, confirm, askForRecheck, stop }
 }
 
 /** Whether the marketer has to read a text again before the approval. */

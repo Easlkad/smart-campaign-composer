@@ -21,3 +21,21 @@
 .rewrite {
   justify-self: start;
 }
+
+.request {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 1;
+}
+
+/* Room for the sentence above, so that it does not cover the field with the focus. */
+.warned :deep(:is(input, textarea)) {
+  scroll-margin-top: 96px;
+}
+
+/* The header of the page scrolls away here. */
+@media (max-width: 900px) {
+  .request {
+    top: 0;
+  }
+}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import { effectScope, type EffectScope } from 'vue'
 
+import { holdRequests, releaseRequests } from '../api/http.ts'
 import type { Campaign, Draft } from './campaign.ts'
 import { useCampaign } from './useCampaign.ts'
 
@@ -24,7 +25,7 @@ class FakeServer {
     }
     const body = options.body ? JSON.parse(options.body as string) : {}
     if (path === '/api/campaigns') {
-      this.campaign = { ...body, id: '7', version: 1, approved_at: null, gaps_accepted: false, messages: { sms: 0, email: 0 } }
+      this.campaign = { ...body, id: '7', version: 1, approved_at: null, approval_requested_at: null, gaps_accepted: false, messages: { sms: 0, email: 0 } }
       return Response.json(this.campaign)
     }
     const campaign = this.campaign!
@@ -33,8 +34,10 @@ class FakeServer {
     }
     if (path.endsWith('/approve')) {
       this.campaign = { ...campaign, approved_at: '2026-12-28T10:00:00Z', gaps_accepted: body.gaps_accepted, fallbacks_accepted: body.fallbacks_accepted, scheduled_at: body.scheduled_at }
+    } else if (path.endsWith('/request-approval')) {
+      this.campaign = { ...campaign, approval_requested_at: '2026-12-28T09:00:00Z' }
     } else if (options.method === 'PUT') {
-      this.campaign = { ...campaign, ...body, version: campaign.version + 1 }
+      this.campaign = { ...campaign, ...body, approval_requested_at: null, version: campaign.version + 1 }
     }
     return Response.json(this.campaign)
   }
@@ -128,7 +131,7 @@ test('a campaign that could not be created is created by a retry', async () => {
 
   server.offline = false
   campaign.saveSoon(draft('b'))
-  await campaign.retry({ mayApprove: true })
+  await campaign.retry('approve')
   assert.equal(server.campaign?.texts[0]?.sms, 'b')
   assert.equal(campaign.upToDate.value, true)
 })
@@ -141,10 +144,10 @@ test('a failed approval can be repeated', async () => {
   assert.equal(campaign.approved.value, false)
 
   server.offline = false
-  await campaign.retry({ mayApprove: false })
+  await campaign.retry()
   assert.equal(campaign.approved.value, false)
   assert.equal(campaign.error.value, '')
-  await campaign.retry({ mayApprove: true })
+  await campaign.retry('approve')
   assert.equal(campaign.approved.value, true)
   assert.equal(server.campaign?.gaps_accepted, true, 'the retry keeps the decision')
   assert.deepEqual(server.campaign?.fallbacks_accepted, ['en'])
@@ -166,7 +169,7 @@ test('a retried creation uses the origin of the edited rule', async () => {
 
   server.offline = false
   campaign.changeOrigin({ ...origin, unsupported: [{ quote: 'x', reason: 'alternative', replaced_by: null, effect: 'unchecked' }] })
-  await campaign.retry({ mayApprove: true })
+  await campaign.retry('approve')
   assert.equal(server.campaign?.unsupported.length, 1)
 })
 
@@ -178,4 +181,78 @@ test('an edit is still saved after the page was left', async () => {
   scope.stop()
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(server.campaign?.texts[0]?.sms, 'b')
+})
+
+test('an edit that was held back is sent only by a retry', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('first'))
+  holdRequests()
+  campaign.saveSoon(draft('second'))
+  mock.timers.tick(500)
+  await new Promise(setImmediate)
+  releaseRequests()
+  mock.timers.tick(60_000)
+  assert.deepEqual(server.requests, ['POST /api/campaigns'])
+  assert.notEqual(campaign.error.value, '')
+
+  await campaign.retry('approve')
+  assert.deepEqual(server.requests, ['POST /api/campaigns', 'PUT /api/campaigns/7'])
+  assert.equal(server.campaign?.texts[0]?.sms, 'second')
+  assert.equal(server.campaign?.approved_at, null)
+  mock.timers.reset()
+})
+
+test('a page that is left without a session sends nothing', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('first'))
+  campaign.saveSoon(draft('second'))
+  holdRequests()
+  scope.stop()
+  releaseRequests()
+  assert.deepEqual(server.requests, ['POST /api/campaigns'])
+})
+
+test('saving now waits for the running save and sends the last edit', async () => {
+  const campaign = newCampaign()
+  void campaign.create(origin, draft('first'))
+  campaign.saveSoon(draft('second'))
+  assert.equal(await campaign.saveNow(), true)
+  assert.equal(server.campaign?.texts[0]?.sms, 'second')
+
+  campaign.saveSoon(draft('third'))
+  server.offline = true
+  assert.equal(await campaign.saveNow(), false)
+})
+
+test('a failed request for approval is repeated as a request', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+  server.offline = true
+  await campaign.request()
+  assert.notEqual(campaign.error.value, '')
+
+  server.offline = false
+  await campaign.retry('request')
+  assert.notEqual(campaign.saved.value?.approval_requested_at, null)
+  assert.equal(campaign.approved.value, false)
+})
+
+test('a failed request never turns into an approval', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+  server.offline = true
+  await campaign.request()
+  server.offline = false
+  await campaign.retry('approve')
+  assert.equal(campaign.approved.value, false)
+  assert.equal(campaign.error.value, '')
+})
+
+test('nothing is requested while an edit is not saved', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+  campaign.saveSoon(draft('b'))
+  await campaign.request()
+  assert.deepEqual(server.requests, ['POST /api/campaigns'])
 })

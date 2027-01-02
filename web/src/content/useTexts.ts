@@ -145,6 +145,11 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     await Promise.all(drafts.value.map((draft) => draft.changeRule(rule)))
   }
 
+  /** Without its review a text cannot be approved. */
+  async function checkAgain(): Promise<void> {
+    await Promise.all(drafts.value.map((draft) => draft.checkAgain()))
+  }
+
   function plannedLanguages(): string[] {
     return [...new Set(states.value.map((state) => state.language))]
   }
@@ -184,6 +189,6 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
 
   return {
     states, current, writing, finished, refusal, angle,
-    select, copyTexts, writeAll, rewriteAll, write, addVariant, removeVariant, restore, changeRule, edit, confirm, clear,
+    select, copyTexts, writeAll, rewriteAll, write, addVariant, removeVariant, restore, changeRule, checkAgain, edit, confirm, clear,
   }
 }

@@ -30,9 +30,10 @@ const groups = computed(() => groupCampaigns(campaigns.value ?? []))
     </p>
 
     <ActiveCampaigns v-if="groups.active.length > 0" :campaigns="groups.active" />
-    <CampaignTable v-if="groups.waiting.length > 0" title="Bekleyenler" :campaigns="groups.waiting" />
+    <CampaignTable v-if="groups.requested.length > 0" title="Onay bekleyenler" :campaigns="groups.requested" />
+    <CampaignTable v-if="groups.waiting.length > 0" title="Taslaklar ve zamanlananlar" :campaigns="groups.waiting" />
     <CampaignTable v-if="groups.past.length > 0" title="Geçmiş" :campaigns="groups.past" />
-    <p v-if="campaigns && campaigns.length > 0" class="limit">En yeni 50 kampanya gösterilir.</p>
+    <p v-if="campaigns && campaigns.length > 0" class="limit">En yeni 50 kampanya ve en uzun süredir onay bekleyen 50 kampanya gösterilir.</p>
   </main>
 </template>
 

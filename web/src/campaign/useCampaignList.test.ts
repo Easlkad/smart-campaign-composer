@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import { effectScope } from 'vue'
 
+import { holdRequests, releaseRequests } from '../api/http.ts'
 import type { CampaignSummary } from './summary.ts'
 import { useCampaignList } from './useCampaignList.ts'
 
@@ -10,7 +11,7 @@ let answer: CampaignSummary[] | undefined
 const scope = { stop: () => {} }
 
 function summary(waiting: number): CampaignSummary {
-  return { id: '1', brief: 'x', created_at: '', approved_at: '2026-01-01', scheduled_at: null, stopped_at: null, declined: '', started: true, messages: 3, waiting, sent: 3 - waiting }
+  return { id: '1', brief: 'x', created_at: '', created_by: null, approval_requested_at: null, approval_requested_by: null, approved_at: '2026-01-01', scheduled_at: null, stopped_at: null, declined: '', started: true, messages: 3, waiting, sent: 3 - waiting }
 }
 
 function openList() {
@@ -41,7 +42,7 @@ afterEach(() => {
   mock.restoreAll()
 })
 
-test('the list follows a campaign until it is sent', async () => {
+test('the list follows a campaign until it is sent, and then looks for news rarely', async () => {
   answer = [summary(2)]
   const list = openList()
   await settle()
@@ -50,9 +51,12 @@ test('the list follows a campaign until it is sent', async () => {
   await settle()
   assert.equal(list.campaigns.value?.[0]?.waiting, 0)
 
-  mock.timers.tick(60_000)
+  mock.timers.tick(59_999)
   await settle()
   assert.equal(requests, 2)
+  mock.timers.tick(1)
+  await settle()
+  assert.equal(requests, 3)
 })
 
 test('a scheduled campaign is asked for rarely, until its start is near', async () => {
@@ -100,4 +104,25 @@ test('a hidden tab and a closed list ask for nothing', async () => {
   mock.timers.tick(20_000)
   await settle()
   assert.equal(requests, 1)
+})
+
+test('without a session the list waits until somebody has signed in', async () => {
+  answer = [summary(2)]
+  const list = openList()
+  await settle()
+  holdRequests()
+  mock.timers.tick(60_000)
+  await settle()
+  assert.equal(requests, 1)
+  assert.equal(list.campaigns.value?.length, 1)
+  assert.notEqual(list.error.value, '')
+
+  answer = [summary(1)]
+  releaseRequests()
+  await settle()
+  assert.equal(list.error.value, '')
+  assert.equal(list.campaigns.value?.[0]?.waiting, 1)
+  mock.timers.tick(5000)
+  await settle()
+  assert.equal(requests, 3, 'it follows the campaigns again')
 })

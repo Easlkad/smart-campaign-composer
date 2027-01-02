@@ -1056,6 +1056,39 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 
 **Kanıt:** [deneme](docs/security/auth.sh), [çıktı](docs/security/auth.txt).
 
+## 51. Giriş ve onay ekranları: yarım iş korunur, hiçbir karar kendiliğinden tekrarlanmaz
+
+**Sorun:** Oturum bir saat kullanılmayınca biter (#48). O sırada sayfada kaydedilmemiş metin olabilir, ekranda kampanya bilgileri açık kalır ve uygulama başka sekmelerde de açıktır. Talep de ilk değişiklikte düşer (#50), ama kayıt kendiliğinden yapıldığı için bunu söyleyen bir düğme yoktur.
+
+**Karar 1, oturum bitince sayfa örtülür:** Giriş ekranı aynı adreste açılır. Arkadaki sayfa silinmez, ama görünmez ve klavyeyle ulaşılamaz. Aynı kişi girerse kaldığı yerden sürer. Başka biri girerse sayfa baştan yüklenir, öncekinin yazdıkları kalmaz.
+
+**Karar 2, kesilen işlemi kullanıcı yineler:** Girişten sonra yalnızca liste ve canlı panel kendiliğinden yenilenir. Kaydetme, onaya gönderme, onaylama, durdurma ve metin yazdırma bekler; ekran işlemin yapılmadığını söyler.
+
+**Karar 3, talebin düşeceği önceden yazar:** Sayfanın başında talebi kimin, ne zaman gönderdiği durur. Metin alanlarının üstündeki uyarı, sayfa kaydırılınca da görünür kalır. Talep düşünce aynı yerde cümlesi değişir, böylece yazılan alan yerinden oynamaz.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Ayrı giriş adresine yönlendirmek | Sayfa kapanır, kaydedilmemiş metin kaybolur |
+| Yarım işi `localStorage`'da saklamak | Kampanya metni, çıkıştan sonra da ortak bilgisayarda kalır |
+| İstekleri girişten sonra kendiliğinden yinelemek | Kişi, aradan zaman geçtikten sonra görmeden onay vermiş olur |
+| İlk değişiklikte "talep düşsün mü?" diye sormak | Yazmayı böler; okunmadan kapatılan bir pencere daha |
+| Bekleyen kampanyayı düzenlemeye kapatmak | Talebi geri çekme adımı gerekir, backend'de yok |
+
+**Ayrıntılar:**
+- **Süre:** Sayfa, oturumun biteceği anda backend'e bir kez sorar. Başka sekmede çalışılmışsa süre uzamıştır ve sayfa açık kalır. Bu soru oturumu uzatmaz.
+- **Sekmeler:** Giriş ve çıkış öbür sekmelere `BroadcastChannel` ile duyurulur.
+- **Yetki:** Ekran role değil `can_approve` alanına bakar. Onaylayamayan kişi aynı özeti görür, ama karar kutuları ve gönderim zamanı yerine "Onaya gönder" düğmesi vardır. Kuralı uygulayan yine backend'dir.
+- **Liste:** "Onay bekleyenler" ayrı gruptur ve en uzun bekleyen en üsttedir. #49'daki "Bekleyenler" grubunun adı "Taslaklar ve zamanlananlar" oldu. Açık duran liste yeni talepler için dakikada bir, gönderim sürerken 5 saniyede bir yenilenir; gizli sekmede yenilenmez.
+- **nginx:** Tarayıcının `Host` başlığı API'ye olduğu gibi gider, CSRF kontrolü buna bakar. Sayfa başka bir sitenin çerçevesinde açılmaz.
+
+**Sınırlar:**
+- Oturum bitmişken sekme kapatılır veya sayfa yenilenirse kaydedilmemiş metin uyarısız kaybolur. Uygulama içinde başka sayfaya geçerken sorulur.
+- Örtü, bilgiyi ekrandan gizler. Tarayıcının geliştirici araçlarını açan biri sayfanın belleğini görebilir.
+- Yapay zekanın yazdığı bir metne ilk kez dokunmak, harf geri silinse bile talebi düşürür: "elle düzenlendi" işareti de kaydedilir ve backend bunu değişiklik sayar.
+- Oturum sunucuda erken kapatılırsa (örneğin kullanıcı kapatılırsa) açık canlı panel bunu yarım dakika kadar sonra fark eder.
+
 ## 52. A/B metinleri dönüşümlü gönderilir
 
 **Sorun:** Alıcılar 1.000 kişilik parçalara ayrılır ve her parça tek metin taşır (#39). Kuyruk, mesajları yazılma sırasıyla aldığı için metinler bloklar halinde çıkıyordu. 800 kişilik bir testte önce bütün A'lar, sonra bütün B'ler gitti. Kampanya yarıda durdurulursa B'yi kimse almamış olur; kısa bir provider arızası da tek metne denk gelip onu kötü gösterir.

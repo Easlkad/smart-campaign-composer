@@ -1,12 +1,15 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
-import { approveCampaign, createCampaign, getCampaign, updateCampaign } from '../api/campaigns.ts'
+import { approveCampaign, createCampaign, getCampaign, requestApproval, updateCampaign } from '../api/campaigns.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import { ApiError } from '../api/http.ts'
 import type { Campaign, Decision, Draft, Origin } from './campaign.ts'
 
 const saveDelayMs = 500
 const undecided: Decision = { gapsAccepted: false, everyoneAccepted: false, groupsAccepted: false, fallbacksAccepted: [], scheduledAt: null }
+
+/** What can be tried again after it has failed, besides saving. */
+type RepeatableStep = 'request' | 'approve'
 
 /** Keeps the campaign on the server in step with the page. */
 export function useCampaign() {
@@ -26,15 +29,18 @@ export function useCampaign() {
 
   let origin: Origin | undefined
   let decision = undecided
+  let lastStep: RepeatableStep | undefined
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   // Answers to requests of an earlier campaign are ignored.
   let session = 0
+  let running: Promise<boolean> | undefined
 
   function clear() {
     clearTimeout(saveTimer)
     session++
     origin = undefined
     decision = undecided
+    lastStep = undefined
     saved.value = undefined
     unsaved.value = undefined
     busy.value = false
@@ -43,7 +49,12 @@ export function useCampaign() {
   }
 
   /** Runs one request at a time. The next save needs the version of this one. */
-  async function run(request: () => Promise<Campaign>): Promise<boolean> {
+  function run(request: () => Promise<Campaign>): Promise<boolean> {
+    running = perform(request)
+    return running
+  }
+
+  async function perform(request: () => Promise<Campaign>): Promise<boolean> {
     const startedIn = session
     busy.value = true
     error.value = ''
@@ -102,6 +113,16 @@ export function useCampaign() {
     }
   }
 
+  /** Sends the last edit without waiting any longer. Returns whether the server has everything. */
+  async function saveNow(): Promise<boolean> {
+    clearTimeout(saveTimer)
+    while (busy.value) {
+      await running
+    }
+    await save()
+    return unsaved.value === undefined
+  }
+
   function send(draft: Draft): Promise<Campaign> {
     if (saved.value) {
       return updateCampaign(saved.value.id, saved.value.version, draft)
@@ -112,14 +133,25 @@ export function useCampaign() {
     throw new Error('there is no campaign to save')
   }
 
-  /** Repeats what has failed. */
-  async function retry({ mayApprove }: { mayApprove: boolean }) {
+  /** Repeats what has failed, unless another step has become the right one. */
+  async function retry(step?: RepeatableStep) {
     if (unsaved.value) {
       await save()
-    } else if (mayApprove) {
+    } else if (step === undefined || step !== lastStep) {
+      error.value = ''
+    } else if (step === 'approve') {
       await approve()
     } else {
-      error.value = ''
+      await request()
+    }
+  }
+
+  /** Asks somebody else to approve the campaign as it is now. */
+  async function request() {
+    const campaign = saved.value
+    if (campaign !== undefined && upToDate.value) {
+      lastStep = 'request'
+      await run(() => requestApproval(campaign.id, campaign.version))
     }
   }
 
@@ -128,6 +160,7 @@ export function useCampaign() {
     const campaign = saved.value
     if (campaign !== undefined && upToDate.value) {
       decision = newDecision
+      lastStep = 'approve'
       await run(() => approveCampaign(campaign.id, campaign.version, newDecision))
     }
   }
@@ -146,9 +179,9 @@ export function useCampaign() {
     void save()
   })
 
-  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, approve, changeDecision, retry, clear }
+  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, saveNow, request, approve, changeDecision, retry, clear }
 }
 
 function isOutdated(reason: unknown): boolean {
-  return reason instanceof ApiError && ['version_conflict', 'already_approved', 'other_schedule'].includes(reason.code)
+  return reason instanceof ApiError && ['version_conflict', 'already_approved', 'approval_not_requested', 'other_schedule'].includes(reason.code)
 }

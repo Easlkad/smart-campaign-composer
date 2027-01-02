@@ -15,7 +15,8 @@
   color: var(--color-warning-text);
 }
 
-.scheduled {
+.scheduled,
+.requested {
   color: var(--color-info-text);
 }
 

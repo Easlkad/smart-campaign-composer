@@ -11,6 +11,14 @@
   color: var(--color-text-muted);
 }
 
+.people {
+  font-size: var(--text-small);
+}
+
+.later {
+  font-weight: 600;
+}
+
 .gaps {
   display: grid;
   gap: var(--space-2);

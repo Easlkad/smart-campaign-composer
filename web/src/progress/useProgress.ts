@@ -1,5 +1,6 @@
 import { onScopeDispose, ref, shallowRef } from 'vue'
 
+import { onRequestsResumed } from '../api/http.ts'
 import { watchProgress } from '../api/progress.ts'
 import type { Progress } from './progress.ts'
 
@@ -36,8 +37,10 @@ export function useProgress(campaignID: string) {
   }
 
   document.addEventListener('visibilitychange', followVisibility)
+  const stopResuming = onRequestsResumed(followVisibility)
   followVisibility()
   onScopeDispose(() => {
+    stopResuming()
     document.removeEventListener('visibilitychange', followVisibility)
     pause()
   })
