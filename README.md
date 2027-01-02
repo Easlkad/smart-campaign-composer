@@ -159,7 +159,7 @@ cd web && npm install && npm run dev
 Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar, Anthropic mesaj ID'lerini içeren log ve bulduğumuz hata [docs/claude-api](docs/claude-api/README.md) altında.
 
 ## Eval seti
-`make eval`, 102 segment ve 33 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Kuralların seçtiği müşterileri ve mesajların izinli kişilere gittiğini de sabit 115 müşteriyle denetler. Anahtar yoksa mock'u ölçer. Kötü niyetli 34 ve normal 22 brief ayrı çalışır: `docker compose run --rm --build -T eval -safety` ([rapor](docs/claude-api/safety.md)). Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
+`make eval`, 102 segment ve 49 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Kuralların seçtiği müşterileri ve mesajların izinli kişilere gittiğini de sabit 115 müşteriyle denetler. Anahtar yoksa mock'u ölçer. Kötü niyetli 34 ve normal 22 brief ayrı çalışır: `docker compose run --rm --build -T eval -safety` ([rapor](docs/claude-api/safety.md)). Doğal dille düzenlemenin 25 talimatı da ayrıdır: `docker compose run --rm --build -T eval -edits`. Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
 
 ## Ölçekleme
 İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. API en fazla 10, worker en fazla 4 veritabanı bağlantısı açar ve Postgres toplam 100 kabul eder: bir API ile 20 worker sığar. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).

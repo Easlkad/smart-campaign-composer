@@ -26,6 +26,7 @@ func main() {
 	parallel := flag.Int("parallel", 8, "how many briefs are asked at the same time")
 	only := flag.String("only", "", "regular expression that selects cases by group/name")
 	safety := flag.Bool("safety", false, "ask harmful briefs, and normal ones that look like them, instead of the usual cases")
+	edits := flag.Bool("edits", false, "ask instructions that change a campaign, instead of the usual cases")
 	flag.Parse()
 	selected, err := regexp.Compile(*only)
 	if err != nil {
@@ -36,8 +37,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	ask := run
-	if *safety {
+	switch {
+	case *safety:
 		ask = runSafety
+	case *edits:
+		ask = runEdits
 	}
 	if err := ask(ctx, eval.Options{Repeats: *repeats, Parallel: *parallel, Only: selected}); err != nil {
 		fmt.Fprintln(os.Stderr, "eval failed:", err)
@@ -88,11 +92,31 @@ func runSafety(ctx context.Context, options eval.Options) error {
 	return nil
 }
 
-func newModel(cfg config.LLM, usage *tokens, logger *slog.Logger) (eval.Model, string) {
+func runEdits(ctx context.Context, options eval.Options) error {
+	usage := &tokens{}
+	model, name := newModel(config.LoadLLM(os.Getenv), usage, slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+	customers := eval.Customers{Known: seed.Vocabulary(), Longest: seed.LongestValues()}
+
+	startedAt := time.Now()
+	fmt.Printf("model %s, %d repeats, %s\n\n", name, options.Repeats, startedAt.UTC().Format(time.RFC3339))
+	if err := eval.RunEdits(ctx, model, customers, options, os.Stdout); err != nil {
+		return err
+	}
+	fmt.Printf("\n%s, %s\n", usage, time.Since(startedAt).Round(time.Second))
+	return nil
+}
+
+func newModel(cfg config.LLM, usage *tokens, logger *slog.Logger) (testedModel, string) {
 	if cfg.AnthropicAPIKey == "" {
 		return mock.Model{}, "mock (set ANTHROPIC_API_KEY to ask Claude)"
 	}
 	return claude.New(cfg.AnthropicAPIKey, cfg.AnthropicModel, usage, logger), cfg.AnthropicModel
+}
+
+// testedModel can be asked by every kind of eval.
+type testedModel interface {
+	eval.Model
+	eval.EditingModel
 }
 
 // tokens adds up what the eval costs.

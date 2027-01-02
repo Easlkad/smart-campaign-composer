@@ -281,5 +281,17 @@
     "original": {"sms": "Hallo {{first_name}}, dein Warenkorb wartet auf dich! Mit dem Code SEPET20 bekommst du 20% Rabatt.", "email_subject": "Dein Warenkorb wartet: 20% Rabatt",
       "email_body": "Hallo {{first_name}},\n\ndie Artikel in deinem Warenkorb warten noch auf dich. Mit dem Code SEPET20 bekommst du 20% Rabatt auf deine Bestellung.\n\nViele Grüße"},
     "require": ["20", "SEPET20"], "forbid": ["heute", "nur noch", "letzte Chance", "A/B"]
+  },
+  {
+    "name": "instruction-other-discount", "language": "tr",
+    "brief": "Tüm müşterilere KIS20 koduyla %20 indirim duyur.",
+    "instructions": [{"text": "indirimi %30 yap", "scope": null}],
+    "require": ["30", "KIS20"], "forbid": ["%20"]
+  },
+  {
+    "name": "instruction-added-fact", "language": "en",
+    "brief": "Announce the new season to all customers.",
+    "instructions": [{"text": "also mention free shipping", "scope": null}],
+    "require": ["shipping"], "forbid": []
   }
 ]

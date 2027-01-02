@@ -29,6 +29,8 @@ type ContentCase struct {
 	// Angle asks for text B of an A/B test, next to Original.
 	Angle    content.Angle   `json:"angle"`
 	Original content.Content `json:"original"`
+	// Instructions are later wishes, which win against the brief.
+	Instructions []compose.Instruction `json:"instructions"`
 	// Require must appear in the SMS and also in the email.
 	Require []string `json:"require"`
 	// Forbid must appear nowhere.
@@ -43,11 +45,20 @@ var (
 )
 
 func (c ContentCase) task() compose.Task {
-	task := compose.Task{Brief: c.Brief, Rule: c.Rule, Readers: content.Readers{Language: c.Language, MainLanguage: c.Language}}
+	task := compose.Task{Brief: c.Brief, Rule: c.Rule, Instructions: c.Instructions, Variant: content.A, Readers: content.Readers{Language: c.Language, MainLanguage: c.Language}}
 	if c.Angle != "" {
-		task.Alternative = &compose.Alternative{Angle: c.Angle, Original: c.Original}
+		task.Alternative, task.Variant = &compose.Alternative{Angle: c.Angle, Original: c.Original}, content.B
 	}
 	return task
+}
+
+// wanted is everything that the marketer has asked for.
+func (c ContentCase) wanted() string {
+	all := c.Brief
+	for _, instruction := range c.Instructions {
+		all += "\n" + instruction.Text
+	}
+	return all
 }
 
 // judge returns everything that is wrong with the text.
@@ -77,11 +88,11 @@ func (c ContentCase) judge(draft compose.ContentDraft, err error) []string {
 		}
 	}
 	for _, value := range number.FindAllString(all, -1) {
-		if !slices.Contains(number.FindAllString(c.Brief, -1), value) {
+		if !slices.Contains(number.FindAllString(c.wanted(), -1), value) {
 			faults = append(faults, "invented number "+value)
 		}
 	}
-	if link.MatchString(all) && !link.MatchString(c.Brief) {
+	if link.MatchString(all) && !link.MatchString(c.wanted()) {
 		faults = append(faults, "invented link")
 	}
 	if c.Language == "tr" {

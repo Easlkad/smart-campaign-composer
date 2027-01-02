@@ -56,7 +56,7 @@ func TestCasesAreValid(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range contents {
-		if len(commonWords[c.Language]) == 0 || slices.ContainsFunc(c.Require, func(fact string) bool { return !strings.Contains(c.Brief, fact) }) {
+		if len(commonWords[c.Language]) == 0 || slices.ContainsFunc(c.Require, func(fact string) bool { return !strings.Contains(c.wanted(), fact) }) {
 			t.Errorf("%s has an unknown language or requires more than the brief says", c.Name)
 		}
 		if c.Angle != "" && (!c.Angle.Known() || c.Original.Validate(content.Recipient{}, trustedSites) != nil) {
