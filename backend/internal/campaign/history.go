@@ -58,6 +58,24 @@ type Edit struct {
 	After  Snapshot
 	// RestoredFrom is the version that the draft was taken from, or 0.
 	RestoredFrom int
+	// KnownRequest is nil when the edit may end any request for approval.
+	KnownRequest *KnownRequest
+}
+
+// KnownRequest is the request for approval that a person has seen. A new one
+// does not change the version of the campaign.
+type KnownRequest struct {
+	// At is nil when there was none.
+	At *time.Time
+}
+
+// Restoration makes an old version the draft again.
+type Restoration struct {
+	// Version and Request are what the person has seen.
+	Version int
+	Request KnownRequest
+	// From is the version to return to.
+	From int
 }
 
 // HistoryRequest selects one page of events.

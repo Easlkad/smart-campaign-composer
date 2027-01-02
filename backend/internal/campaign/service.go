@@ -27,7 +27,8 @@ type Store interface {
 	// customers whom the rule selects now, afterwards those with a message.
 	CountVariants(ctx context.Context, campaign Campaign) (VariantCounts, error)
 	// Update fails with ErrVersionConflict or ErrAlreadyApproved when the
-	// campaign is no longer the draft that the caller has read.
+	// campaign is no longer the draft that the caller has read, and with
+	// ErrRequestChanged when it would end a request that nobody has seen.
 	Update(ctx context.Context, id string, by account.UserID, edit Edit) (Campaign, error)
 	// RequestApproval asks for the approval of this version. Asking again
 	// changes nothing and returns the campaign with the first request.
@@ -150,7 +151,7 @@ func (s *Service) Update(ctx context.Context, id string, by account.UserID, vers
 
 // Restore makes a new version of an old one. What is valid may have changed
 // since, so the old draft is checked like a new one.
-func (s *Service) Restore(ctx context.Context, id string, by account.UserID, version, from int) (Campaign, error) {
+func (s *Service) Restore(ctx context.Context, id string, by account.UserID, restoration Restoration) (Campaign, error) {
 	saved, err := s.store.Get(ctx, id)
 	if err != nil {
 		return Campaign{}, err
@@ -158,10 +159,10 @@ func (s *Service) Restore(ctx context.Context, id string, by account.UserID, ver
 	if saved.ApprovedAt != nil {
 		return Campaign{}, ErrAlreadyApproved
 	}
-	if saved.Version != version {
+	if saved.Version != restoration.Version {
 		return Campaign{}, ErrVersionConflict
 	}
-	old, err := s.store.Revision(ctx, id, from)
+	old, err := s.store.Revision(ctx, id, restoration.From)
 	if err != nil {
 		return Campaign{}, err
 	}
@@ -174,7 +175,7 @@ func (s *Service) Restore(ctx context.Context, id string, by account.UserID, ver
 	if old.Draft.sameAs(saved.Draft) {
 		return saved, nil
 	}
-	return s.store.Update(ctx, id, by, Edit{Before: saved, After: old.Snapshot, RestoredFrom: from})
+	return s.store.Update(ctx, id, by, Edit{Before: saved, After: old.Snapshot, RestoredFrom: restoration.From, KnownRequest: &restoration.Request})
 }
 
 func (s *Service) History(ctx context.Context, id string, request HistoryRequest) (History, error) {

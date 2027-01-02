@@ -60,8 +60,15 @@ func (f fakeCampaigns) Approve(_ context.Context, id string, by account.User, ap
 	}, f.err
 }
 
-func (f fakeCampaigns) Restore(_ context.Context, id string, by account.UserID, version, from int) (campaign.Campaign, error) {
-	return campaign.Campaign{ID: id, CreatedBy: &campaign.Person{Username: string(by)}, Version: version + 1, Origin: campaign.Origin{Brief: fmt.Sprintf("from %d", from)}}, f.err
+func (f fakeCampaigns) Restore(_ context.Context, id string, by account.UserID, restoration campaign.Restoration) (campaign.Campaign, error) {
+	if restoration.Version == 1 {
+		return campaign.Campaign{}, campaign.ErrRequestChanged
+	}
+	brief := fmt.Sprintf("from %d, no request", restoration.From)
+	if at := restoration.Request.At; at != nil {
+		brief = fmt.Sprintf("from %d, request %d", restoration.From, at.Nanosecond())
+	}
+	return campaign.Campaign{ID: id, CreatedBy: &campaign.Person{Username: string(by)}, Version: restoration.Version + 1, Origin: campaign.Origin{Brief: brief}}, f.err
 }
 
 func (f fakeCampaigns) History(_ context.Context, _ string, request campaign.HistoryRequest) (campaign.History, error) {
@@ -112,8 +119,12 @@ func TestCampaignEndpoints(t *testing.T) {
 		{"GET", "/campaigns/7/revisions/5", ``, http.StatusOK, `{"version":5,`},
 		{"GET", "/campaigns/7/revisions/x", ``, http.StatusNotFound, "revision_not_found"},
 		{"GET", "/campaigns/7/revisions/99999999999", ``, http.StatusNotFound, "revision_not_found"},
-		{"POST", "/campaigns/7/restore", `{"version":15,"from_version":5}`, http.StatusOK, `"brief":"from 5"`},
-		{"POST", "/campaigns/7/restore", `{"version":15,"from_version":5}`, http.StatusOK, `"version":16`},
+		{"POST", "/campaigns/7/restore", `{"version":15,"from_version":5,"approval_requested_at":null}`, http.StatusOK, `"brief":"from 5, no request"`},
+		{"POST", "/campaigns/7/restore", `{"version":15,"from_version":5,"approval_requested_at":"2027-01-02T10:00:00.123456Z"}`, http.StatusOK, `"brief":"from 5, request 123456000"`},
+		{"POST", "/campaigns/7/restore", `{"version":15,"from_version":5,"approval_requested_at":null}`, http.StatusOK, `"version":16`},
+		{"POST", "/campaigns/7/restore", `{"version":15,"from_version":5}`, http.StatusBadRequest, "approval_requested_at is required"},
+		{"POST", "/campaigns/7/restore", `{"version":15,"from_version":5,"approval_requested_at":"now"}`, http.StatusBadRequest, "invalid_request"},
+		{"POST", "/campaigns/7/restore", `{"version":1,"from_version":5,"approval_requested_at":null}`, http.StatusConflict, "approval_request_changed"},
 		{"POST", "/campaigns/7/restore", `{"version":15}`, http.StatusBadRequest, "invalid_request"},
 		{"GET", "/campaigns/creators", ``, http.StatusOK, `{"creators":[{"username":"ada","name":"Ada"}]}`},
 		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},

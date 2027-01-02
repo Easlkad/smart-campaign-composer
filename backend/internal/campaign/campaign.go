@@ -13,6 +13,7 @@ import (
 var (
 	ErrNotFound             = errors.New("the campaign does not exist")
 	ErrVersionConflict      = errors.New("the campaign has changed since it was read")
+	ErrRequestChanged       = errors.New("somebody has asked for the approval since the campaign was read")
 	ErrAlreadyApproved      = errors.New("the campaign is already approved")
 	ErrInvalidContent       = errors.New("the content has problems")
 	ErrNoRecipients         = errors.New("nobody in the segment may be contacted")

@@ -21,7 +21,7 @@ type CampaignService interface {
 	Search(ctx context.Context, search campaign.Search) (campaign.Page, error)
 	Creators(ctx context.Context) ([]campaign.Person, error)
 	Update(ctx context.Context, id string, by account.UserID, version int, draft campaign.Draft) (campaign.Campaign, error)
-	Restore(ctx context.Context, id string, by account.UserID, version, from int) (campaign.Campaign, error)
+	Restore(ctx context.Context, id string, by account.UserID, restoration campaign.Restoration) (campaign.Campaign, error)
 	History(ctx context.Context, id string, request campaign.HistoryRequest) (campaign.History, error)
 	Revision(ctx context.Context, id string, version int) (campaign.Revision, error)
 	RequestApproval(ctx context.Context, id string, by account.UserID, version int) (campaign.Campaign, error)

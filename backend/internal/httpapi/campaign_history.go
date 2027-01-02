@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -77,6 +78,9 @@ func (h campaignHandler) restore(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Version     int `json:"version"`
 		FromVersion int `json:"from_version"`
+		// RequestedAt may be null, but not missing: the caller must know that a
+		// request ends.
+		RequestedAt json.RawMessage `json:"approval_requested_at"`
 	}
 	if err := readJSON(w, r, &request); err != nil {
 		writeInvalidJSON(w, err)
@@ -86,6 +90,11 @@ func (h campaignHandler) restore(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, errors.New("version and from_version are required"))
 		return
 	}
-	restored, err := h.service.Restore(r.Context(), r.PathValue("id"), currentUser(r).ID, request.Version, request.FromVersion)
+	restoration := campaign.Restoration{Version: request.Version, From: request.FromVersion}
+	if err := json.Unmarshal(request.RequestedAt, &restoration.Request.At); err != nil {
+		writeInvalidJSON(w, errors.New("approval_requested_at is required, and null without a request"))
+		return
+	}
+	restored, err := h.service.Restore(r.Context(), r.PathValue("id"), currentUser(r).ID, restoration)
 	h.respond(w, r, http.StatusOK, restored, err)
 }

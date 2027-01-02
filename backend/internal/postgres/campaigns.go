@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -21,8 +22,15 @@ func personColumn(campaigns, column string) string {
 
 // requestColumns are NULL when the request was for an older version.
 func requestColumns(campaigns string) string {
-	current := `CASE WHEN ` + campaigns + `.approval_requested_version = ` + campaigns + `.version THEN `
-	return current + campaigns + `.approval_requested_at END, ` + current + personColumn(campaigns, "approval_requested_by") + ` END`
+	return requestedAt(campaigns) + `, ` + ifRequested(campaigns) + personColumn(campaigns, "approval_requested_by") + ` END`
+}
+
+func requestedAt(campaigns string) string {
+	return ifRequested(campaigns) + campaigns + `.approval_requested_at END`
+}
+
+func ifRequested(campaigns string) string {
+	return `CASE WHEN ` + campaigns + `.approval_requested_version = ` + campaigns + `.version THEN `
 }
 
 var campaignColumns = `
@@ -172,16 +180,19 @@ func (c *Campaigns) Update(ctx context.Context, id string, by account.UserID, ed
 
 	// The conditions make reading, comparing and writing a single step. The
 	// row stays locked while the texts change, so an approval sees all or none.
-	const query = `
+	// Postgres checks them again after it has waited for a request.
+	query := `
 		UPDATE campaigns SET rule = $3, unsupported = $4, angle_b = $5, version = version + 1
-		WHERE id = $1 AND version = $2 AND approved_at IS NULL
+		WHERE id = $1 AND version = $2 AND approved_at IS NULL AND (NOT $6 OR ` + requestedAt("campaigns") + ` IS NOT DISTINCT FROM $7)
 		RETURNING coalesce(old.approval_requested_version = old.version, false) AND declined = ''`
 
+	known := cmp.Or(edit.KnownRequest, &campaign.KnownRequest{})
 	var updated campaign.Campaign
 	err = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
 		after := edit.After
 		var endedRequest bool
-		if err := tx.QueryRow(ctx, query, campaignID, edit.Before.Version, after.Rule, after.Unsupported, after.AngleB).Scan(&endedRequest); err != nil {
+		err := tx.QueryRow(ctx, query, campaignID, edit.Before.Version, after.Rule, after.Unsupported, after.AngleB, edit.KnownRequest != nil, known.At).Scan(&endedRequest)
+		if err != nil {
 			return err
 		}
 		if updated, err = writeTexts(ctx, tx, campaignID, after.Texts); err != nil {
@@ -190,7 +201,7 @@ func (c *Campaigns) Update(ctx context.Context, id string, by account.UserID, ed
 		return recordEdit(ctx, tx, campaignID, by, edit, updated, endedRequest)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return campaign.Campaign{}, c.explainMissedUpdate(ctx, id)
+		return campaign.Campaign{}, c.explainMissedUpdate(ctx, id, edit)
 	}
 	if err != nil {
 		return campaign.Campaign{}, fmt.Errorf("update campaign: %w", err)
@@ -213,7 +224,7 @@ func writeTexts(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, texts []
 	return scanCampaign(tx.QueryRow(ctx, getCampaignQuery, campaignID))
 }
 
-func (c *Campaigns) explainMissedUpdate(ctx context.Context, id string) error {
+func (c *Campaigns) explainMissedUpdate(ctx context.Context, id string, edit campaign.Edit) error {
 	current, err := c.Get(ctx, id)
 	if err != nil {
 		return err
@@ -221,7 +232,10 @@ func (c *Campaigns) explainMissedUpdate(ctx context.Context, id string) error {
 	if current.ApprovedAt != nil {
 		return campaign.ErrAlreadyApproved
 	}
-	return campaign.ErrVersionConflict
+	if current.Version != edit.Before.Version {
+		return campaign.ErrVersionConflict
+	}
+	return campaign.ErrRequestChanged
 }
 
 // Decline may meet an approval. Whichever locks the row first wins.
