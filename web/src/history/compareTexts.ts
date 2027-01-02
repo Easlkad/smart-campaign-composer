@@ -23,9 +23,10 @@ type Pair = [before: number, after: number]
 /** Enough for normal emails of the greatest length. Above it the browser would stop for too long. */
 const maxCells = 10_000_000
 
-const words = new Intl.Segmenter('tr', { granularity: 'word' })
 /** What the segmenter would take apart: variables, links, and numbers with their percent sign. */
-const unbroken = /\{\{[^{}]*\}\}|https?:\/\/\S+|(?<![\p{L}\p{N}])%?\p{N}+(?:[.,:]\p{N}+)*%?(?![\p{L}\p{N}\p{M}])/gu
+const unbroken = /\{\{[^{}]*\}\}|https?:\/\/\S+|%?\p{N}+(?:[.,:]\p{N}+)*%?(?![\p{L}\p{N}\p{M}])/gu
+/** A number after it belongs to a name, such as "iphone15". Safari before 16.4 cannot even load a pattern that looks behind. */
+const endsInWord = /[\p{L}\p{N}]$/u
 /** Spaces and punctuation within a line. */
 const separator = /^[^\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}\n]*$/u
 
@@ -38,17 +39,22 @@ export function compareTexts(before: string, after: string): Comparison {
 }
 
 function splitText(text: string): string[] {
+  const splitWords = chooseSplitter()
   const tokens: string[] = []
   let done = 0
   for (const match of text.matchAll(unbroken)) {
+    if (/^[%\p{N}]/u.test(match[0]) && endsInWord.test(text.slice(Math.max(0, match.index - 2), match.index))) continue
     tokens.push(...splitWords(text.slice(done, match.index)), match[0])
     done = match.index + match[0].length
   }
   return [...tokens, ...splitWords(text.slice(done))]
 }
 
-function splitWords(text: string): string[] {
-  return Array.from(words.segment(text), ({ segment }) => segment)
+/** Firefox before 125 has no segmenter. There, punctuation and emojis stay with their word. */
+function chooseSplitter(): (text: string) => string[] {
+  if (!('Segmenter' in Intl)) return (text) => text.split(/(\s+)/).filter((part) => part !== '')
+  const words = new Intl.Segmenter('tr', { granularity: 'word' })
+  return (text) => Array.from(words.segment(text), ({ segment }) => segment)
 }
 
 function findBlocks(before: string[], after: string[]): Block[] {

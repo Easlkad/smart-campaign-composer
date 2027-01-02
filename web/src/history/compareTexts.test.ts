@@ -62,6 +62,20 @@ test('variables, numbers and links are changed as a whole', () => {
   assert.deepEqual(compare('Merhaba {{first_name', 'Merhaba {{first_name}}'), ['Merhaba [{{first_name]', 'Merhaba [{{first_name}}]'])
 })
 
+test('a number within a name stays with it', () => {
+  assert.deepEqual(compare('iphone15 kılıfı', 'iphone16 kılıfı'), ['[iphone15] kılıfı', '[iphone16] kılıfı'])
+})
+
+test('a browser without a segmenter compares whole words with their punctuation', () => {
+  const segmenter = Object.getOwnPropertyDescriptor(Intl, 'Segmenter')!
+  Reflect.deleteProperty(Intl, 'Segmenter')
+  try {
+    assert.deepEqual(compare('Merhaba {{first_name}}, hemen gel! 👩‍👩‍👧', 'Merhaba {{first_name}}, yarın gel! 👩‍👩‍👦'), ['Merhaba {{first_name}}, [hemen] gel! [👩‍👩‍👧]', 'Merhaba {{first_name}}, [yarın] gel! [👩‍👩‍👦]'])
+  } finally {
+    Object.defineProperty(Intl, 'Segmenter', segmenter)
+  }
+})
+
 /** The greatest length of an email, see backend/internal/content/content.go. */
 const longest = 5000
 const sentence = 'Merhaba {{first_name}}, İstanbul’daki mağazamızda %30 indirim seni bekliyor 🎉\n'
