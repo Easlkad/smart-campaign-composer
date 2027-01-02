@@ -1,16 +1,19 @@
 import { onScopeDispose, readonly, ref, shallowRef } from 'vue'
 
-import { pathOf, readRoute, type Route } from './routes.ts'
+import { onlySearchDiffers, pathOf, readRoute, type Route } from './routes.ts'
 
-const route = shallowRef<Route>(readRoute(window.location.pathname))
+const route = shallowRef<Route>(readRoute(window.location))
 /** Grows with every visit, so that opening a screen again starts it afresh. */
 const visit = ref(0)
 let mayLeave = () => true
 let finish = async () => true
 
 window.addEventListener('popstate', () => {
-  if (mayLeave()) {
-    show(readRoute(window.location.pathname))
+  const next = readRoute(window.location)
+  if (onlySearchDiffers(route.value, next)) {
+    route.value = next
+  } else if (mayLeave()) {
+    show(next)
   } else {
     // The browser has already changed the address.
     window.history.pushState(null, '', pathOf(route.value))
@@ -26,6 +29,12 @@ export function openRoute(next: Route) {
     show(next)
     window.scrollTo(0, 0)
   }
+}
+
+/** Adds a step to the history that stays on the open screen. */
+export function pushRoute(next: Route) {
+  window.history.pushState(null, '', pathOf(next))
+  route.value = next
 }
 
 /** Corrects the address of the screen that is already open. */
