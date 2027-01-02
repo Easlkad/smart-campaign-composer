@@ -15,6 +15,15 @@
   font-weight: 600;
 }
 
+.and,
+.meaning {
+  color: var(--color-text-muted);
+}
+
+.and {
+  font-weight: 400;
+}
+
 /* On the line of the legend, although it comes last for the keyboard. */
 .remove {
   position: absolute;

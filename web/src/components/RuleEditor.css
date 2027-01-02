@@ -5,14 +5,19 @@
 
 .hint {
   color: var(--color-text-muted);
+  font-size: var(--text-small);
 }
 
-.or {
-  margin: 0;
+.lead {
   font-weight: 600;
 }
 
+.or {
+  color: var(--color-text-muted);
+}
+
 .group {
+  position: relative;
   display: grid;
   gap: var(--space-3);
   min-width: 0;
@@ -30,9 +35,20 @@
   font-weight: 600;
 }
 
-.group > button,
-.alternative {
-  justify-self: start;
+/* On the line of the legend, although it comes last for the keyboard. */
+.remove-group {
+  position: absolute;
+  top: -6px;
+  right: 0;
+  padding: 6px 11px;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.remove-group:hover:not(:disabled) {
+  background: var(--color-subtle);
+  color: var(--color-danger-text);
 }
 
 .problem {
