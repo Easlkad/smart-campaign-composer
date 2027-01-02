@@ -12,6 +12,7 @@ import ClosableNotice from '../components/ClosableNotice.vue'
 import ContentEditor from '../components/ContentEditor.vue'
 import HiddenNotices from '../components/HiddenNotices.vue'
 import MessagePreview from '../components/MessagePreview.vue'
+import PageHeader from '../components/PageHeader.vue'
 import ProgressPanel from '../components/ProgressPanel.vue'
 import ReadingQuestion from '../components/ReadingQuestion.vue'
 import SaveError from '../components/SaveError.vue'
@@ -28,8 +29,11 @@ import { groupsOf, type Reading, type Rule } from '../segment/rule.ts'
 import { useReadings } from '../segment/useReadings.ts'
 import { useSegmentProposal } from '../segment/useSegmentProposal.ts'
 
-/** The campaign of the address. A new campaign gets its ID when it is saved. */
-const props = defineProps<{ id?: string }>()
+const props = defineProps<{
+  title: string
+  /** The campaign of the address. A new campaign gets its ID when it is saved. */
+  id?: string
+}>()
 
 const segment = useSegmentProposal()
 const campaign = useCampaign()
@@ -239,109 +243,109 @@ function mayDiscardEdits(): boolean {
 </script>
 
 <template>
-  <main class="screen">
-    <header>
-      <h1>Kampanya oluştur</h1>
-      <p class="intro">Kime ne söylemek istediğinizi yazın, hedef kitleyi birlikte kontrol edelim.</p>
-    </header>
+  <main>
+    <PageHeader :title="title" />
+    <div class="content">
+      <p v-if="id === undefined" class="intro">Kime ne söylemek istediğinizi yazın, hedef kitleyi birlikte kontrol edelim.</p>
 
-    <ClosableNotice v-if="info?.llm === 'mock'" id="mock" tone="info">
-      Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe ve İngilizce kalıp anlaşılıyor. Brief kutusunun altındaki örneklerle başlayabilirsiniz.
-    </ClosableNotice>
+      <ClosableNotice v-if="info?.llm === 'mock'" id="mock" tone="info">
+        Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe ve İngilizce kalıp anlaşılıyor. Brief kutusunun altındaki örneklerle başlayabilirsiniz.
+      </ClosableNotice>
 
-    <BriefForm v-model="brief" :examples="info?.examples ?? []" :busy="segment.loading.value" :locked="approved" @submit="composeSegment" />
-    <p v-if="segment.error.value" class="notice notice-danger" role="alert">{{ segment.error.value }}</p>
+      <BriefForm v-model="brief" :examples="info?.examples ?? []" :busy="segment.loading.value" :locked="approved" @submit="composeSegment" />
+      <p v-if="segment.error.value" class="notice notice-danger" role="alert">{{ segment.error.value }}</p>
 
-    <div v-if="briefChanged" class="notice notice-warning with-action" role="status">
-      <p>Brief’i değiştirdiniz. Aşağıdaki hedef kitle ve mesajlar hâlâ önceki brief’e ait.</p>
-      <button class="secondary" type="button" @click="brief = segment.brief.value">Önceki brief’e dön</button>
+      <div v-if="briefChanged" class="notice notice-warning with-action" role="status">
+        <p>Brief’i değiştirdiniz. Aşağıdaki hedef kitle ve mesajlar hâlâ önceki brief’e ait.</p>
+        <button class="secondary" type="button" @click="brief = segment.brief.value">Önceki brief’e dön</button>
+      </div>
+
+      <template v-if="proposal">
+        <SegmentSummary
+          :proposal="proposal"
+          :editable="!locked && !writing"
+          :editing="segment.editing.value"
+          :applying="segment.applying.value"
+          :editError="segment.editError.value"
+          @edit="segment.startEditing"
+          @apply="applyRule"
+          @cancel="segment.stopEditing"
+          :groupSizes="question.current.value?.groups"
+        >
+          <ReadingQuestion
+            v-if="!locked && groupsOf(proposal.rule).length > 0"
+            :readings="question.readings.value"
+            :current="question.current.value"
+            :accepted="question.accepted.value"
+            :failed="question.failed.value"
+            :busy="writing || segment.applying.value"
+            :error="segment.editError.value"
+            @choose="chooseReading"
+            @retry="question.load"
+          />
+        </SegmentSummary>
+        <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
+        <button v-else-if="!locked && (states.length === 0 || rewrite.texts.length > 0)" class="write" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged || question.unanswered.value" @click="writeTexts">
+          {{ writeLabel }}
+        </button>
+      </template>
+
+      <p v-if="refusal" class="notice notice-danger" role="alert">{{ refusal }}</p>
+      <div v-if="current && needsCheck(current) && !locked" class="notice notice-warning with-action" role="status">
+        <p v-if="current.outdated">Bu metin önceki hedef kitleye göre yazıldı. Yeni kitle için doğru mu? Değilse düzenleyin veya yeniden yazdırın.</p>
+        <p v-else>A metni yeniden yazıldı, düzenlediğiniz B metni korundu. B hâlâ A’dan farklı bir şey söylüyor mu?</p>
+        <button class="secondary" type="button" :disabled="writing" @click="confirmText">Kontrol ettim, uygun</button>
+      </div>
+      <ContentEditor
+        v-if="current"
+        :states="states"
+        :current="current"
+        :brief="segment.brief.value"
+        :writing="writing"
+        :mayWrite="mayWrite"
+        :locked="locked"
+        @edit="editContent"
+        :angle="angle"
+        :trustedSites="info?.trusted_sites"
+        @select="texts.select"
+        @write="writeText"
+        @addVariant="addVariant"
+        @removeVariant="removeVariant"
+      />
+      <MessagePreview
+        v-if="current && current.previews.length > 0"
+        :key="current.language + current.variant"
+        :previews="current.previews"
+        :outdated="current.review === undefined"
+      />
+
+      <HiddenNotices />
+      <SaveError
+        v-if="campaign.error.value"
+        :message="campaign.error.value"
+        :outdated="campaign.outdated.value"
+        @retry="retry"
+        @reload="saved && openCampaign(saved.id)"
+      />
+      <ApprovalPanel
+        v-if="proposal && finished.length > 0 && !obstacle && !declined"
+        :audience="proposal.audience"
+        :rule="proposal.rule"
+        :mainLanguage="proposal.language"
+        :textLanguages="textLanguages"
+        :angle="angle"
+        :missingVariants="missingVariants"
+        :saved="saved"
+        :gaps="proposal.unsupported"
+        :approved="approved ? saved : undefined"
+        :readiness="readiness"
+        :groupsAccepted="question.accepted.value"
+        @approve="campaign.approve"
+        @change="campaign.changeDecision"
+        @restart="openRoute({ screen: 'compose' })"
+      />
+      <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" />
     </div>
-
-    <template v-if="proposal">
-      <SegmentSummary
-        :proposal="proposal"
-        :editable="!locked && !writing"
-        :editing="segment.editing.value"
-        :applying="segment.applying.value"
-        :editError="segment.editError.value"
-        @edit="segment.startEditing"
-        @apply="applyRule"
-        @cancel="segment.stopEditing"
-        :groupSizes="question.current.value?.groups"
-      >
-        <ReadingQuestion
-          v-if="!locked && groupsOf(proposal.rule).length > 0"
-          :readings="question.readings.value"
-          :current="question.current.value"
-          :accepted="question.accepted.value"
-          :failed="question.failed.value"
-          :busy="writing || segment.applying.value"
-          :error="segment.editError.value"
-          @choose="chooseReading"
-          @retry="question.load"
-        />
-      </SegmentSummary>
-      <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
-      <button v-else-if="!locked && (states.length === 0 || rewrite.texts.length > 0)" class="write" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged || question.unanswered.value" @click="writeTexts">
-        {{ writeLabel }}
-      </button>
-    </template>
-
-    <p v-if="refusal" class="notice notice-danger" role="alert">{{ refusal }}</p>
-    <div v-if="current && needsCheck(current) && !locked" class="notice notice-warning with-action" role="status">
-      <p v-if="current.outdated">Bu metin önceki hedef kitleye göre yazıldı. Yeni kitle için doğru mu? Değilse düzenleyin veya yeniden yazdırın.</p>
-      <p v-else>A metni yeniden yazıldı, düzenlediğiniz B metni korundu. B hâlâ A’dan farklı bir şey söylüyor mu?</p>
-      <button class="secondary" type="button" :disabled="writing" @click="confirmText">Kontrol ettim, uygun</button>
-    </div>
-    <ContentEditor
-      v-if="current"
-      :states="states"
-      :current="current"
-      :brief="segment.brief.value"
-      :writing="writing"
-      :mayWrite="mayWrite"
-      :locked="locked"
-      @edit="editContent"
-      :angle="angle"
-      :trustedSites="info?.trusted_sites"
-      @select="texts.select"
-      @write="writeText"
-      @addVariant="addVariant"
-      @removeVariant="removeVariant"
-    />
-    <MessagePreview
-      v-if="current && current.previews.length > 0"
-      :key="current.language + current.variant"
-      :previews="current.previews"
-      :outdated="current.review === undefined"
-    />
-
-    <HiddenNotices />
-    <SaveError
-      v-if="campaign.error.value"
-      :message="campaign.error.value"
-      :outdated="campaign.outdated.value"
-      @retry="retry"
-      @reload="saved && openCampaign(saved.id)"
-    />
-    <ApprovalPanel
-      v-if="proposal && finished.length > 0 && !obstacle && !declined"
-      :audience="proposal.audience"
-      :rule="proposal.rule"
-      :mainLanguage="proposal.language"
-      :textLanguages="textLanguages"
-      :angle="angle"
-      :missingVariants="missingVariants"
-      :saved="saved"
-      :gaps="proposal.unsupported"
-      :approved="approved ? saved : undefined"
-      :readiness="readiness"
-      :groupsAccepted="question.accepted.value"
-      @approve="campaign.approve"
-      @change="campaign.changeDecision"
-      @restart="openRoute({ screen: 'compose' })"
-    />
-    <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" />
   </main>
 </template>
 

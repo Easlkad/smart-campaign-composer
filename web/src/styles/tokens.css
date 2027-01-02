@@ -9,12 +9,15 @@
   --color-text-muted: light-dark(#62665e, #a3a89d);
   /* Under the pointer, and behind text that cannot be edited. */
   --color-subtle: light-dark(#f6f6f2, #282d26);
+  --color-sidebar: light-dark(#f6f6f2, #1b1e1a);
   --color-border: light-dark(#e5e6e1, #2d312b);
   /* Shows where a control is, so it needs more contrast than a dividing line. */
   --color-control-border: light-dark(#868a81, #777d72);
   --color-primary: light-dark(#0b6e4a, #63c397);
   --color-primary-hover: light-dark(#08573a, #7dd3aa);
   --color-on-primary: light-dark(#ffffff, #0c1f16);
+  /* Behind the place that is open in the menu. */
+  --color-selected: light-dark(#dfeae3, #26382e);
   --color-warning-text: light-dark(#7a4b00, #e9b872);
   --color-warning-surface: light-dark(#fff4dc, #33270f);
   --color-info-text: light-dark(#27466b, #a9c4e6);
@@ -34,6 +37,10 @@
   --field-padding: 10px 12px;
   --radius: 6px;
   --page-width: 760px;
+  --page-width-wide: 1080px;
+  --page-gutter: 32px;
+  --sidebar-width: 248px;
+  --header-height: 72px;
 
   --transition: 120ms ease-out;
 }
