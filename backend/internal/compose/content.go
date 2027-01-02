@@ -291,7 +291,11 @@ func (c *ContentComposer) review(
 		Sizes:    map[string]FieldSize{},
 		SMSSize:  measureSMS(written.SMS, samples, longest),
 		Problems: []validation.Problem{},
-		Warnings: append(findInventedDiscounts(promised, written), findInventedLinks(promised, written, c.trusted)...),
+		// The web application needs a list, even an empty one.
+		Warnings: append([]validation.Problem{}, slices.Concat(
+			findInventedDiscounts(promised, written), findInventedLinks(promised, written, c.trusted),
+			findSimilarSubject(task.Alternative, written),
+		)...),
 		Previews: preview(written, samples),
 	}
 	for _, field := range written.Fields() {

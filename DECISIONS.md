@@ -493,6 +493,8 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 
 **B, A'yı görerek yazılır:** Claude'a aynı dildeki A metni de verilir ve ondan kopyalamaması istenir. B'nin kuralları ayrı bir prompt dosyasındadır; test yoksa istek hiç değişmez.
 
+**B'nin konusu A'ya çok benziyorsa** (kelimelerin yarısından fazlası ortaksa) engellemeyen bir uyarı çıkar, Claude'a kendiliğinden yeniden sorulmaz. Son prompt'la yazılan 102 B metninin 2'sinde görüldü; ikinci deneme her seferinde ek çağrı, prompt'u sıkılaştırmak ise ücretli ölçüm demekti. SMS ve gövdede bu sınır aşılmadı. Kural eval ile aynı yerdedir (`content.SharedWords`).
+
 **Eksik B onayı engeller:** Hata `422 missing_variant` olur. Yalnızca birinin mesaj alacağı diller sayılır; ana dilin yedek olarak kullanıldığı durum da buna dahildir. Önceden A metni olan her dilde isteniyordu: kural değişip bir dilin okuru kalmayınca B yazdırılamıyor ama onay onu bekliyordu. Kitleye tam onay sırasında biri girerse onay transaction'ı geri alınır, yoksa o kişiye boş mesaj giderdi. Ya eksik metin yazdırılır ya da B bütün dillerden kaldırılır. Dil yedeğinden farklı olarak burada kabul seçeneği yoktur: bir dilde herkes A alsaydı metinler değil diller karşılaştırılırdı.
 
 **Kişinin varyantı hesaplanır:** `sha256(kampanya + kişi)` ikiye böler ve sonuç onayda `messages.variant` alanına yazılır.

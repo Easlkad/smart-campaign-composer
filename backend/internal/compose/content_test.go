@@ -348,3 +348,33 @@ func TestNothingIsWrittenThatNobodyWouldGet(t *testing.T) {
 		}
 	}
 }
+
+func TestASubjectLikeTheOneOfAIsOnlyAWarning(t *testing.T) {
+	original := content.Content{SMS: "Kışlıklarda indirim", EmailSubject: "Kışlık ürünlerde indirim", EmailBody: "Selam"}
+	task := Task{
+		Brief: "brief", Readers: content.Readers{Language: "tr", MainLanguage: "tr"}, Variant: content.B,
+		Alternative: &Alternative{Angle: content.Urgency, Original: original},
+	}
+	for subject, want := range map[string]string{"Şimdi değerlendir: kışlık ürünlerde indirim": "60", "Dolabını yenile": ""} {
+		written := content.Content{SMS: "Son günler", EmailSubject: subject, EmailBody: "Kaçırma"}
+		model := &writingModel{answer: toJSON(t, written), pieceSize: 10}
+		composer := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr"})
+
+		composed, err := composer.Compose(t.Context(), task, ignoreProgress)
+		checked, checkErr := composer.Check(t.Context(), task, written)
+		if err != nil || checkErr != nil {
+			t.Fatal(err, checkErr)
+		}
+		for _, draft := range []ContentDraft{composed, checked} {
+			got := ""
+			for _, warning := range draft.Warnings {
+				if warning.Code == codeSimilarToA && warning.Path == "email_subject" {
+					got = warning.Value
+				}
+			}
+			if got != want || len(draft.Problems) != 0 {
+				t.Errorf("%s: got warning %q and problems %v, want %q", subject, got, draft.Problems, want)
+			}
+		}
+	}
+}
