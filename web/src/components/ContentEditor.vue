@@ -66,7 +66,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
 </script>
 
 <template>
-  <section class="card editor" aria-labelledby="content-title" :aria-busy="writing">
+  <section class="editor" aria-labelledby="content-title" :aria-busy="writing">
     <header>
       <h2 id="content-title">Mesajlar</h2>
       <p class="status" role="status">{{ status }}</p>

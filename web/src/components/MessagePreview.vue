@@ -15,24 +15,15 @@ const preview = computed(() => props.previews[selected.value] ?? props.previews[
 </script>
 
 <template>
-  <section v-if="preview" class="card preview" aria-labelledby="preview-title" :aria-busy="outdated">
+  <section v-if="preview" class="preview" aria-labelledby="preview-title" :aria-busy="outdated">
     <header>
       <h2 id="preview-title">Önizleme</h2>
-      <p class="hint">Hedef kitleden örnek müşteriler. İlki, adı ve şehri en uzun olandır.</p>
+      <select v-model="selected" class="customer" aria-label="Örnek müşteri">
+        <option v-for="(customer, index) in previews" :key="index" :value="index">
+          {{ customer.first_name }} {{ customer.last_name }}, {{ customer.city }}
+        </option>
+      </select>
     </header>
-
-    <div class="customers" role="group" aria-label="Örnek müşteri">
-      <button
-        v-for="(customer, index) in previews"
-        :key="index"
-        class="secondary customer"
-        type="button"
-        :aria-pressed="customer === preview"
-        @click="selected = index"
-      >
-        {{ customer.first_name }} {{ customer.last_name }}, {{ customer.city }}
-      </button>
-    </div>
 
     <div class="messages" :class="{ outdated }">
       <article class="message" aria-label="SMS">
@@ -47,6 +38,7 @@ const preview = computed(() => props.previews[selected.value] ?? props.previews[
         </div>
       </article>
     </div>
+    <p class="hint">Örnekler hedef kitledendir. İlki, adı ve şehri en uzun olan müşteridir.</p>
   </section>
 </template>
 

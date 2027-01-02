@@ -5,7 +5,6 @@ import type { SegmentProposal } from '../api/segments.ts'
 import { nameLanguage, planLanguages } from '../segment/languages.ts'
 import { selectsEveryoneByAccident } from '../segment/obstacle.ts'
 import { groupsOf, selectsEveryone, type Rule } from '../segment/rule.ts'
-import AudienceNumbers from './AudienceNumbers.vue'
 import ConditionList from './ConditionList.vue'
 import GapList from './GapList.vue'
 import GroupList from './GroupList.vue'
@@ -28,7 +27,7 @@ const textLanguages = computed(() => planLanguages(props.proposal.audience, prop
 </script>
 
 <template>
-  <section class="card summary" aria-labelledby="segment-title">
+  <section class="summary" aria-labelledby="segment-title">
     <header>
       <h2 id="segment-title">Hedef kitle</h2>
       <button v-if="!editing && editable" class="secondary" type="button" @click="$emit('edit')">Düzenle</button>
@@ -37,7 +36,7 @@ const textLanguages = computed(() => planLanguages(props.proposal.audience, prop
     <div v-if="proposal.unsupported.length > 0" class="notice notice-warning" role="alert">
       <p><strong>Brief’in şu kısmı tam karşılanamadı:</strong></p>
       <GapList :gaps="proposal.unsupported" :rule="proposal.rule" />
-      <p v-if="selectsEveryoneByAccident(proposal)">Bu yüzden aşağıdaki sayı tüm müşterileri gösteriyor. Brief’i değiştirin veya kuralı düzenleyin.</p>
+      <p v-if="selectsEveryoneByAccident(proposal)">Bu yüzden yukarıdaki sayı tüm müşterileri gösteriyor. Brief’i değiştirin veya kuralı düzenleyin.</p>
     </div>
 
     <RuleEditor
@@ -60,7 +59,6 @@ const textLanguages = computed(() => planLanguages(props.proposal.audience, prop
       </template>
     </template>
 
-    <AudienceNumbers v-if="!editing" :audience="proposal.audience" />
     <slot v-if="!editing" />
     <p v-if="!editing && textLanguages" class="note">
       Bu kitle için metin dilleri: {{ textLanguages }}. Ana dil, brief’in dilidir ({{ nameLanguage(proposal.language) }}).

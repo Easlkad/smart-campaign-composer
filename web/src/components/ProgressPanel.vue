@@ -29,7 +29,7 @@ function confirmStop() {
 </script>
 
 <template>
-  <section class="card panel" aria-labelledby="progress-title">
+  <section class="panel" aria-labelledby="progress-title">
     <h2 id="progress-title">Gönderim durumu</h2>
     <p role="status">{{ status }}</p>
     <p v-if="connectionLost" class="notice notice-warning">

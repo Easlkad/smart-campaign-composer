@@ -106,9 +106,9 @@ const status = computed(() => explanations[props.readiness])
 </script>
 
 <template>
-  <section class="card approval" aria-labelledby="approval-title">
+  <section class="approval" aria-labelledby="approval-title">
     <template v-if="approved">
-      <h2 id="approval-title">Kampanya onaylandı</h2>
+      <h2 id="approval-title" tabindex="-1">Kampanya onaylandı</h2>
       <p role="status">
         {{ formatNumber(approved.messages.sms) }} SMS ve {{ formatNumber(approved.messages.email) }} email kuyruğa alındı.
         <template v-if="approved.scheduled_at">Başlama saati: {{ formatDateTime(approved.scheduled_at) }} (Türkiye saati).</template>
@@ -120,7 +120,7 @@ const status = computed(() => explanations[props.readiness])
     </template>
 
     <template v-else>
-      <h2 id="approval-title">Onay</h2>
+      <h2 id="approval-title" tabindex="-1">Onay</h2>
       <p>
         Yaklaşık <strong>{{ formatNumber(audience.sms) }} kişiye SMS</strong>,
         <strong>{{ formatNumber(audience.email) }} kişiye email</strong> gönderilecek. Kesin sayı onay anında belirlenir.
