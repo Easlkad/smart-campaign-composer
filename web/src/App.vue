@@ -50,6 +50,8 @@ useReturningFocus(expired)
   <SignInScreen v-else-if="expired" class="cover" :lastUser="session.user.value" />
   <!-- It stays below the sign-in, so that nothing that was typed is lost. -->
   <div v-if="open" ref="app" class="app" :class="{ covered: expired }" :inert="expired">
+    <!-- Following it would count as a visit, and start the screen afresh. -->
+    <a class="skip" href="#title" @click.prevent="focusTitle">İçeriğe geç</a>
     <AppSidebar />
     <component :is="screen.component" :key="currentVisit" :title="screen.title" v-bind="parameters" />
   </div>

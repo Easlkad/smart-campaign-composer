@@ -12,6 +12,25 @@
   background: var(--color-background);
 }
 
+/* Only for the keyboard: it lies on the brand as long as it has the focus. */
+.skip {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 2;
+  width: calc(var(--sidebar-width) - 2 * var(--space-2));
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-weight: 600;
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
 /* Invisible instead of gone, so that the page is still scrolled to the same place afterwards. */
 .covered {
   visibility: hidden;
