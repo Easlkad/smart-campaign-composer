@@ -16,6 +16,8 @@ const props = defineProps<{
   place: EditPlace
   language: string
   variant: Variant
+  /** Whether there is an A/B test. The saved campaign learns of a new one only with the next save. */
+  testing: boolean
   /** Without a channel the place brings its own buttons. */
   channel?: Channel
   edit: ReturnType<typeof useEditProposal>
@@ -34,7 +36,7 @@ const box = useTemplateRef('box')
 const here = computed(() => openPlace.value === props.place)
 
 const scope = computed(() => (props.channel ? scopeOf(props.language, props.variant, props.channel) : null))
-const target = computed(() => describeScope(scope.value, props.current.angle_b !== ''))
+const target = computed(() => describeScope(scope.value, props.testing))
 
 useEditFocus(props.edit, (place) => place === props.place, box)
 </script>

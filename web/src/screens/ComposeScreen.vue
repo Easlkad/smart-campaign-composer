@@ -557,10 +557,10 @@ function mayDiscardEdits(): boolean {
             :paused="openInEditor"
           >
             <template v-if="saved && !locked" #suggest="{ channel }">
-              <QuickEdit :place="channel" :channel="channel" :language="current.language" :variant="current.variant" :current="saved" v-bind="editState" @ask="askForEdit($event, channel)" @accept="acceptEdit" @reload="reload" />
+              <QuickEdit :place="channel" :channel="channel" :language="current.language" :variant="current.variant" :testing="angle !== ''" :current="saved" v-bind="editState" @ask="askForEdit($event, channel)" @accept="acceptEdit" @reload="reload" />
             </template>
             <template v-if="saved && !locked && translation" #missing>
-              <QuickEdit place="translation" :language="current.language" :variant="current.variant" :current="saved" v-bind="editState" @accept="acceptEdit" @reload="reload">
+              <QuickEdit place="translation" :language="current.language" :variant="current.variant" :testing="angle !== ''" :current="saved" v-bind="editState" @accept="acceptEdit" @reload="reload">
                 <button class="secondary translate" type="button" :disabled="editObstacle !== ''" @click="askForEdit(translation, 'translation')">{{ nameLanguage(proposal!.language) }} metinden çevir</button>
                 <p class="explanation">Yazmak brief’ten yeni metin üretir. Çevirmek, {{ nameLanguage(proposal!.language) }} metni sizin düzenlemelerinizle birlikte çevirir.</p>
               </QuickEdit>

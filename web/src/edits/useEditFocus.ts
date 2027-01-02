@@ -15,5 +15,7 @@ export function useEditFocus({ phase, place }: ReturnType<typeof useEditProposal
     const failed = now === 'idle' && before === 'preparing'
     const target = (failed && field?.value) || box.value
     target?.focus({ preventScroll: true })
+    // A long proposal leaves the page scrolled far below the place that it stood in.
+    if (now === 'idle') target?.scrollIntoView({ block: 'nearest' })
   })
 }
