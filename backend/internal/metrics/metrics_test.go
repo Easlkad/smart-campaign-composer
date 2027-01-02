@@ -136,6 +136,8 @@ func (m fakeModel) ProposeSegment(context.Context, compose.SegmentRequest) ([]by
 	return nil, m.err
 }
 
+func (m fakeModel) PlanEdit(context.Context, compose.EditRequest) ([]byte, error) { return nil, m.err }
+
 func (m fakeModel) WriteContent(_ context.Context, _ compose.ContentRequest, onPiece func(string) error) error {
 	return errors.Join(onPiece("a"), onPiece("b"), m.err)
 }

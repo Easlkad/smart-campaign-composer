@@ -15,6 +15,11 @@ func (m *fakeModel) ProposeSegment(context.Context, compose.SegmentRequest) ([]b
 	return nil, nil
 }
 
+func (m *fakeModel) PlanEdit(context.Context, compose.EditRequest) ([]byte, error) {
+	m.calls++
+	return nil, nil
+}
+
 func (m *fakeModel) WriteContent(context.Context, compose.ContentRequest, func(string) error) error {
 	m.calls++
 	return nil

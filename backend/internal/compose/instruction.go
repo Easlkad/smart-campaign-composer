@@ -26,6 +26,18 @@ const (
 	Email Channel = "email"
 )
 
+func (c Channel) known() bool { return c == SMS || c == Email }
+
+// TextFields are the JSON names of the parts of a text.
+var TextFields = []string{"sms", "email_subject", "email_body"}
+
+func channelOf(field string) Channel {
+	if field == "sms" {
+		return SMS
+	}
+	return Email
+}
+
 // Scope limits an instruction to some of the texts. A list that is nil does
 // not limit anything, and an empty one is a mistake.
 type Scope struct {
@@ -39,8 +51,8 @@ func (s *Scope) valid() bool {
 		return true
 	}
 	return allValid(s.Languages, content.IsLanguage) &&
-		allValid(s.Channels, func(c Channel) bool { return c == SMS || c == Email }) &&
-		allValid(s.Variants, func(v content.Variant) bool { return v == content.A || v == content.B })
+		allValid(s.Channels, Channel.known) &&
+		allValid(s.Variants, content.Variant.Known)
 }
 
 func allValid[T comparable](chosen []T, valid func(T) bool) bool {
@@ -54,6 +66,18 @@ func allValid[T comparable](chosen []T, valid func(T) bool) bool {
 func (s *Scope) covers(language string, variant content.Variant) bool {
 	return s == nil ||
 		(s.Languages == nil || slices.Contains(s.Languages, language)) && (s.Variants == nil || slices.Contains(s.Variants, variant))
+}
+
+func (s *Scope) allows(channel Channel) bool {
+	return s == nil || s.Channels == nil || slices.Contains(s.Channels, channel)
+}
+
+// limit returns the fields of the text that may change.
+func (s *Scope) limit(target editTarget) []string {
+	if !s.covers(target.Language, target.Variant) {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(target.Fields), func(field string) bool { return !s.allows(channelOf(field)) })
 }
 
 // Instruction is a wish about the texts that a marketer has accepted the result

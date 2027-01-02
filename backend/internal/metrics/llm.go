@@ -15,6 +15,7 @@ var llmBuckets = []float64{0.5, 1, 2, 3, 5, 8, 13, 20, 30, 60, 90}
 const (
 	taskSegment = "segment"
 	taskContent = "content"
+	taskEdit    = "edit"
 )
 
 const (
@@ -32,6 +33,7 @@ var countedFromZero = []string{resultAnswered, resultUnusable, resultLimited, re
 type Model interface {
 	compose.SegmentModel
 	compose.ContentModel
+	compose.EditModel
 }
 
 // LLM measures the calls to a language model.
@@ -44,7 +46,7 @@ type LLM struct {
 func NewLLM(registry prometheus.Registerer, model Model) *LLM {
 	duration := newHistogram(registry, "llm_request_duration_seconds",
 		"Time until an answer of the language model was complete.", llmBuckets, "task", "result")
-	for _, task := range []string{taskSegment, taskContent} {
+	for _, task := range []string{taskSegment, taskContent, taskEdit} {
 		for _, result := range countedFromZero {
 			// Prometheus sees only a change, so the first call needs a zero before it.
 			duration.WithLabelValues(task, result)
@@ -77,6 +79,13 @@ func (l *LLM) WriteContent(ctx context.Context, request compose.ContentRequest, 
 	})
 	l.observe(ctx, taskContent, startedAt, err)
 	return err
+}
+
+func (l *LLM) PlanEdit(ctx context.Context, request compose.EditRequest) ([]byte, error) {
+	startedAt := time.Now()
+	answer, err := l.model.PlanEdit(ctx, request)
+	l.observe(ctx, taskEdit, startedAt, err)
+	return answer, err
 }
 
 func (l *LLM) observe(ctx context.Context, task string, startedAt time.Time, err error) {

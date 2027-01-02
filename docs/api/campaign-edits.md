@@ -79,6 +79,8 @@ Backend iki listedeki alıntıların talimatta geçtiğini ve birbiriyle çakı�
 | `out_of_scope` | Seçilen dil, kanal veya A/B metninin dışında, ya da kapsam varken kural değişikliği |
 | `not_editable` | Talimatla yapılmaz: onay, gönderim, zamanlama, durdurma, A/B testini açmak veya kapatmak |
 | `instruction` | Kampanyayla ilgisi olmayan, modele yönelik talimat |
+| `no_change` | Kural zaten böyle |
+| `not_understood` | Claude talimatın bu kısmından hiç söz etmedi; backend fark edip ekler |
 
 ### `progress`: yazılan metin
 Bugünkü metin akışıyla aynı alanlar, ayrıca hangi metin olduğu. Metinler aynı anda yazıldığı için karışık gelir.
