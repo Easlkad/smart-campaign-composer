@@ -1,19 +1,27 @@
 /* Every color and size of the application. Components use only these. */
 :root {
-  --color-background: #f6f6f4;
-  --color-surface: #ffffff;
-  --color-text: #1d2125;
-  --color-text-muted: #5d6570;
-  --color-border: #d9dce0;
-  --color-primary: #1f5f56;
-  --color-primary-hover: #184b44;
-  --color-on-primary: #ffffff;
-  --color-warning-text: #7a4b00;
-  --color-warning-surface: #fff4dc;
-  --color-info-text: #27466b;
-  --color-info-surface: #e8f0fa;
-  --color-danger-text: #9b1c1c;
-  --color-danger-surface: #fdecec;
+  /* Every light-dark() below follows this, and so do the browser's own controls. */
+  color-scheme: light dark;
+
+  --color-background: light-dark(#ffffff, #151714);
+  --color-surface: light-dark(#ffffff, #1f231e);
+  --color-text: light-dark(#1b1d1a, #ecede8);
+  --color-text-muted: light-dark(#62665e, #a3a89d);
+  --color-border: light-dark(#e5e6e1, #2d312b);
+  /* Shows where a control is, so it needs more contrast than a dividing line. */
+  --color-control-border: light-dark(#868a81, #777d72);
+  --color-primary: light-dark(#0b6e4a, #63c397);
+  --color-primary-hover: light-dark(#08573a, #7dd3aa);
+  --color-on-primary: light-dark(#ffffff, #0c1f16);
+  --color-warning-text: light-dark(#7a4b00, #e9b872);
+  --color-warning-surface: light-dark(#fff4dc, #33270f);
+  --color-info-text: light-dark(#27466b, #a9c4e6);
+  --color-info-surface: light-dark(#e8f0fa, #1c2938);
+  --color-danger-text: light-dark(#9b1c1c, #f3a59c);
+  --color-danger-surface: light-dark(#fdecec, #3a1d1a);
+
+  /* Instrument Sans has no ₺, which comes from the next font that has it. */
+  --font-text: 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -21,6 +29,6 @@
   --space-4: 24px;
   --space-5: 40px;
 
-  --radius: 8px;
+  --radius: 6px;
   --page-width: 760px;
 }

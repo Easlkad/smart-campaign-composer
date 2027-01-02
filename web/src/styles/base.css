@@ -9,7 +9,7 @@ body {
   margin: 0;
   background: var(--color-background);
   color: var(--color-text);
-  font: 16px/1.5 system-ui, sans-serif;
+  font: 16px/1.5 var(--font-text);
 }
 
 h1,
@@ -35,7 +35,7 @@ select,
 textarea {
   width: 100%;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius);
   background: var(--color-surface);
   color: inherit;
@@ -69,7 +69,7 @@ button:disabled {
 }
 
 button.secondary {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   background: var(--color-surface);
   color: var(--color-primary);
 }
