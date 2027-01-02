@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { describeRefusal } from '../api/errorMessage.ts'
 import { getInfo, type Info } from '../api/info.ts'
+import type { SegmentProposal } from '../api/segments.ts'
 import { findApprovalStep, isRequested } from '../campaign/approvalStep.ts'
 import type { Campaign, Draft } from '../campaign/campaign.ts'
 import { findReadiness } from '../campaign/readiness.ts'
@@ -15,6 +16,7 @@ import CampaignStateLabel from '../components/CampaignStateLabel.vue'
 import ClosableNotice from '../components/ClosableNotice.vue'
 import ContentEditor from '../components/ContentEditor.vue'
 import HiddenNotices from '../components/HiddenNotices.vue'
+import MessageLanguages from '../components/MessageLanguages.vue'
 import MessagePreview from '../components/MessagePreview.vue'
 import PageHeader from '../components/PageHeader.vue'
 import ProgressPanel from '../components/ProgressPanel.vue'
@@ -30,9 +32,9 @@ import type { Restoring, RestoreResult } from '../history/restore.ts'
 import { guardLeaving, replaceRoute } from '../navigation/navigation.ts'
 import { formatDateTime } from '../format.ts'
 import type { Progress } from '../progress/progress.ts'
-import { planLanguages } from '../segment/languages.ts'
+import { findNewLanguages, nameLanguage, planLanguages } from '../segment/languages.ts'
 import { findObstacle } from '../segment/obstacle.ts'
-import { groupsOf, type Reading, type Rule } from '../segment/rule.ts'
+import { groupsOf, type LanguageAudience, type Reading, type Rule } from '../segment/rule.ts'
 import { useReadings } from '../segment/useReadings.ts'
 import { useSegmentProposal } from '../segment/useSegmentProposal.ts'
 import { session } from '../session/session.ts'
@@ -105,6 +107,14 @@ const readiness = computed(() =>
   }),
 )
 
+/** What came into the audience with the last edit of the rule, until the marketer has decided about it. */
+const arrived = shallowRef<LanguageAudience[]>([])
+
+const textCount = computed(() => {
+  const languages = proposal.value ? planLanguages(proposal.value.audience, proposal.value.language).length : 0
+  return angle.value === '' ? languages : 2 * languages
+})
+
 const canDecide = computed(() => proposal.value !== undefined && finished.value.length > 0 && !obstacle.value && !locked.value)
 const saveStatus = computed(() => {
   if (locked.value) return ''
@@ -142,8 +152,8 @@ function languagesOf(variant: 'a' | 'b'): string[] {
   return finished.value.filter((state) => state.variant === variant).map((state) => state.language)
 }
 
-function copyDraft(rule: Rule): Draft {
-  return { rule, texts: texts.copyTexts(), angle_b: angle.value }
+function copyDraft({ rule, languages }: SegmentProposal): Draft {
+  return { rule, languages, texts: texts.copyTexts(), angle_b: angle.value }
 }
 
 /** Edits of a saved campaign are safe: they are still sent after leaving. */
@@ -209,10 +219,11 @@ async function openCampaign(id: string) {
 }
 
 async function showTexts(opened: Campaign) {
+  arrived.value = []
   if (proposal.value) {
     // A closed campaign gets no more texts, whoever its customers are by now.
     const languages = locked.value ? [] : planLanguages(proposal.value.audience, opened.language)
-    await texts.restore({ brief: opened.brief, rule: opened.rule, main_language: opened.language }, { texts: opened.texts, angle: opened.angle_b }, languages)
+    await texts.restore({ brief: opened.brief, rule: opened.rule, main_language: opened.language, languages: opened.languages }, { texts: opened.texts, angle: opened.angle_b }, languages)
   }
 }
 
@@ -243,6 +254,7 @@ function composeSegment() {
   if (mayDiscardEdits()) {
     texts.clear()
     campaign.clear()
+    arrived.value = []
     replaceRoute({ screen: 'compose' })
     segment.compose(brief.value)
   }
@@ -252,8 +264,8 @@ function writeTexts() {
   if (states.value.length > 0) {
     saveAfter(texts.rewriteAll())
   } else if (proposal.value) {
-    const { rule, language, audience } = proposal.value
-    const task = { brief: segment.brief.value, rule, main_language: language }
+    const { rule, language, languages, audience } = proposal.value
+    const task = { brief: segment.brief.value, rule, main_language: language, languages }
     saveAfter(texts.writeAll(task, planLanguages(audience, language)))
   }
 }
@@ -279,7 +291,7 @@ async function saveAfter(writingTexts: Promise<void>) {
   if (finished.value.length === 0) {
     return
   }
-  const draft = copyDraft(before.rule)
+  const draft = copyDraft(before)
   if (saved.value) {
     campaign.saveSoon(draft)
   } else {
@@ -289,16 +301,31 @@ async function saveAfter(writingTexts: Promise<void>) {
 
 /** Returns whether the rule has replaced the old one. */
 async function applyRule(rule: Rule): Promise<boolean> {
+  const before = proposal.value?.audience
   if (!(await segment.applyRule(rule)) || !proposal.value) {
     return false
   }
-  const { language, unsupported, audience } = proposal.value
+  const { language, languages, unsupported, audience } = proposal.value
+  arrived.value = before ? findNewLanguages(before, audience, languages) : []
   if (finished.value.length > 0) {
     campaign.changeOrigin({ brief: segment.brief.value, language, unsupported })
-    campaign.saveSoon(copyDraft(rule))
+    campaign.saveSoon(copyDraft(proposal.value))
   }
   texts.changeRule(rule, planLanguages(audience, language))
   return true
+}
+
+function chooseLanguages(languages: string[]) {
+  const lost = textLanguages.value.filter((language) => !languages.includes(language)).map(nameLanguage).join(', ')
+  if (!proposal.value || (lost !== '' && !window.confirm(`Kampanyadan çıkarılacak metin: ${lost}. Devam edilsin mi?`))) {
+    return
+  }
+  segment.chooseLanguages(languages)
+  arrived.value = arrived.value.filter((group) => !languages.includes(group.language))
+  texts.changeLanguages(languages, planLanguages(proposal.value.audience, proposal.value.language))
+  if (finished.value.length > 0) {
+    campaign.saveSoon(copyDraft(proposal.value))
+  }
 }
 
 function chooseReading(reading: Reading) {
@@ -308,14 +335,14 @@ function chooseReading(reading: Reading) {
 function editContent(field: FieldName, text: string) {
   if (proposal.value) {
     texts.edit(field, text)
-    campaign.saveSoon(copyDraft(proposal.value.rule))
+    campaign.saveSoon(copyDraft(proposal.value))
   }
 }
 
 function confirmText() {
   if (proposal.value) {
     texts.confirm()
-    campaign.saveSoon(copyDraft(proposal.value.rule))
+    campaign.saveSoon(copyDraft(proposal.value))
   }
 }
 
@@ -327,7 +354,7 @@ function removeVariant() {
   const edited = states.value.some((state) => state.variant === 'b' && state.edited)
   if (proposal.value && (!edited || window.confirm('B metnindeki düzenlemeler silinecek. Devam edilsin mi?'))) {
     texts.removeVariant()
-    campaign.saveSoon(copyDraft(proposal.value.rule))
+    campaign.saveSoon(copyDraft(proposal.value))
   }
 }
 
@@ -407,6 +434,18 @@ function mayDiscardEdits(): boolean {
                 @retry="question.load"
               />
             </SegmentSummary>
+            <MessageLanguages
+              :proposal="proposal"
+              :offered="info?.languages"
+              :written="textLanguages"
+              :textCount="textCount"
+              :arrived="arrived"
+              :disabled="writing || segment.applying.value"
+              :locked="locked"
+              :requested="requested"
+              @choose="chooseLanguages"
+              @dismiss="arrived = []"
+            />
             <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
             <button v-else-if="!locked && (states.length === 0 || rewrite.texts.length > 0)" class="write" :class="{ secondary: states.length > 0 && !rewrite.onlyNeeded }" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged || question.unanswered.value" @click="writeTexts">
               {{ writeLabel }}

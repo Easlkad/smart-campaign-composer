@@ -12,6 +12,20 @@ export function planLanguages(audience: Audience, mainLanguage: string): string[
   return [...needed].sort((a, b) => Number(b === mainLanguage) - Number(a === mainLanguage))
 }
 
+/** Without a text in their language, people get the one in the main language. */
+export function assignLanguages(audience: Audience, chosen: string[], mainLanguage: string): Audience {
+  const languages = audience.languages.map((group) => ({
+    ...group, text_language: chosen.includes(group.language) ? group.language : mainLanguage,
+  }))
+  return { ...audience, languages }
+}
+
+/** Languages that nobody in the old audience could be written to in, and that have not been chosen. */
+export function findNewLanguages(before: Audience, after: Audience, chosen: string[]): LanguageAudience[] {
+  const known = [...findRecipients(before).map((group) => group.language), ...chosen]
+  return findRecipients(after).filter((group) => group.available && !known.includes(group.language))
+}
+
 export interface RecipientGroup extends LanguageAudience {
   /** The language of the text that they get, undefined while it is missing. */
   gets?: string

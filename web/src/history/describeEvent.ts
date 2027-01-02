@@ -62,6 +62,7 @@ function describeChanges(changes: Changes | null, testing: boolean): string {
   const named = testing || changes.texts.some(({ variant }) => variant === 'b')
   const objects: Record<TextChange['change'], string[]> = { edited: [], added: [], removed: [], checked: [] }
   if (changes.rule) objects.edited.push('hedef kitleyi')
+  if (changes.languages) objects.edited.push('mesaj dillerini')
   if (changes.angle_b) objects.edited.push('B metninin yaklaşımını')
   for (const { language, variant, change } of changes.texts) {
     objects[change].push(nameLanguage(language) + (named ? ` ${variant.toUpperCase()} metnini` : ' metni'))

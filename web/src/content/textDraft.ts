@@ -111,9 +111,9 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
     checkTimer = setTimeout(() => check(signal), checkDelayMs)
   }
 
-  /** Keeps the content for an edited rule and checks it with its customers. */
-  async function changeRule(rule: Rule): Promise<void> {
-    task = { ...task, rule }
+  /** Keeps the content for an edited campaign and checks it with its customers. */
+  async function changeTask(changed: Partial<SharedTask>): Promise<void> {
+    task = { ...task, ...changed }
     if (state.phase === 'editing') {
       state.review = undefined
       await check(startRequest())
@@ -160,7 +160,7 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
     state.outdated = draft.outdated
   }
 
-  return { state, write, restore, edit, changeRule, checkAgain, confirm, askForRecheck, stop }
+  return { state, write, restore, edit, changeTask, checkAgain, confirm, askForRecheck, stop }
 }
 
 /** Whether the marketer has to read a text again before the approval. */

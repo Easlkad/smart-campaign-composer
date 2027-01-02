@@ -20,6 +20,8 @@ export interface Origin {
 /** The part that can change until the approval. */
 export interface Draft {
   rule: Rule
+  /** The languages that the campaign is written in. Everybody else gets the main one. */
+  languages: string[]
   texts: Text[]
   /** The angle of text B, empty without an A/B test. */
   angle_b: Angle | ''

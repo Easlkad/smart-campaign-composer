@@ -142,7 +142,17 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     }
     shared = { ...shared, rule }
     plan([...new Set([...finished.value.map((state) => state.language), ...languages])])
-    await Promise.all(drafts.value.map((draft) => draft.changeRule(rule)))
+    await Promise.all(drafts.value.map((draft) => draft.changeTask({ rule })))
+  }
+
+  /** The texts of a language that is not chosen anymore are thrown away. Nothing is written for a new one yet. */
+  async function changeLanguages(chosen: string[], needed: string[]): Promise<void> {
+    if (shared === undefined) {
+      return
+    }
+    shared = { ...shared, languages: chosen }
+    plan([...new Set([...plannedLanguages().filter((language) => chosen.includes(language)), ...needed])])
+    await Promise.all(drafts.value.map((draft) => draft.changeTask({ languages: chosen })))
   }
 
   /** Without its review a text cannot be approved. */
@@ -189,6 +199,6 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
 
   return {
     states, current, writing, finished, refusal, angle,
-    select, copyTexts, writeAll, rewriteAll, write, addVariant, removeVariant, restore, changeRule, checkAgain, edit, confirm, clear,
+    select, copyTexts, writeAll, rewriteAll, write, addVariant, removeVariant, restore, changeRule, changeLanguages, checkAgain, edit, confirm, clear,
   }
 }

@@ -9,7 +9,7 @@ import type { Angle } from './variants.ts'
 import { useTexts } from './useTexts.ts'
 
 const everyone: Rule = { conditions: [] }
-const task = { brief: 'brief', rule: everyone, main_language: 'tr' }
+const task = { brief: 'brief', rule: everyone, main_language: 'tr', languages: ['tr', 'en'] }
 
 function contentOf(sms: string): Content {
   return { sms, email_subject: '', email_body: '' }
@@ -128,6 +128,24 @@ test('another audience may need another language', async () => {
   await texts.write('en', 'a')
   await texts.changeRule(everyone, ['tr'])
   assert.equal(texts.copyTexts().length, 2, 'a finished text is kept, although nobody needs it now')
+})
+
+test('another choice of languages writes nothing by itself', async () => {
+  const texts = newTexts()
+  await texts.writeAll(task, ['tr', 'en'])
+  server.requests = []
+  await texts.changeLanguages(['tr', 'de'], ['tr', 'de'])
+  assert.deepEqual(texts.states.value.map(({ language, phase }) => [language, phase]), [['tr', 'editing'], ['de', 'empty']])
+  assert.deepEqual(server.requests, ['/api/content/check tr of tr'], 'other customers get the main text now')
+})
+
+test('a language that nobody needs keeps its text until it is taken away', async () => {
+  const texts = newTexts()
+  await texts.writeAll(task, ['tr', 'en'])
+  await texts.changeLanguages(['tr', 'en', 'de'], ['tr'])
+  assert.deepEqual(texts.copyTexts().map((text) => text.language), ['tr', 'en'])
+  await texts.changeLanguages(['tr'], ['tr'])
+  assert.deepEqual(texts.copyTexts().map((text) => text.language), ['tr'])
 })
 
 test('a text for another audience stays marked until it is checked', async () => {

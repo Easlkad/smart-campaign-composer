@@ -17,6 +17,7 @@ export interface TextChange {
 export interface Changes {
   rule: boolean
   angle_b: boolean
+  languages: boolean
   texts: TextChange[]
 }
 

@@ -11,6 +11,8 @@ export interface TextTask {
   language: string
   /** The language of the brief. Customers without a text of their own get it. */
   main_language: string
+  /** All languages of the campaign. They decide which customers the previews show. */
+  languages: string[]
 }
 
 /** What makes text B of an A/B test different from text A in the same language. */

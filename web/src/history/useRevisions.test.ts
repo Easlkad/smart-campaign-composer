@@ -8,7 +8,7 @@ import { createRevisions, useRevisions } from './useRevisions.ts'
 afterEach(() => mock.restoreAll())
 
 function revision(version: number): Revision {
-  return { version, at: '', by: null, rule: { conditions: [] }, texts: [], angle_b: '' }
+  return { version, at: '', by: null, rule: { conditions: [] }, languages: ['tr'], texts: [], angle_b: '' }
 }
 
 async function settle() {

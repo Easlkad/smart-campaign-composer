@@ -15,12 +15,13 @@ function describe(event: Partial<HistoryEvent>, testing = false): string {
 }
 
 function describeEdit(changes: Partial<Changes> | null, testing = false): string {
-  return describeEvent({ ...base, kind: 'edited', changes: changes && { rule: false, angle_b: false, texts: [], ...changes } }, testing).text
+  return describeEvent({ ...base, kind: 'edited', changes: changes && { rule: false, angle_b: false, languages: false, texts: [], ...changes } }, testing).text
 }
 
 test('an edit says what it has changed', () => {
   assert.equal(describeEdit({ rule: true, texts: [{ language: 'tr', variant: 'a', change: 'edited' }, { language: 'en', variant: 'a', change: 'added' }] }), 'hedef kitleyi ve Türkçe metni değiştirdi, İngilizce metni ekledi')
   assert.equal(describeEdit({ texts: [{ language: 'tr', variant: 'a', change: 'checked' }] }), 'Türkçe metni yeniden değerlendirdi')
+  assert.equal(describeEdit({ languages: true, texts: [{ language: 'de', variant: 'a', change: 'removed' }] }), 'mesaj dillerini değiştirdi, Almanca metni kaldırdı')
   assert.equal(describeEdit({}), 'değişiklik yapıp geri aldı')
   assert.equal(describeEdit(null), 'kampanyayı değiştirdi')
 })

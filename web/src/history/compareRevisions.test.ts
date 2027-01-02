@@ -10,7 +10,7 @@ function text(language: string, variant: Variant, sms: string): Text {
   return { language, variant, sms, email_subject: 'Konu', email_body: 'Metin', written_for: null, edited: false, recheck: false }
 }
 
-const before: Draft = { rule: { conditions: [{ type: 'city', cities: ['İstanbul'] }] }, texts: [text('tr', 'a', 'Hemen gel')], angle_b: '' }
+const before: Draft = { rule: { conditions: [{ type: 'city', cities: ['İstanbul'] }] }, languages: ['tr'], texts: [text('tr', 'a', 'Hemen gel')], angle_b: '' }
 
 function names(after: Draft, from = before): string[] {
   return compareRevisions(from, after).differences.map(({ name, kind }) => `${name}: ${kind}`)
@@ -20,7 +20,7 @@ test('only the parts that are different are listed', () => {
   const after: Draft = { ...before, rule: { conditions: [{ type: 'city', cities: ['İstanbul', 'Ankara'] }] }, texts: [text('tr', 'a', 'Bugün gel')] }
   const { differences, unchanged } = compareRevisions(before, after)
   assert.deepEqual(names(after), ['Hedef kitle: changed', 'Türkçe, SMS: changed'])
-  assert.deepEqual(unchanged, ['Türkçe, Email konusu', 'Türkçe, Email metni'])
+  assert.deepEqual(unchanged, ['Mesaj dilleri', 'Türkçe, Email konusu', 'Türkçe, Email metni'])
   assert.deepEqual(differences[1]?.after, [{ text: 'Bugün', changed: true }, { text: ' gel', changed: false }])
 })
 
@@ -45,8 +45,13 @@ test('nothing that a person sees is different', () => {
 test('a single version is described with the same words', () => {
   assert.deepEqual(describeRevision(before), [
     { name: 'Hedef kitle', text: 'Şehir: İstanbul' },
+    { name: 'Mesaj dilleri', text: 'Türkçe' },
     { name: 'Türkçe, SMS', text: 'Hemen gel' },
     { name: 'Türkçe, Email konusu', text: 'Konu' },
     { name: 'Türkçe, Email metni', text: 'Metin' },
   ])
+})
+
+test('another choice of languages is a difference of its own', () => {
+  assert.deepEqual(names({ ...before, languages: ['tr', 'de'] }), ['Mesaj dilleri: changed'])
 })

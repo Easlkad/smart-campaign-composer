@@ -45,6 +45,7 @@ function listParts(before: Draft, after: Draft): Part[] {
   const testing = before.angle_b !== '' || after.angle_b !== ''
   return [
     ['Hedef kitle', describeRule(before.rule), describeRule(after.rule)],
+    ['Mesaj dilleri', nameLanguages(before), nameLanguages(after)],
     ['B metninin yaklaşımı', describeAngle(before), describeAngle(after)],
     ...listTexts(before, after).flatMap(({ language, variant }) => {
       const name = nameLanguage(language) + (testing ? ` ${variant.toUpperCase()}` : '')
@@ -52,6 +53,10 @@ function listParts(before: Draft, after: Draft): Part[] {
       return fieldNames.map((field): Part => [`${name}, ${fieldLabels[field]}`, old?.[field], now?.[field]])
     }),
   ]
+}
+
+function nameLanguages({ languages }: Draft): string {
+  return languages.map(nameLanguage).join(', ')
 }
 
 function describeAngle({ angle_b }: Draft): string | undefined {
