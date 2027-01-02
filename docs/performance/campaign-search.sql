@@ -8,7 +8,7 @@ INSERT INTO campaigns (id, brief, rule, unsupported, language, created_at, creat
 SELECT uuidv7(at - clock_timestamp()), b, '{"conditions":[{"type":"city","cities":["İstanbul"]},{"type":"carts","days":{"max":30}}]}', '[]', 'tr', at, u.id
 FROM (SELECT n, now() - (300001 - n) * interval '3 minutes' AS at, CASE WHEN random() < 0.4 THEN 1 ELSE 1 + floor(random() * 20)::int END AS who,
   (SELECT string_agg(w.list[1 + floor(random() * array_length(w.list, 1) + 0 * n)::int], ' ') FROM w, generate_series(1, 30 + n % 30)) || CASE WHEN n % 5 < 3 THEN ' %30 İNDİRİM' ELSE '' END
-  || CASE WHEN n % 100 = 7 THEN ' mücevher' ELSE '' END || CASE WHEN n % 30000 = 11 THEN ' zümrüt' ELSE '' END AS b FROM generate_series(1, 300000) n) g JOIN users u ON u.username = 'user' || g.who;
+  || CASE WHEN n <= 6000 AND n % 4 = 0 THEN ' kadife' ELSE '' END || CASE WHEN n % 100 = 7 THEN ' mücevher' ELSE '' END || CASE WHEN n % 30000 = 11 THEN ' zümrüt' ELSE '' END AS b FROM generate_series(1, 300000) n) g JOIN users u ON u.username = 'user' || g.who;
 CREATE TEMP TABLE k AS SELECT id, created_at, row_number() OVER (ORDER BY id) AS n FROM campaigns;
 -- 80% finished, 5% stopped, 1% cancelled, 3% declined, 10% draft, 200 scheduled, 50 requested, 5 sending
 UPDATE campaigns c SET

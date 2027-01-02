@@ -157,19 +157,35 @@ Paylaşımla en çok 6 bağlantı kullanıldı. Yük altında 8 müşteri gerçe
 
 | | İki index olmadan | İndexlerle |
 |---|---|---|
-| Brief'lerin %60'ında geçen kelime | 6,5 ms | 8,3 ms |
-| %1'inde geçen kelime | 75 ms | 8,0 ms |
-| 10 brief'te geçen kelime | 74 ms | 3,0 ms |
-| İki harf | 73 ms | 79 ms (index üç harften başlar) |
-| Kampanyası olmayan kişi | 68 ms | 2,4 ms |
-| Kelime, kişi ve durum birlikte | 269 ms | 5,6 ms |
-| Kişi listesi | 88 ms | 1,2 ms |
-| Bir yıl önceki hafta | 5,4 ms | 3,2 ms |
-| 290.000 kampanya geriden devam (cursor) | ölçülmedi | 6,0 ms |
+| Brief'lerin %60'ında geçen kelime | 6,8 ms | 6,8 ms |
+| %1'inde geçen kelime | 147 ms | 10 ms |
+| 10 brief'te geçen kelime | 109 ms | 2,5 ms |
+| Yalnızca en eski 1.500 kampanyada geçen kelime | 213 ms | 7 veya 315 ms (aşağıda) |
+| İki harf | 230 ms | 240 ms (index üç harften başlar) |
+| Kampanyası olmayan kişi | 91 ms | 2,1 ms |
+| Kelime, kişi ve durum birlikte | 214 ms | 7,4 ms |
+| Kişi listesi | 110 ms | 0,9 ms |
+| Bir yıl önceki hafta | 3,3 ms | 2,9 ms |
+| 290.000 kampanya geriden devam (cursor) | ölçülmedi | 5,7 ms |
 
 - İki sütunda da sadeleştirilmiş brief saklıdır. Saklanmayıp her aramada hesaplanınca nadir kelime, uygulama yazılmadan önceki denemede yaklaşık 0,8 saniye sürüyordu.
-- Durum filtreleri 2-49 ms. "Gönderiliyor" 405 ms, çünkü satırda görünen sayılar için bu kampanyaların 1 milyon mesajı sayılır. Bu, arama olmayan listede de böyledir.
-- **Migration:** Brief sütunu eklenirken tablo bir kez 4,5 saniye kilitlendi. Index'ler kurulurken kampanya kaydetmek en fazla 0,03 saniye sürdü. İki migration birlikte 35 saniye.
+- **1.000'den fazla, ama hepsi eski kampanyada geçen kelime:** Postgres istatistiklerine göre iki yoldan birini seçer. Index'ten okursa 7 ms; en yeniden başlayıp eskiye yürürse, ilk sonucu bulana kadar 294 bin kampanya geçer ve 315 ms sürer. İstatistikler 8 kez yenilendi, 3'ünde yavaş yolu seçti.
+- **İki harf:** Postgres bazen index'in tamamını okuyordu ve arama 1.071 ms sürüyordu. Böyle metinlerde index artık kullanılmaz.
+- Durum filtreleri 2-48 ms. "Gönderiliyor" 361 ms, çünkü satırda görünen sayılar için bu kampanyaların 1 milyon mesajı sayılır. Bu, arama olmayan listede de böyledir.
+- **Migration:** Bu sırada sürekli kampanya kaydedildi ve değiştirildi; en uzun kayıt 6 ms. Migration ortasında öldürüldü, 192 bin kampanya kalmıştı. Tekrar çalıştırılınca kalanlar ve index'ler 25 saniyede bitti, yanlış veya eksik satır çıkmadı. Tabloyu tek adımda yeniden yazan ilk hali 4,5 saniye kilitliyordu.
+
+### Aramanın sınırları
+300 bin kampanyada, bilerek böyle bırakılanlar:
+
+| Durum | Süre | Neden | Gerekirse |
+|---|---|---|---|
+| 1.000'den fazla, ama hepsi eski kampanyada geçen kelime | 7 veya 315 ms | Postgres bazen en yeniden başlayıp eskiye yürür | Önce bütün eşleşmeleri bulup sıralamak. Yaygın kelimede yalnızca bu sorgu 365 ms sürdü, bu yüzden yapılmadı |
+| Bir veya iki harf | 240 ms | Trigram index'i üç harften başlar, bütün brief'ler okunur | Arayüzde en az üç harf istemek |
+| "Gönderiliyor" filtresi | 361 ms | Süren kampanyaların 1 milyon mesajı sayılır | Sayıları gönderirken biriktirmek |
+| 1.000'den fazla sonuç | | Toplam kesin değildir, "1.000+" yazılır | |
+
+- İlk iki satırda okunan kampanya sayısı, üçüncüde süren kampanyaların mesaj sayısı süreyi belirler; büyüdükçe uzamaları beklenir. 300 binden fazla kampanyayla ölçülmedi.
+- Süreler tek kullanıcıyladır. Aynı anda çok kişinin araması ölçülmedi.
 
 ## Onayın süresi
 Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi [approval.txt](approval.txt) dosyasının sonundadır. 1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).

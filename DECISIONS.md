@@ -1129,22 +1129,25 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - **Sayfalama:** Cursor bir kampanyanın `id`'sini ve yönü taşır. Araya yeni kampanya girince sayfa kaymaz, derin sayfa da ilk sayfa kadar hızlıdır.
 - **Az sonuç:** 1.000 veya daha az eşleşme varsa sayfa, toplam için bulunan kimliklerden okunur. Postgres aynı aramayı sırayla yaparken bazen bütün kampanyaları yürüyordu.
 - **Durum:** Dokuz durumun koşulu tek bir listededir. Hem filtre hem satırdaki `state` ondan çıkar, birbirini tutmamaları mümkün değildir.
-- **Index'ler** `CONCURRENTLY` kurulur, kurulurken kampanya kaydedilebilir.
+- **Kesintisiz migration:** Sütun boş eklenir, yeni ve değişen brief'leri bir trigger doldurur, eskiler 1.000'erlik parçalarla doldurulur ve her parça ayrı commit edilir. O an değiştirilen kampanya atlanır, sonra dönülür. Index'ler `CONCURRENTLY` kurulur. Yarıda kalan migration tekrar çalıştırılınca kaldığı yerden devam eder.
+- **Kilit beklemek:** Tablo kilidi 1 saniyede alınamazsa migration durur. Beklerken arkasındaki herkesi de bekletirdi.
 
-**Sonuç** ([ölçüm](docs/performance/README.md#kampanya-araması)): 300 bin kampanyada nadir kelime 3 ms. Bu çalışmada listenin taslakların mesajlarını da aradığı görüldü ve düzeltildi.
+**Sonuç** ([ölçüm](docs/performance/README.md#kampanya-araması)): 300 bin kampanyada nadir kelime 2,5 ms; migration sırasında en uzun kayıt 6 ms. Bu çalışmada listenin taslakların mesajlarını da aradığı görüldü ve düzeltildi.
 
 **Alternatifler:**
 
 | | Neden değil |
 |---|---|
 | Postgres'in tam metin araması | Index'i daha küçük (18 MB), ama `mücev` yazınca `mücevher`, `müşteri` yazınca `müşterilerimize` bulunmuyor |
-| Sütun yerine hesaplanan ifade üzerinde index | Tabloyu kilitlemez, ama index'in yetmediği aramalar (iki harf) 10 kat yavaş |
+| Sütun yerine hesaplanan ifade üzerinde index | Tabloyu kilitlemez, ama index'in yetmediği aramalar (iki harf) ilk denemede 10 kat yavaştı |
+| Postgres'in kendi hesaplanan sütunu (`GENERATED`) | Trigger gerektirmez, ama eklenirken tabloyu baştan yazar: 300 bin kampanyada 4,5 saniye kilit |
 | Durumu tabloda saklamak | Zamanlanmış kampanya saati gelince kendiliğinden başlar, saklanan durum eskir |
 | Her zaman kesin toplam | Açık sayfa 5 saniyede bir yenilenir, süresi kampanya sayısıyla büyür |
 | Sayfa numarası | Derin sayfada 373 ms sürdü ve yeni kampanya gelince satırlar kayar |
 
 **Bedeli ve sınırlar:**
 - İki index 300 bin kampanyada 100 MB. Denemede taslak kaydetmek 1,4 ms'den 3,0 ms'ye çıktı.
-- Sütun eklenirken `campaigns` tablosu bir kez kilitlenir: 300 bin kampanyada 4,5 saniye.
-- 1.000'den fazla kampanyada geçen ama hepsi çok eski olan bir kelime, yenilerin tamamını yürütür. Ölçülmedi.
+- Sadeleştirilmiş brief'i trigger doldurur. Elle yazılsa bile trigger doğrusunu koyar; trigger kapatılırsa bu güvence kalkar.
+- Uzun süren bir onay sırasında migration kilidi alamayıp durabilir, tekrar çalıştırmak gerekir.
+- 1.000'den fazla kampanyada geçen ama hepsi çok eski olan bir kelime, Postgres'in seçtiği yola göre 7 veya 315 ms sürer. Seyrek olduğu için böyle bırakıldı; çözümü yaygın kelimeleri yavaşlatırdı. Bütün sınırlar: [ölçüm](docs/performance/README.md#aramanın-sınırları).
 - Sıralama yalnızca en yeni ve en eski. Başka bir sıralama kendi index'ini ve cursor değerini ister.
