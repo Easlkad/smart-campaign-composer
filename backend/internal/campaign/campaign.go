@@ -13,6 +13,7 @@ import (
 var (
 	ErrNotFound             = errors.New("the campaign does not exist")
 	ErrVersionConflict      = errors.New("the campaign has changed since it was read")
+	ErrRequestChanged       = errors.New("somebody has asked for the approval since the campaign was read")
 	ErrAlreadyApproved      = errors.New("the campaign is already approved")
 	ErrInvalidContent       = errors.New("the content has problems")
 	ErrNoRecipients         = errors.New("nobody in the segment may be contacted")
@@ -73,6 +74,12 @@ type Campaign struct {
 	ScheduledAt *time.Time `json:"scheduled_at"`
 	// StoppedAt is set when the marketer has stopped the approved campaign.
 	StoppedAt *time.Time `json:"stopped_at"`
+	// SendingStartedAt is when the campaign was due, by the approval or the
+	// schedule. Its first message may have waited for other campaigns.
+	SendingStartedAt *time.Time `json:"sending_started_at"`
+	// SendingFinishedAt is when the last message was closed. It is nil until a
+	// worker has noticed that, and when sending never started.
+	SendingFinishedAt *time.Time `json:"sending_finished_at"`
 	// Declined is set for good when the model has refused one of the texts.
 	// The brief is the same in every language, so nothing of it may be sent.
 	Declined compose.DeclineReason `json:"declined"`

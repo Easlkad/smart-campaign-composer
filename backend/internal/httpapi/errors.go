@@ -102,6 +102,10 @@ func describeError(err error) (int, apiError) {
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_language", Message: compose.ErrInvalidLanguage.Error()}
 	case errors.Is(err, campaign.ErrNotFound):
 		return http.StatusNotFound, apiError{Code: "campaign_not_found", Message: campaign.ErrNotFound.Error()}
+	case errors.Is(err, campaign.ErrRevisionNotFound):
+		return http.StatusNotFound, apiError{Code: "revision_not_found", Message: campaign.ErrRevisionNotFound.Error()}
+	case errors.Is(err, campaign.ErrRequestChanged):
+		return http.StatusConflict, apiError{Code: "approval_request_changed", Message: campaign.ErrRequestChanged.Error()}
 	case errors.Is(err, campaign.ErrVersionConflict):
 		return http.StatusConflict, apiError{Code: "version_conflict", Message: campaign.ErrVersionConflict.Error()}
 	case errors.Is(err, campaign.ErrAlreadyApproved):

@@ -1,6 +1,7 @@
 import type { Campaign, Decision, Draft, Origin, Person } from '../campaign/campaign.ts'
 import type { CampaignSummary } from '../campaign/summary.ts'
 import type { VariantCounts } from '../content/variants.ts'
+import type { HistoryPage, Revision } from '../history/history.ts'
 import { getJSON, postJSON, putJSON } from './http.ts'
 
 export function createCampaign(origin: Origin, draft: Draft): Promise<Campaign> {
@@ -36,8 +37,9 @@ export async function listCreators(): Promise<Person[]> {
   return (await getJSON<{ creators: Person[] }>('/campaigns/creators')).creators
 }
 
-export function updateCampaign(id: string, version: number, draft: Draft): Promise<Campaign> {
-  return putJSON(campaignPath(id), { version, ...draft })
+/** Ends the request for approval that the page shows, and is refused when there is another one. */
+export function updateCampaign({ id, version, approval_requested_at }: Campaign, draft: Draft): Promise<Campaign> {
+  return putJSON(campaignPath(id), { version, approval_requested_at, ...draft })
 }
 
 /** Asks for an approval of this version. Asking twice is safe and keeps the first request. */
@@ -65,6 +67,21 @@ export function countVariants(id: string, signal: AbortSignal): Promise<VariantC
 /** Stopping twice is safe. What was cancelled shows up in the progress. */
 export function stopCampaign(id: string): Promise<Campaign> {
   return postJSON(`${campaignPath(id)}/stop`, {})
+}
+
+/** What has happened to a campaign, see docs/api/campaign-history.md. Grouped puts the edits that one person made in a row on one line. */
+export function listHistory(id: string, grouped: boolean, cursor: string | undefined, signal: AbortSignal): Promise<HistoryPage> {
+  const query = new URLSearchParams({ grouped: String(grouped), ...(cursor && { cursor }) })
+  return getJSON(`${campaignPath(id)}/history?${query}`, signal)
+}
+
+/** Saves an old version once more, as the newest one. For a request it does the same as an update. */
+export function restoreCampaign({ id, version, approval_requested_at }: Campaign, from: number): Promise<Campaign> {
+  return postJSON(`${campaignPath(id)}/restore`, { version, from_version: from, approval_requested_at })
+}
+
+export function getRevision(id: string, version: number): Promise<Revision> {
+  return getJSON(`${campaignPath(id)}/revisions/${version}`)
 }
 
 function campaignPath(id: string): string {

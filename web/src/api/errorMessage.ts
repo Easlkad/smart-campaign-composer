@@ -7,6 +7,8 @@ const messages: Record<string, string> = {
   llm_limit_reached: 'Bu saat için yapay zekâ kullanım sınırı doldu. Bir sonraki saatte yeniden deneyin.',
   llm_unavailable: 'Yapay zekâ servisine ulaşılamıyor. Biraz sonra yeniden deneyin.',
   campaign_not_found: 'Bu kampanya bulunamadı.',
+  revision_not_found: 'Bu sürüm saklanmamış.',
+  approval_request_changed: 'Siz düzenlerken kampanya onaya gönderildi. Son değişikliğinizi kaydederseniz bu talep düşer.',
   version_conflict: 'Bu kampanya başka bir yerde değiştirildi. Ekrandaki hali güncel değil.',
   already_approved: 'Bu kampanya başka bir yerde onaylandı. Ekrandaki hali güncel değil.',
   approval_not_requested: 'Bu kampanya onay beklemiyor: onaya gönderilmemiş veya sonradan değiştirilmiş. Ekrandaki hali güncel değil.',
@@ -53,6 +55,20 @@ const personalData: Record<string, string> = {
 export function errorMessage(error: unknown): string {
   const known = error instanceof ApiError ? describe(error) : undefined
   return known ?? 'Beklenmeyen bir hata oluştu. Yeniden deneyin.'
+}
+
+/** The same codes mean something else for a version that was saved long ago. */
+export function restoreErrorMessage(error: unknown): string {
+  switch (error instanceof ApiError && error.code) {
+    case 'invalid_rule':
+      return 'Bu sürümün hedef kitlesi artık geçerli değil. Örneğin bir şehir veya kategori kaldırılmış olabilir.'
+    case 'invalid_content':
+      return 'Bu sürümün metinleri bugünkü kurallara uymuyor.'
+    case 'approval_request_changed':
+      return 'Kampanya bu sırada onaya gönderildi. Geri getirirseniz bu talep düşer.'
+    default:
+      return errorMessage(error)
+  }
 }
 
 function describe({ code, details }: ApiError): string | undefined {

@@ -43,7 +43,7 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 	t.Cleanup(pool.Close)
 	// A rollback keeps the users, so those of the last test are still here.
 	execute(t, pool, `
-		TRUNCATE users CASCADE;
+		DELETE FROM sessions; DELETE FROM users;
 		INSERT INTO users (id, username, name, role, password_hash) VALUES ('`+string(testUser)+`', 'tester', 'Tess Tester', 'approver', '')`)
 	return pool
 }

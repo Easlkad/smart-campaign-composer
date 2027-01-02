@@ -38,6 +38,17 @@ func createCampaign(t *testing.T, campaigns *Campaigns, draft campaign.Draft) ca
 	return created
 }
 
+// updateCampaign edits the version that somebody has read, like the service does.
+func updateCampaign(t *testing.T, campaigns *Campaigns, id string, version int, draft campaign.Draft, unsupported []segment.Gap) (campaign.Campaign, error) {
+	t.Helper()
+	before, err := campaigns.Get(t.Context(), id)
+	if err != nil {
+		return campaign.Campaign{}, err
+	}
+	before.Version = version
+	return campaigns.Update(t.Context(), id, testUser, campaign.Edit{Before: before, After: campaign.Snapshot{Draft: draft, Unsupported: unsupported}, KnownRequest: campaign.KnownRequest{At: before.RequestedAt}})
+}
+
 func TestCampaignIsReadBackUnchanged(t *testing.T) {
 	campaigns := NewCampaigns(newSegmentTestPool(t))
 	draft := everyone
@@ -72,7 +83,7 @@ func TestUpdateNeedsTheCurrentVersion(t *testing.T) {
 	edited.Texts = []campaign.Text{turkishText}
 	edited.Texts[0].SMS = "Yeni metin"
 
-	updated, err := campaigns.Update(t.Context(), created.ID, 1, edited, segment.UncheckGaps(created.Unsupported))
+	updated, err := updateCampaign(t, campaigns, created.ID, 1, edited, segment.UncheckGaps(created.Unsupported))
 	if err != nil {
 		t.Fatalf("update campaign: %v", err)
 	}
@@ -83,7 +94,7 @@ func TestUpdateNeedsTheCurrentVersion(t *testing.T) {
 		t.Errorf("got gaps %+v, want them unchecked", updated.Unsupported)
 	}
 
-	if _, err := campaigns.Update(t.Context(), created.ID, 1, everyone, nil); !errors.Is(err, campaign.ErrVersionConflict) {
+	if _, err := updateCampaign(t, campaigns, created.ID, 1, everyone, nil); !errors.Is(err, campaign.ErrVersionConflict) {
 		t.Errorf("old version: got error %v, want %v", err, campaign.ErrVersionConflict)
 	}
 	if _, err := campaigns.Approve(t.Context(), created.ID, testUser, campaign.Approval{Version: 1, GapsAccepted: true}); !errors.Is(err, campaign.ErrVersionConflict) {
@@ -92,7 +103,7 @@ func TestUpdateNeedsTheCurrentVersion(t *testing.T) {
 	if _, err := campaigns.Approve(t.Context(), created.ID, testUser, campaign.Approval{Version: 2, GapsAccepted: true}); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if _, err := campaigns.Update(t.Context(), created.ID, 2, everyone, nil); !errors.Is(err, campaign.ErrAlreadyApproved) {
+	if _, err := updateCampaign(t, campaigns, created.ID, 2, everyone, nil); !errors.Is(err, campaign.ErrAlreadyApproved) {
 		t.Errorf("after the approval: got error %v, want %v", err, campaign.ErrAlreadyApproved)
 	}
 }
@@ -190,11 +201,11 @@ func TestADeclineOutlivesEveryEdit(t *testing.T) {
 	campaigns := NewCampaigns(newSegmentTestPool(t))
 	created := createCampaign(t, campaigns, everyone)
 	for _, reason := range []compose.DeclineReason{"fraud", "other"} {
-		if err := campaigns.Decline(t.Context(), created.ID, reason); err != nil {
+		if err := campaigns.Decline(t.Context(), created.ID, testUser, reason); err != nil {
 			t.Fatalf("decline: %v", err)
 		}
 	}
-	edited, err := campaigns.Update(t.Context(), created.ID, 1, everyone, created.Unsupported)
+	edited, err := updateCampaign(t, campaigns, created.ID, 1, everyone, created.Unsupported)
 	if err != nil {
 		t.Fatalf("update: %v", err)
 	}
@@ -219,13 +230,13 @@ func TestAnApprovedCampaignIsNotDeclined(t *testing.T) {
 	if _, err := campaigns.Approve(t.Context(), created.ID, testUser, campaign.Approval{Version: 1}); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if err := campaigns.Decline(t.Context(), created.ID, "fraud"); err != nil {
+	if err := campaigns.Decline(t.Context(), created.ID, testUser, "fraud"); err != nil {
 		t.Fatalf("decline: %v", err)
 	}
 	if got, err := campaigns.Get(t.Context(), created.ID); err != nil || got.Declined != "" {
 		t.Errorf("got %+v and error %v", got, err)
 	}
-	if err := campaigns.Decline(t.Context(), "not-a-uuid", "fraud"); !errors.Is(err, campaign.ErrNotFound) {
+	if err := campaigns.Decline(t.Context(), "not-a-uuid", testUser, "fraud"); !errors.Is(err, campaign.ErrNotFound) {
 		t.Errorf("unknown campaign: got error %v", err)
 	}
 }
@@ -235,7 +246,7 @@ func TestADeclineSurvivesAnOlderVersion(t *testing.T) {
 	pool := newSegmentTestPool(t)
 	campaigns := NewCampaigns(pool)
 	created := createCampaign(t, campaigns, everyone)
-	if err := campaigns.Decline(t.Context(), created.ID, "fraud"); err != nil {
+	if err := campaigns.Decline(t.Context(), created.ID, testUser, "fraud"); err != nil {
 		t.Fatalf("decline: %v", err)
 	}
 

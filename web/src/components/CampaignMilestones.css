@@ -1,0 +1,84 @@
+.milestones {
+  padding: 12px var(--page-gutter);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-small);
+  container-type: inline-size;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+  margin-block: -4px;
+  padding: 0;
+  background: none;
+  color: var(--color-primary);
+}
+
+.toggle:hover:not(:disabled) {
+  background: none;
+  color: var(--color-primary-hover);
+}
+
+.arrow {
+  transition: rotate var(--transition);
+}
+
+[aria-expanded='true'] > .arrow {
+  rotate: 180deg;
+}
+
+dl {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+dt,
+span {
+  color: var(--color-text-muted);
+}
+
+dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A time is not broken into two lines. */
+span {
+  display: inline-block;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Too narrow for a row: every label stands next to what it names. */
+@container (max-width: 40rem) {
+  dl {
+    display: grid;
+    flex-basis: 100%;
+    gap: var(--space-1);
+  }
+
+  dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+    gap: var(--space-3);
+  }
+}
+
+/* Large text on a phone: there is no room next to the labels either. */
+@container (max-width: 15rem) {
+  dl > div {
+    display: block;
+  }
+}

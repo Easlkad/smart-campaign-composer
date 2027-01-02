@@ -1180,3 +1180,66 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Gerçek bir ekran okuyucuyla denenmedi.
 - Toplam sayfa sayısı ve belli bir sayfaya gitme yok, yalnızca önceki ve sonraki.
 - `/campaigns/search` adresinin nginx hata log'u yalnızca çok ağır hataları yazar, çünkü o log adresin tamamını gösterir. Başarısız istekler erişim log'unda durur.
+
+## 55. Kampanya geçmişi: her kayıt tam haliyle, değişmeyen bir olay tablosunda
+
+**Sorun:** Kampanyanın yalnızca son hali duruyordu. Metni kimin, ne zaman değiştirdiği ve onaylanmadan önce ne yazdığı bilinmiyordu.
+
+**Karar** ([sözleşme](docs/api/campaign-history.md)):
+- **Tek tablo:** `campaign_events` hem kimin ne yaptığını hem taslağın o sürümdeki tam halini tutar. Oluşturma, düzenleme, eski sürüme dönüş, onay talebi ve düşmesi, onay, zamanlama, iptal, durdurma ve ret birer olaydır.
+- **Aynı transaction:** Değişiklik ve olayı birlikte yazılır. Olay yazılamazsa değişiklik de olmaz.
+- **Her otomatik kayıt saklanır, grupla gösterilir:** Aynı kişinin arasında 10 dakikadan az olan kayıtları tek satırdır. Grubun anahtarı ilk kaydın numarasıdır ve değişmez.
+- **Değiştirilemez:** `UPDATE`, `DELETE` ve `TRUNCATE`'i veritabanı reddeder.
+- **Eski sürüme dönüş yeni bir sürümdür:** Yalnızca taslakta yapılır, bugünkü kurallarla yeniden denetlenir, onay talebini düşürür.
+- **Görülmeyen talep düşmez:** Onay talebi sürümü artırmaz, bu yüzden sürüm kontrolü araya giren talebi göremez. Dönüş, kişinin gördüğü talebin zamanını da taşır ve kampanyayı değiştiren komutun içinde karşılaştırılır. Normal kayıtta da aynı koruma vardır. Dönüşte alan zorunludur; kayıtta eksikse "talep görmedim" sayılır, yani unutmak korumayı kapatmaz. Talebin sürümü artırması da çözerdi, ama o sırada düzenleyen herkes sürüm çakışması alırdı.
+- **Gönderimin başı ve sonu kampanyadadır, olay değildir:** Bir kişinin işlemi değildir. Özet için ayrı uç yazılmadı, `GET /campaigns/{id}` hepsini zaten veriyor.
+- **Canlı akışın son olayı** kimin durdurduğunu ve bitişi taşır. Durum sayımdan önce okunuyordu; tam o arada durdurulan kampanyada son olay bunu söylemezdi. Bu yüzden kampanya bitince durum yeniden okunur.
+- **Eski kampanyalar:** Bilinen olayları eklenir, bugünkü taslakları saklanan ilk sürüm olur. Migration 1.000'erlik parçalarla ilerler, yarıda kalırsa devam eder (#53).
+
+**Sonuç:** [ölçüm](docs/performance/README.md#kampanya-geçmişi).
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Yalnızca değişen alanları saklamak | Denemede yer kazandırmadı (500 bin sürümde 651 MB, tam hali 616 MB) ve eski sürümü kurmak için zinciri okumak gerekir |
+| Olay ve sürüm için iki tablo | Aynı anı iki satır anlatır, birbirini tutmayabilirler |
+| Yalnızca önemli anlarda sürüm saklamak | Neyin önemli olduğu önceden bilinmez, aradaki metin kaybolur |
+| Trigger ile kendiliğinden yazmak | Kimin yaptığını ve eski sürüme dönüş olduğunu veritabanı bilmez |
+| Bitiş için arayüzün tekrar sorması | Kampanya kaydına 10 saniyeye kadar geç yazılıyor, akışta zaten hesaplanabiliyor |
+
+**Bedeli ve sınırlar:**
+- Tablo her kayıtta büyür ve hiçbir şey silinmez. Saklama süresi tanımlanmadı.
+- Veritabanının sahibi trigger'ı kapatabilir. Koruma uygulamaya ve kazaya karşıdır, yöneticiye karşı değil.
+- Eski API ve worker'lar yükseltme sırasında çalışırsa o arada yaptıkları geçmişe yazılmaz; değişen taslak yeni sürümdeki ilk düzenlemede saklanır. Bu yüzden önce durdurulurlar ([README](README.md#yeni-sürüme-geçmek)). Bedeli kısa bir kesintidir.
+- Kural veya metin biçimi değişirse eski sürümler de okunabilir kalmalıdır.
+- Bir kişinin bütün kampanyalardaki işlemlerini gösteren liste yok, geçmiş kampanya başınadır. Giriş ve kullanıcı işlemleri de kapsam dışıdır.
+
+## 56. Geçmiş ekranı: kapalı açılan liste, yalnızca değişeni gösteren karşılaştırma
+
+**Sorun:** Geçmişin tamamını göstermek kampanya sayfasını boğardı. Hiç göstermemek de onaylayıcıyı neyin değiştiğini başkasına sormaya zorlardı.
+
+**Karar:**
+- **Özet her zaman görünür, geçmiş kapalı başlar:** Özet kampanyanın kendi alanlarından ve canlı akıştan gelir, ek istek yapmaz. Geçmiş ancak açılınca yüklenir.
+- **Karşılaştırma yalnızca değişen alanları gösterir:** Çıkan metin üstü çizili, eklenen altı çizilidir, yani fark yalnızca renkle anlatılmaz. Aynı kalanlar tek satırda yazar. Hedef kitle kuralı da cümle olarak karşılaştırılır.
+- **Fark kelime kelime ve kendi kodumuzla bulunur:** `{{first_name}}`, link, sayı ve emoji bölünmez. Kelimeleri tarayıcının `Intl.Segmenter`'ı ayırır; o yoksa boşluklara göre ayrılır.
+- **Dönüş sorulur:** Soru, onay talebinin düşeceğini de söyler. Kaydedilmemiş değişiklik önce kaydedilir, böylece geçmişte kalır. Metin yazılırken, kural düzenlenirken veya brief değişmişken dönülemez.
+- **Görülmeyen talep için kişi karar verir:** Düzenlerken kampanya onaya gönderildiyse otomatik kayıt durur, metin ekranda kalır ve sayfa "Yine de kaydet" veya "Değişikliğimden vazgeç" diye sorar. Sayfadan ayrılmak da talebi düşürmez (#55).
+- **Onaylanan kampanyada yalnızca okunur:** Dönüş düğmesi yoktur, "Onaylanan hali gör" vardır.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Geçmiş için ayrı sayfa | Karşılaştırırken kampanyanın kendisi görünmez, geri dönünce yarım iş kaybolabilir |
+| İki sürümün tamamını yan yana göstermek | Altı metinlik bir kampanyada değişen tek kelime bulunmaz |
+| `diff` veya `diff-match-patch` paketi | Türkçe ekleri, değişkenleri ve emojiyi korumak için parçalama yine bizim yazacağımız koddu; geriye kısa bir algoritma kalıyordu |
+| Geçmişi düzenli olarak yenilemek | Her istek oturumu uzatır, yani ekran başında kimse yokken de oturum açık kalırdı |
+| Kaydedilmemiş değişikliği silip dönmek | Kişinin yazdığı geri gelmezdi |
+
+**Deneme:** Gerçek backend ve mock LLM ile tarayıcıda: üç eşzamanlı dönüşten biri geçti; dönüş ile onaya gönderme 20 kez aynı anda yapıldı, görülmeyen hiçbir talep düşmedi. Eski sekme ve durdurma da denendi. Ekranlar Chrome, Edge ve Firefox'ta sahte API ile açıldı.
+
+**Sınırlar:**
+- Açık geçmiş, başkasının yaptığını kendiliğinden göstermez. Kaydetmek veya dönmek istenince fark edilir.
+- Çok uzun ve tamamen farklı iki metinde değişen bölüm kelime kelime değil, bütün olarak işaretlenebilir.
+- Safari'de ve gerçek bir ekran okuyucuyla denenmedi.

@@ -32,7 +32,13 @@ func (c *Campaigns) Stop(ctx context.Context, id string, by account.UserID) (cam
 	const query = `
 		UPDATE campaigns SET stopped_at = now(), stopped_by = $2
 		WHERE id = $1 AND approved_at IS NOT NULL AND stopped_at IS NULL`
-	if _, err := c.pool.Exec(ctx, query, campaignID, by); err != nil {
+	err = c.changeOnce(ctx, campaignID, query, []any{by}, func(version int, started bool) newEvent {
+		if !started {
+			return newEvent{kind: campaign.EventCancelled, version: version, by: by}
+		}
+		return newEvent{kind: campaign.EventStopped, version: version, by: by}
+	})
+	if err != nil {
 		return campaign.Campaign{}, fmt.Errorf("stop campaign: %w", err)
 	}
 

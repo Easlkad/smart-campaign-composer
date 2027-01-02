@@ -1,5 +1,6 @@
 // The JSON shapes of backend/internal/campaign/progress.go.
 
+import type { Person } from '../campaign/campaign.ts'
 import type { Variant } from '../content/variants.ts'
 
 export interface ChannelProgress {
@@ -27,6 +28,11 @@ export interface Progress {
   variants: Record<Variant, ChannelsProgress> | null
   finished: boolean
   stopped: boolean
+  /** Known from the moment of the stop, whoever has stopped the campaign. */
+  stopped_at: string | null
+  stopped_by: Person | null
+  /** Null until everything is sent, and when sending has never begun. */
+  finished_at: string | null
 }
 
 export function countAll(channel: ChannelProgress): number {

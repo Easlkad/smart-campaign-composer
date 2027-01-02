@@ -4,12 +4,13 @@ import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { describeRefusal } from '../api/errorMessage.ts'
 import { getInfo, type Info } from '../api/info.ts'
 import { findApprovalStep, isRequested } from '../campaign/approvalStep.ts'
-import type { Draft } from '../campaign/campaign.ts'
+import type { Campaign, Draft } from '../campaign/campaign.ts'
 import { findReadiness } from '../campaign/readiness.ts'
 import { useCampaign } from '../campaign/useCampaign.ts'
 import ApprovalPanel from '../components/ApprovalPanel.vue'
 import AudienceNumbers from '../components/AudienceNumbers.vue'
 import BriefForm from '../components/BriefForm.vue'
+import CampaignMilestones from '../components/CampaignMilestones.vue'
 import CampaignStateLabel from '../components/CampaignStateLabel.vue'
 import ClosableNotice from '../components/ClosableNotice.vue'
 import ContentEditor from '../components/ContentEditor.vue'
@@ -25,8 +26,10 @@ import { planRewrite } from '../content/planRewrite.ts'
 import { needsCheck } from '../content/textDraft.ts'
 import type { Angle, Variant } from '../content/variants.ts'
 import { useTexts } from '../content/useTexts.ts'
+import type { Restoring, RestoreResult } from '../history/restore.ts'
 import { guardLeaving, replaceRoute } from '../navigation/navigation.ts'
 import { formatDateTime } from '../format.ts'
+import type { Progress } from '../progress/progress.ts'
 import { planLanguages } from '../segment/languages.ts'
 import { findObstacle } from '../segment/obstacle.ts'
 import { groupsOf, type Reading, type Rule } from '../segment/rule.ts'
@@ -47,6 +50,9 @@ const { proposal } = segment
 const { states, current, writing, finished, angle } = texts
 const { saved, approved } = campaign
 
+/** The latest numbers of the sending, once there are any. */
+const progress = shallowRef<Progress>()
+
 const canApprove = computed(() => session.user.value?.can_approve === true)
 const step = computed(() => findApprovalStep(session.user.value, saved.value))
 const requested = computed(() => saved.value !== undefined && isRequested(saved.value))
@@ -54,6 +60,7 @@ const requested = computed(() => saved.value !== undefined && isRequested(saved.
 const requestLost = ref(false)
 /** It changes its words instead of going away, or the fields would jump below the cursor. */
 const requestWarning = computed(() => {
+  if (campaign.requestInTheWay.value) return 'Kampanya siz düzenlerken onaya gönderildi. Son değişikliğiniz kaydedilmedi, sayfanın sonunda ne yapılacağını seçin.'
   if (requested.value) return 'Onay bekliyor. Metni değiştirirseniz onay talebi düşer.'
   return requestLost.value ? 'Onay talebi düştü. Hazır olunca yeniden onaya gönderin.' : ''
 })
@@ -105,6 +112,17 @@ const saveStatus = computed(() => {
   return campaign.error.value === '' ? 'Kaydediliyor…' : 'Kaydedilemedi'
 })
 
+/** An edit would be sent after the restore, and bring the other version back. */
+const restoring = ref(false)
+const restoreObstacle = computed(() => {
+  if (writing.value) return 'Metin yazılırken eski sürüme dönülemez. Bitmesini bekleyin.'
+  if (segment.editing.value) return 'Hedef kitledeki düzenlemeniz kaybolmasın diye önce onu uygulayın veya vazgeçin.'
+  return briefChanged.value ? 'Brief’teki değişikliğiniz kaybolmasın diye önce kitleyi yeniden bulun veya vazgeçin.' : ''
+})
+const restore = computed<Restoring | undefined>(() =>
+  locked.value ? undefined : { obstacle: restoreObstacle.value, requested: requested.value, outdated: campaign.outdated.value, prepare: campaign.refresh, run: restoreVersion, reload },
+)
+
 onMounted(() => {
   loadInfo()
   if (props.id !== undefined) {
@@ -150,7 +168,9 @@ watch(saved, async (now, before) => {
   } else if (isRequested(now) && !isRequested(before)) {
     requestLost.value = false
     await nextTick()
-    document.getElementById('approval-title')?.focus({ preventScroll: true }) // The button is gone.
+    if (document.activeElement === document.body) { // The button is gone.
+      document.getElementById('approval-title')?.focus({ preventScroll: true })
+    }
   } else if (isRequested(before) && !isRequested(now) && now.approved_at === null) {
     requestLost.value = true
   }
@@ -183,13 +203,39 @@ async function openCampaign(id: string) {
   if (!(await campaign.load(id)) || !saved.value) {
     return
   }
-  const opened = saved.value
-  brief.value = opened.brief
-  await segment.restore(opened)
+  brief.value = saved.value.brief
+  await segment.restore(saved.value)
+  await showTexts(saved.value)
+}
+
+async function showTexts(opened: Campaign) {
   if (proposal.value) {
     // A closed campaign gets no more texts, whoever its customers are by now.
     const languages = locked.value ? [] : planLanguages(proposal.value.audience, opened.language)
     await texts.restore({ brief: opened.brief, rule: opened.rule, main_language: opened.language }, { texts: opened.texts, angle: opened.angle_b }, languages)
+  }
+}
+
+async function restoreVersion(version: number): Promise<RestoreResult> {
+  restoring.value = true
+  try {
+    const result = await campaign.restore(version)
+    if (result.changed && saved.value) {
+      await segment.replace(saved.value)
+      if (proposal.value === undefined) texts.clear() // They belong to the version of before.
+      await showTexts(saved.value)
+    }
+    return result
+  } finally {
+    restoring.value = false
+  }
+}
+
+/** What could not be saved is still on the screen, and would be gone. */
+function reload() {
+  const safe = campaign.unsaved.value === undefined
+  if (saved.value && (safe || window.confirm('Kaydedilemeyen son değişikliğiniz silinecek. Saklamak isterseniz önce metni kopyalayın. Güncel hali açılsın mı?'))) {
+    openCampaign(saved.value.id)
   }
 }
 
@@ -309,10 +355,11 @@ function mayDiscardEdits(): boolean {
       </div>
     </PageHeader>
     <AudienceNumbers v-if="proposal" :audience="proposal.audience" prominent />
-    <div class="frame">
+    <CampaignMilestones v-if="saved" :campaign="saved" :progress="progress" :restore="restore" />
+    <div class="frame" :inert="restoring">
       <div :class="{ split: current }">
         <div class="part">
-          <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" />
+          <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" @progress="progress = $event" @stopped="campaign.replace" />
 
           <p v-if="requested && saved" class="notice notice-info">
             <strong>{{ saved.approval_requested_by?.name ?? 'Bir kullanıcı' }}</strong> bu kampanyayı onaya gönderdi ({{ formatDateTime(saved.approval_requested_at!) }}).
@@ -409,8 +456,9 @@ function mayDiscardEdits(): boolean {
             v-if="campaign.error.value"
             :message="campaign.error.value"
             :outdated="campaign.outdated.value"
+            :endsRequest="campaign.requestInTheWay.value"
             @retry="retry"
-            @reload="saved && openCampaign(saved.id)"
+            @reload="reload"
           />
           <ApprovalPanel
             v-if="proposal && canDecide"

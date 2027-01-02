@@ -23,6 +23,9 @@ export interface Text extends Content {
 
 export type FieldName = keyof Content
 
+/** In the order in which they are shown. */
+export const fieldLabels: Record<FieldName, string> = { sms: 'SMS', email_subject: 'Email konusu', email_body: 'Email metni' }
+
 /**
  * The length counts the longest customer values instead of the variables, so
  * no customer gets a longer text. Those of all customers are used first, and

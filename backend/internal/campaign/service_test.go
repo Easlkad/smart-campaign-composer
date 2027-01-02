@@ -16,8 +16,10 @@ import (
 
 // fakeStore holds one campaign and counts the changes.
 type fakeStore struct {
-	saved   Campaign
-	changes int
+	saved     Campaign
+	changes   int
+	revisions map[int]Snapshot
+	lastEdit  Edit
 }
 
 func (s *fakeStore) Create(_ context.Context, _ account.UserID, origin Origin, draft Draft) (Campaign, error) {
@@ -27,7 +29,20 @@ func (s *fakeStore) Create(_ context.Context, _ account.UserID, origin Origin, d
 
 func (s *fakeStore) Get(context.Context, string) (Campaign, error) { return s.saved, nil }
 
-func (*fakeStore) Decline(context.Context, string, compose.DeclineReason) error { return nil }
+func (*fakeStore) Decline(context.Context, string, account.UserID, compose.DeclineReason) error {
+	return nil
+}
+
+func (*fakeStore) History(context.Context, string, HistoryRequest, int) (History, error) {
+	return History{}, nil
+}
+
+func (s *fakeStore) Revision(_ context.Context, _ string, version int) (Revision, error) {
+	if old, ok := s.revisions[version]; ok {
+		return Revision{Version: version, Snapshot: old}, nil
+	}
+	return Revision{}, ErrRevisionNotFound
+}
 
 func (*fakeStore) Stop(context.Context, string, account.UserID) (Campaign, error) {
 	return Campaign{}, nil
@@ -43,9 +58,10 @@ func (*fakeStore) CountVariants(context.Context, Campaign) (VariantCounts, error
 	return VariantCounts{}, nil
 }
 
-func (s *fakeStore) Update(_ context.Context, _ string, _ int, draft Draft, unsupported []segment.Gap) (Campaign, error) {
+func (s *fakeStore) Update(_ context.Context, _ string, _ account.UserID, edit Edit) (Campaign, error) {
 	s.changes++
-	s.saved.Draft, s.saved.Unsupported = draft, unsupported
+	s.lastEdit = edit
+	s.saved.Draft, s.saved.Unsupported = edit.After.Draft, edit.After.Unsupported
 	return s.saved, nil
 }
 
@@ -110,7 +126,7 @@ func TestInvalidDraftsAreNotSaved(t *testing.T) {
 	if _, err := service.Create(t.Context(), "someone", Origin{Brief: "brief", Language: "tr"}, Draft{Rule: unknownCity}); !errors.As(err, &invalidRule) {
 		t.Errorf("create with an unknown city: got error %v", err)
 	}
-	if _, err := service.Update(t.Context(), "id", 1, Draft{Rule: unknownCity}); !errors.As(err, &invalidRule) {
+	if _, err := service.Update(t.Context(), "id", "", 1, KnownRequest{}, Draft{Rule: unknownCity}); !errors.As(err, &invalidRule) {
 		t.Errorf("update with an unknown city: got error %v", err)
 	}
 	missingCondition := Origin{Brief: "brief", Language: "tr", Unsupported: []segment.Gap{{Quote: "x", Reason: segment.Alternative, ReplacedBy: new(5)}}}
@@ -128,7 +144,7 @@ func TestInvalidDraftsAreNotSaved(t *testing.T) {
 		if _, err := service.Create(t.Context(), "someone", Origin{Brief: "brief", Language: "tr"}, Draft{Texts: texts}); !errors.Is(err, ErrInvalidContent) {
 			t.Errorf("%s: got error %v", name, err)
 		}
-		if _, err := service.Update(t.Context(), "id", 1, Draft{Texts: texts}); !errors.Is(err, ErrInvalidContent) {
+		if _, err := service.Update(t.Context(), "id", "", 1, KnownRequest{}, Draft{Texts: texts}); !errors.Is(err, ErrInvalidContent) {
 			t.Errorf("update with %s: got error %v", name, err)
 		}
 	}
@@ -153,8 +169,8 @@ func TestEditingTheRuleUnchecksItsGaps(t *testing.T) {
 		"only the texts": {ankara(), segment.Wider},
 		"the rule":       {shorter, segment.Unchecked},
 	} {
-		store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr", Unsupported: []segment.Gap{gap}}, Draft: Draft{Rule: ankara()}}}
-		got, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", 1, Draft{Rule: tt.rule, Texts: validTexts})
+		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr", Unsupported: []segment.Gap{gap}}, Draft: Draft{Rule: ankara()}}}
+		got, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", "", 1, KnownRequest{}, Draft{Rule: tt.rule, Texts: validTexts})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -318,7 +334,7 @@ func TestSavingTheSameDraftChangesNothing(t *testing.T) {
 		{"a test", Draft{AngleB: content.Benefit, Texts: []Text{validTexts[0], english}}, 1},
 	} {
 		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: []Text{validTexts[0], english}}}}
-		if _, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", 1, tt.draft); err != nil {
+		if _, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", "", 1, KnownRequest{}, tt.draft); err != nil {
 			t.Errorf("%s: %v", tt.name, err)
 		}
 		if store.changes != tt.changes {

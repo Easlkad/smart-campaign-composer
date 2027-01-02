@@ -1,0 +1,142 @@
+/* The heads and all differences share these columns. */
+.versions,
+.difference {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 var(--space-4);
+}
+
+.versions {
+  padding-bottom: var(--space-2);
+}
+
+.versions > :first-child {
+  grid-column: 2;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+
+.return {
+  min-height: 2.75rem;
+  margin-block: -10px;
+  padding: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: var(--text-small);
+}
+
+.return:hover:not(:disabled) {
+  background: none;
+  color: var(--color-primary-hover);
+}
+
+strong,
+h3 {
+  font-weight: 600;
+}
+
+.version,
+.label,
+.missing,
+.unchanged {
+  color: var(--color-text-muted);
+}
+
+.version,
+.label,
+.kind,
+.unchanged {
+  font-size: var(--text-small);
+}
+
+.version {
+  margin-left: var(--space-2);
+}
+
+.difference {
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.kind {
+  display: block;
+  color: var(--color-warning-text);
+  font-weight: 400;
+}
+
+/* The heads of the columns say it already, but not to a screen reader. */
+.label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+del,
+ins {
+  padding-block: 1px;
+  border-radius: 2px;
+}
+
+del {
+  background: var(--color-danger-surface);
+  color: var(--color-danger-text);
+  text-decoration: line-through;
+}
+
+ins {
+  background: var(--color-selected);
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.nothing,
+.unchanged {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* Too narrow for two columns of text. The list is the container. */
+@container (max-width: 44rem) {
+  .versions,
+  .difference {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .versions > :first-child {
+    grid-column: auto;
+  }
+
+  .kind {
+    display: inline;
+    margin-left: var(--space-2);
+  }
+
+  .label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}

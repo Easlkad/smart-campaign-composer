@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/campaign"
@@ -20,7 +21,10 @@ type CampaignService interface {
 	List(ctx context.Context) ([]campaign.Summary, error)
 	Search(ctx context.Context, search campaign.Search) (campaign.Page, error)
 	Creators(ctx context.Context) ([]campaign.Person, error)
-	Update(ctx context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error)
+	Update(ctx context.Context, id string, by account.UserID, version int, known campaign.KnownRequest, draft campaign.Draft) (campaign.Campaign, error)
+	Restore(ctx context.Context, id string, by account.UserID, restoration campaign.Restoration) (campaign.Campaign, error)
+	History(ctx context.Context, id string, request campaign.HistoryRequest) (campaign.History, error)
+	Revision(ctx context.Context, id string, version int) (campaign.Revision, error)
 	RequestApproval(ctx context.Context, id string, by account.UserID, version int) (campaign.Campaign, error)
 	Approve(ctx context.Context, id string, by account.User, approval campaign.Approval) (campaign.Campaign, error)
 	Stop(ctx context.Context, id string, by account.UserID) (campaign.Campaign, error)
@@ -59,6 +63,9 @@ type createCampaignRequest struct {
 
 type updateCampaignRequest struct {
 	Version int `json:"version"`
+	// RequestedAt is the request for approval that the person has seen. Without
+	// it no request may end.
+	RequestedAt *time.Time `json:"approval_requested_at"`
 	draftRequest
 }
 
@@ -107,7 +114,7 @@ func (h campaignHandler) update(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, err)
 		return
 	}
-	updated, err := h.service.Update(r.Context(), r.PathValue("id"), request.Version, draft)
+	updated, err := h.service.Update(r.Context(), r.PathValue("id"), currentUser(r).ID, request.Version, campaign.KnownRequest{At: request.RequestedAt}, draft)
 	h.respond(w, r, http.StatusOK, updated, err)
 }
 

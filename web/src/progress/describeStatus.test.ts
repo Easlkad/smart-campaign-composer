@@ -7,7 +7,7 @@ import { countAll, countOpen, type ChannelProgress, type Progress } from './prog
 
 const campaign: Campaign = {
   id: '1', brief: 'x', language: 'tr', unsupported: [], rule: { conditions: [] }, texts: [], angle_b: '',
-  version: 1, approved_at: '2027-01-01T00:00:00Z', scheduled_at: '2027-01-02T07:00:00Z', stopped_at: null, declined: '',
+  version: 1, created_at: '2026-09-17T08:00:00Z', approved_at: '2027-01-01T00:00:00Z', scheduled_at: '2027-01-02T07:00:00Z', stopped_at: null, declined: '',
   gaps_accepted: false, fallbacks_accepted: [], messages: { sms: 1000, email: 500 }, created_by: null, approval_requested_at: null, approval_requested_by: null, approved_by: null, stopped_by: null,
 }
 
@@ -15,7 +15,7 @@ const channel: ChannelProgress = { preparing: 0, waiting: 0, sent: 0, failed: 0,
 
 function progress(sms: Partial<ChannelProgress>, email: Partial<ChannelProgress>): Progress {
   const all = { sms: { ...channel, ...sms }, email: { ...channel, ...email } }
-  return { started: true, ...all, variants: null, finished: countOpen(all.sms) + countOpen(all.email) === 0, stopped: false }
+  return { started: true, ...all, variants: null, stopped_at: null, stopped_by: null, finished_at: null, finished: countOpen(all.sms) + countOpen(all.email) === 0, stopped: false }
 }
 
 test('a stopped campaign shows what was really cancelled and sent', () => {
