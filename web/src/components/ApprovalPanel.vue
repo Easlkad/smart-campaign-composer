@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import type { ApprovalStep } from '../campaign/approvalStep.ts'
 import type { Readiness } from '../campaign/readiness.ts'
 import type { Campaign, Decision } from '../campaign/campaign.ts'
 import { describePeople } from '../campaign/describePeople.ts'
@@ -18,7 +19,9 @@ import StartPicker from './StartPicker.vue'
 import VariantTable from './VariantTable.vue'
 
 const props = defineProps<{
-  /** Whoever may not approve sees what is left to decide, but decides nothing. */
+  /** Only whoever approves now has anything to decide. Everybody else sees what is left to decide. */
+  step: ApprovalStep
+  /** Whether the user may approve after a request. */
   canApprove: boolean
   audience: Audience
   rule: Rule
@@ -37,7 +40,7 @@ const props = defineProps<{
   /** Whether the "or" of the rule was accepted, which is asked next to the rule. */
   groupsAccepted: boolean
 }>()
-const emit = defineEmits<{ approve: [decision: Decision]; change: [] }>()
+const emit = defineEmits<{ approve: [decision: Decision]; request: []; change: [] }>()
 
 const gapsAccepted = ref(false)
 // What was accepted for the old rule says nothing about an edited one.
@@ -59,12 +62,13 @@ const mainMissing = computed(() => !props.textLanguages.includes(props.mainLangu
 // What was accepted for one audience or text says nothing about another one.
 watch(() => missingLanguages.value.join(), () => (fallbacksAccepted.value = []))
 
+/** Nobody can accept this, so it is in the way of a request as well. */
+const incomplete = computed(() => mainMissing.value || props.missingVariants.length > 0)
 const mustDecide = computed(
   () =>
     (props.gaps.length > 0 && !gapsAccepted.value) ||
     (selectsEveryone.value && !everyoneAccepted.value) ||
-    recipients.value.some((group) => group.gets === undefined) ||
-    props.missingVariants.length > 0,
+    recipients.value.some((group) => group.gets === undefined),
 )
 
 const { counts, failed: countFailed } = useVariantCounts(() => props.saved)
@@ -106,16 +110,23 @@ const explanations: Record<Exclude<Readiness, 'ready'>, string> = {
 }
 const status = computed(() => {
   if (props.readiness !== 'ready') return explanations[props.readiness]
-  if (mainMissing.value || props.missingVariants.length > 0) return 'Onay için eksik metinleri tamamlayın.'
-  return props.canApprove
-    ? 'Kaydedildi. Onaydan sonra hedef kitle ve metinler değiştirilemez.'
-    : 'Kaydedildi. Onaylama yetkiniz yok: gönderim zamanını bir onaylayıcı seçer ve kampanyayı onaylar. O zamana kadar değişiklik yapabilirsiniz.'
+  if (incomplete.value) return 'Onay için eksik metinleri tamamlayın.'
+  switch (props.step) {
+    case 'approve':
+      return 'Kaydedildi. Onaydan sonra hedef kitle ve metinler değiştirilemez.'
+    case 'wait':
+      return 'Onaya gönderildi. Bir onaylayıcı gönderim zamanını seçip onaylayacak.'
+    case 'request':
+      return props.canApprove
+        ? 'Kaydedildi. Bu kampanyayı başkası oluşturdu ve onaya gönderilmedi. Hazırsa siz gönderin, ardından onaylayabilirsiniz.'
+        : 'Kaydedildi. Hazırsa onaya gönderin. Gönderim zamanını onaylayıcı seçer.'
+  }
 })
 </script>
 
 <template>
   <section class="approval" aria-labelledby="approval-title">
-    <h2 id="approval-title" tabindex="-1">{{ canApprove ? 'Onay' : 'Onay özeti' }}</h2>
+    <h2 id="approval-title" tabindex="-1">{{ step === 'approve' ? 'Onay' : 'Onay özeti' }}</h2>
     <p v-if="people" class="status people">{{ people }}</p>
     <p>
       Yaklaşık <strong>{{ formatNumber(audience.sms) }} kişiye SMS</strong>,
@@ -141,8 +152,8 @@ const status = computed(() => {
     </template>
     <div v-for="language in missingLanguages" :key="language" class="notice notice-warning gaps">
       <p>{{ nameLanguage(language) }} metin yok. Yukarıdan yazdırabilirsiniz.</p>
-      <p v-if="!mainMissing && !canApprove" class="later">
-        Yazdırmazsanız, bu kişilere {{ nameLanguage(mainLanguage) }} metnin gidip gitmeyeceğine onaylayıcı karar verir.
+      <p v-if="!mainMissing && step !== 'approve'" class="later">
+        Yazdırmazsanız, bu kişilere {{ nameLanguage(mainLanguage) }} metnin gidip gitmeyeceğine onayda karar verilir.
       </p>
       <label v-else-if="!mainMissing">
         <input v-model="fallbacksAccepted" type="checkbox" :value="language" />
@@ -152,7 +163,7 @@ const status = computed(() => {
     <div v-if="gaps.length > 0" class="notice notice-warning gaps">
       <p>Brief’in şu kısmı tam karşılanamadı:</p>
       <GapList :gaps="gaps" :rule="rule" short />
-      <p v-if="!canApprove" class="later">Böyle gönderilip gönderilmeyeceğine onaylayıcı karar verir.</p>
+      <p v-if="step !== 'approve'" class="later">Böyle gönderilip gönderilmeyeceğine onayda karar verilir.</p>
       <label v-else>
         <input v-model="gapsAccepted" type="checkbox" />
         Bunu gördüm, bu kitleye gönderilmesini kabul ediyorum.
@@ -163,16 +174,19 @@ const status = computed(() => {
         Hedef kitlede hiç koşul yok: kampanya, izni olan <strong>bütün müşterilere</strong> gider. Brief’te bir koşul yazdıysanız hedef
         kitleyi düzenleyin.
       </p>
-      <p v-if="!canApprove" class="later">Herkese gönderilip gönderilmeyeceğine onaylayıcı karar verir.</p>
+      <p v-if="step !== 'approve'" class="later">Herkese gönderilip gönderilmeyeceğine onayda karar verilir.</p>
       <label v-else>
         <input v-model="everyoneAccepted" type="checkbox" />
         Evet, herkese gönderilsin.
       </label>
     </div>
-    <StartPicker v-if="canApprove" v-model="start" />
+    <StartPicker v-if="step === 'approve'" v-model="start" />
     <p v-if="startProblem" class="notice notice-danger" role="alert">{{ startProblem }}</p>
     <p id="approval-status" class="status" role="status">{{ status }}</p>
-    <button type="button" :disabled="!canApprove || readiness !== 'ready' || mustDecide" aria-describedby="approval-status" @click="approve">
+    <button v-if="step === 'request'" type="button" :disabled="readiness !== 'ready' || incomplete" aria-describedby="approval-status" @click="emit('request')">
+      Onaya gönder
+    </button>
+    <button v-else-if="step === 'approve'" type="button" :disabled="readiness !== 'ready' || incomplete || mustDecide" aria-describedby="approval-status" @click="approve">
       {{ start === undefined ? 'Onayla ve gönder' : 'Onayla ve zamanla' }}
     </button>
   </section>

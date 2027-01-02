@@ -52,6 +52,9 @@ export interface Campaign extends Origin, Draft {
   messages: { sms: number; email: number }
   /** Null means that it has not happened, or happened before there were users. */
   created_by: Person | null
+  /** Both are null without a request, and again after an edit. They stay after the approval. */
+  approval_requested_at: string | null
+  approval_requested_by: Person | null
   approved_by: Person | null
   stopped_by: Person | null
 }
