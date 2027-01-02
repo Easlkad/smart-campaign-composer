@@ -8,11 +8,13 @@ messages until now:           0
 approved by the approver:     200
 stopped by the marketer:      200
 people:                       "created_by":{"username":"demo-pazarlama","name":"Demo Pazarlamacı"} "approved_by":{"username":"demo-onay","name":"Demo Onaylayıcı"} "stopped_by":{"username":"demo-pazarlama","name":"Demo Pazarlamacı"} 
+minutes left after the list:  30, its creator "created_by":{"username":"demo-pazarlama","name":"Demo Pazarlamacı"}
+after opening a campaign:     60
 stored token is a hash:       t
 20 wrong passwords at once:   5 x 401  15 x 429  
 then the right one:           429 too_many_attempts
 the open session still works: 200
-seconds, known and unknown:   0.082248 0.082757 0.081823 0.082109
+seconds, known and unknown:   0.084715 0.086049 0.084177 0.083536
 a body that never arrives:    HTTP/1.1 400 Bad Request after 10 s
 events of an open panel:       30
 panel closed after:           30 s, signed out after 3 s

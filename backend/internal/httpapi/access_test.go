@@ -23,6 +23,8 @@ type fakeAccounts struct {
 	// endsAfter is the number of checks that still find the session.
 	endsAfter int
 	checks    int
+	// uses is the number of requests that have extended the session.
+	uses int
 	signedOut []string
 }
 
@@ -30,11 +32,16 @@ func (f *fakeAccounts) SignIn(_ context.Context, username, _ string) (string, ac
 	if f.signInErr != nil {
 		return "", account.Session{}, f.signInErr
 	}
-	session, err := f.Use(context.Background(), username)
+	session, err := f.find(username)
 	return username, session, err
 }
 
 func (f *fakeAccounts) Use(_ context.Context, token string) (account.Session, error) {
+	f.uses++
+	return f.find(token)
+}
+
+func (f *fakeAccounts) find(token string) (account.Session, error) {
 	role := account.Role(token)
 	if role != account.Marketer && role != account.Approver {
 		return account.Session{}, account.ErrNotSignedIn
@@ -43,12 +50,12 @@ func (f *fakeAccounts) Use(_ context.Context, token string) (account.Session, er
 	return account.Session{User: user, ExpiresAt: time.Unix(0, 0).UTC()}, nil
 }
 
-func (f *fakeAccounts) Check(ctx context.Context, token string) (account.Session, error) {
+func (f *fakeAccounts) Check(_ context.Context, token string) (account.Session, error) {
 	f.checks++
 	if f.endsAfter > 0 && f.checks > f.endsAfter {
 		return account.Session{}, account.ErrNotSignedIn
 	}
-	return f.Use(ctx, token)
+	return f.find(token)
 }
 
 func (f *fakeAccounts) SignOut(_ context.Context, token string) error {
@@ -109,6 +116,22 @@ func TestOnlyTheseRoutesNeedNoSession(t *testing.T) {
 			if response.Code != http.StatusUnauthorized {
 				t.Errorf("%s with %s session: got status %d", route.pattern, name, response.Code)
 			}
+		}
+	}
+}
+
+// What an open page repeats by itself must not count as somebody being there.
+func TestAForgottenPageDoesNotExtendTheSession(t *testing.T) {
+	for path, extends := range map[string]bool{
+		"/session": false, "/campaigns": false, "/campaigns/7/progress": false, "/campaigns/7": true, "/info": true,
+	} {
+		accounts := &fakeAccounts{}
+		deps := accessDependencies(accounts)
+		deps.Progress = &fakeProgress{finishAt: 1}
+		request := httptest.NewRequest(http.MethodGet, path, nil)
+		signIn(request, account.Marketer)
+		if response := serve(deps, request); response.Code != http.StatusOK || (accounts.uses > 0) != extends {
+			t.Errorf("%s: status %d, extended %d times, want %t", path, response.Code, accounts.uses, extends)
 		}
 	}
 }

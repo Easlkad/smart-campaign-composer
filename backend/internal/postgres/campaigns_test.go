@@ -169,11 +169,18 @@ func TestListShowsTheNewestCampaignsFirst(t *testing.T) {
 	if list[0].ApprovedAt != nil || list[0].Messages != 0 || list[0].Brief != newest.Brief {
 		t.Errorf("got draft %+v", list[0])
 	}
+	if list[0].CreatedBy == nil || list[0].CreatedBy.Name != "Tess Tester" {
+		t.Errorf("got creator %+v", list[0].CreatedBy)
+	}
 	// Ada may get both messages, Bora and Derya only the email.
 	if sent := list[2]; sent.ApprovedAt == nil || sent.Messages != 4 || sent.Waiting != 3 || sent.Sent != 1 {
 		t.Errorf("got approved campaign %+v", sent)
 	}
 
+	execute(t, pool, `UPDATE campaigns SET created_by = NULL`)
+	if list, err = campaigns.List(t.Context(), 1); err != nil || list[0].CreatedBy != nil {
+		t.Errorf("before there were users: got %+v, error %v", list, err)
+	}
 	if list, err = campaigns.List(t.Context(), 1); err != nil || len(list) != 1 {
 		t.Errorf("got %d campaigns, error %v, want 1", len(list), err)
 	}

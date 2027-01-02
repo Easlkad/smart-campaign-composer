@@ -24,8 +24,10 @@ type access int
 
 const (
 	signedIn access = iota
-	// watching is for streams. They end together with the session, but do not
-	// keep it alive: a forgotten tab would never be signed out.
+	// unattended is for what an open page asks for by itself. It does not keep
+	// the session alive: a forgotten tab would never be signed out.
+	unattended
+	// watching is the same for a stream, which ends together with the session.
 	watching
 	approvers
 	everybody
@@ -84,7 +86,7 @@ func (g guard) find(ctx context.Context, token string, access access) (account.S
 	if token == "" {
 		return account.Session{}, account.ErrNotSignedIn
 	}
-	if access == watching {
+	if access == unattended || access == watching {
 		return g.accounts.Check(ctx, token)
 	}
 	return g.accounts.Use(ctx, token)

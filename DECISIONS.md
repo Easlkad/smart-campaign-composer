@@ -978,7 +978,7 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - **CSRF:** `http.CrossOriginProtection`. `SameSite` tek başına yetmez: tarayıcı, localhost'taki bütün programları aynı site sayar.
 - **Parola:** PBKDF2-SHA256, 600 bin tur. Aynı anda en fazla 2 parola kontrol edilir, yoksa giriş seli işlemciyi bitirirdi. Bilinmeyen kullanıcıda da aynı iş yapılır; cevap ve süre aynıdır.
 - **Deneme sınırı:** Kullanıcı adı başına 5 dakikada 5 deneme. Deneme, paroladan önce sayılır; aynı anda 20 deneme de 5 hak kullanır. Sayaç Postgres'tedir, çünkü Redis kapalıyken ya sınır kalkar ya kimse giremezdi.
-- **Zaman sınırları:** Oturum 1 saat kullanılmazsa veya 12 saat sonra biter. Açık panel oturum bitince en geç 30 saniyede kapanır. Gövdesi 10 saniyede gelmeyen istek kesilir.
+- **Zaman sınırları:** Oturum 1 saat kullanılmazsa veya 12 saat sonra biter. Listenin kendiliğinden yenilenmesi ve canlı panel kullanım sayılmaz, yoksa açık unutulan bir sekme hiç çıkış yapmazdı. Hangi uçların böyle olduğunu backend bilir; tarayıcının bildirmesine güvenmek, unutulan her yeni zamanlayıcıda sessizce bozulurdu. Açık panel oturum bitince en geç 30 saniyede kapanır. Gövdesi 10 saniyede gelmeyen istek kesilir.
 - **SSRF:** API, kullanıcıdan gelen hiçbir adrese istek atmaz; mesajlardaki linkler de açılmaz (#37). Müşteri verisi giden tek adres olan `PROVIDER_URL` açılışta doğrulanır. Provider başka bir adrese yönlendirirse izlenmez; bu, yanlış anahtar gibi ayar hatası sayılır ve mesaj kaybolmaz.
 - **Log:** Başarısız girişte kullanıcı adı yazılmaz, çünkü bazen oraya parola yazılır.
 

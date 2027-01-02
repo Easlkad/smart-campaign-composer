@@ -53,7 +53,7 @@ Biçim her uçta aynı: `{ "code", "message", "details"? }`.
 | 400 | `invalid_request` | Alan eksik veya çok uzun | |
 
 ## Kampanyadaki kişiler
-Kampanya döndüren bütün uçlarda üç yeni alan var (listede yok):
+Kampanya döndüren bütün uçlarda üç yeni alan var. `GET /campaigns` listesindeki her satırda yalnızca `created_by` bulunur:
 
 ```json
 "created_by":  { "username": "demo-pazarlama", "name": "Demo Pazarlamacı" },
@@ -65,14 +65,15 @@ Kampanya döndüren bütün uçlarda üç yeni alan var (listede yok):
 
 ## Oturum
 - **Çerez:** `campaign_session`; `HttpOnly`, `SameSite=Strict`, `Path=/`. JavaScript okuyamaz, okumasına da gerek yok: aynı adresteki `fetch` ve `EventSource` onu kendiliğinden gönderir. `credentials` veya `Authorization` gerekmez, `localStorage`'a bir şey yazılmaz.
-- **Süre:** 1 saat kullanılmazsa, her durumda 12 saat sonra biter. Canlı panel dışındaki her istek süreyi uzatır. Uzatma dakikada en fazla bir kez yazılır, yani `expires_at` bir dakikaya kadar erken görünebilir.
-- **Canlı panel** (`/campaigns/{id}/progress`) süreyi uzatmaz ve oturum bitince en geç 30 saniye içinde kapanır. `EventSource` yeniden bağlanır, `401` alınca vazgeçer ve hata kodunu göstermez. Bu yüzden `onerror` içinde `readyState === EventSource.CLOSED` ise `GET /session` sorulmalı.
+- **Süre:** 1 saat kullanılmazsa, her durumda 12 saat sonra biter. Kişinin yaptığı istekler süreyi uzatır. Açık duran sayfanın kendiliğinden tekrarladıkları uzatmaz: `GET /campaigns` (liste), `/campaigns/{id}/progress` (canlı panel) ve `GET /session`. Arayüzün bunun için bir şey göndermesi gerekmez. Zamanlayıcıyla tekrarlanan başka bir istek eklenirse backend'de de bu gruba alınmalıdır. Uzatma dakikada en fazla bir kez yazılır, yani `expires_at` bir dakikaya kadar erken görünebilir.
+- **Canlı panel** (`/campaigns/{id}/progress`) oturum bitince en geç 30 saniye içinde kapanır. `EventSource` yeniden bağlanır, `401` alınca vazgeçer ve hata kodunu göstermez. Bu yüzden `onerror` içinde `readyState === EventSource.CLOSED` ise `GET /session` sorulmalı.
 
 ## `web/` tarafında gerekenler
 1. **`nginx.conf`, `/api/` bölümü:** `proxy_set_header Host $http_host;`. CSRF kontrolü, `Sec-Fetch-Site` göndermeyen tarayıcılarda `Origin` ile `Host`'u karşılaştırır; nginx bu satır olmadan `Host: api` gönderir ve o istekler `403 cross_origin` alır. Vite'ın proxy'si `Host`'u zaten korur.
 2. **`nginx.conf`, bütün sayfalar:** `add_header Content-Security-Policy "frame-ancestors 'none'" always;`. Başka bir site sayfayı görünmez bir çerçeveye koyup onaya tıklatamasın.
 3. Giriş ekranı, üst çubukta ad ve çıkış, `can_approve` yanlışken kapalı onay düğmesi ve nedeni.
-4. Her istekte `401 not_signed_in` tek bir yerde yakalanmalı (`api/http.ts`). Onay yanıtında gelirse kampanya kaydedilmiştir; girişten sonra aynı adrese dönmek yeter.
+4. Liste yenilenirken gelen `401 not_signed_in` de giriş ekranını açmalı; bir saat dokunulmayan liste sayfasında bu olağandır.
+5. Her istekte `401 not_signed_in` tek bir yerde yakalanmalı (`api/http.ts`). Onay yanıtında gelirse kampanya kaydedilmiştir; girişten sonra aynı adrese dönmek yeter.
 
 ## Denemek
 

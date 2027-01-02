@@ -16,8 +16,8 @@ import (
 )
 
 // personColumn is NULL when nobody is known.
-func personColumn(column string) string {
-	return `(SELECT jsonb_build_object('username', username, 'name', name) FROM users WHERE users.id = campaigns.` + column + `)`
+func personColumn(campaigns, column string) string {
+	return `(SELECT jsonb_build_object('username', username, 'name', name) FROM users WHERE users.id = ` + campaigns + `.` + column + `)`
 }
 
 var campaignColumns = `
@@ -27,7 +27,8 @@ var campaignColumns = `
 		FROM (SELECT language, variant, sms, email_subject, email_body, written_for, edited, recheck FROM campaign_contents WHERE campaign_id = campaigns.id) text
 	),
 	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined,
-	` + personColumn("created_by") + `, ` + personColumn("approved_by") + `, ` + personColumn("stopped_by")
+	` + personColumn("campaigns", "created_by") + `, ` +
+	personColumn("campaigns", "approved_by") + `, ` + personColumn("campaigns", "stopped_by")
 
 var getCampaignQuery = `SELECT ` + campaignColumns + ` FROM campaigns WHERE id = $1`
 
@@ -85,10 +86,10 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 // others have their numbers, see CountFinished. IDs are ordered by the time they
 // were made.
 func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, error) {
-	const query = `
+	query := `
 		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, c.declined, ` + hasStarted + `,
 			coalesce(c.final_messages, count.all_messages) + unprepared.size, count.waiting + unprepared.open,
-			coalesce(c.final_sent, count.sent)
+			coalesce(c.final_sent, count.sent), ` + personColumn("c", "created_by") + `
 		FROM (SELECT * FROM campaigns ORDER BY id DESC LIMIT $1) c
 		CROSS JOIN LATERAL (
 			SELECT

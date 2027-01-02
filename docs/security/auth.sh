@@ -25,6 +25,10 @@ echo "messages until now:           $(sql 'SELECT count(*) FROM recipient_parts'
 echo "approved by the approver:     $(status -b "$work/demo-onay" $api/campaigns/$id/approve -d "$approval")"
 echo "stopped by the marketer:      $(status -b "$work/demo-pazarlama" -X POST $api/campaigns/$id/stop)"
 echo "people:                       $(grep -o '"[a-z]*_by":{[^}]*}' "$work/body" | tr '\n' ' ')"
+sql "UPDATE sessions SET last_used_at = now() - interval '30 minutes'"
+left() { curl -s -o "$work/body" -b "$work/demo-onay" $api$1; sql "SELECT round(extract(epoch FROM max(last_used_at) + interval '1 hour' - now()) / 60) FROM sessions JOIN users ON users.id = user_id WHERE username = 'demo-onay'"; }
+echo "minutes left after the list:  $(left /campaigns), its creator $(grep -o '"created_by":{[^}]*}' "$work/body")"
+echo "after opening a campaign:     $(left /campaigns/$id)"
 echo "stored token is a hash:       $(sql "SELECT bool_and(length(token_hash) = 32) FROM sessions")"
 
 echo "20 wrong passwords at once:   $(seq 20 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' $api/session -d '{"username":"demo-onay","password":"x"}' | sort | uniq -c | awk '{printf "%s x %s  ", $1, $2}')"
