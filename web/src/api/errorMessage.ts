@@ -71,6 +71,39 @@ export function restoreErrorMessage(error: unknown): string {
   }
 }
 
+/** The same codes mean something else for an instruction. Whatever goes wrong, the campaign is as it was. */
+export function editErrorMessage(error: unknown): string {
+  const parts = error instanceof ApiError && Array.isArray(error.details) ? error.details : []
+  switch (error instanceof ApiError && error.code) {
+    case 'invalid_instruction':
+      return 'Talimat 1 ile 500 karakter arasında olmalı.'
+    case 'instruction_refused':
+      return 'Yapay zekâ bu talimatı uygulamayı reddetti. Kampanya değişmedi. Talimatı değiştirip yeniden deneyin.'
+    case 'too_many_instructions':
+      return 'Bu kampanyada saklanan talimat sayısı sınıra ulaştı.'
+    case 'personal_data':
+      return `Talimatta kişisel veri var: ${namePersonalData(parts)}. Yapay zekâya gönderilmedi. Silip yeniden deneyin.`
+    case 'personal_data_in_text':
+      return `Kampanyanın bir metninde kişisel veri var: ${namePersonalData(parts)}. Bu yüzden yapay zekâya gönderilmedi.`
+    case 'unusable_answer':
+      return 'Yapay zekâ geçerli bir öneri hazırlayamadı. Yeniden deneyin veya daha az şey isteyin.'
+    case 'invalid_scope':
+      return 'Seçtiğiniz metinler bu kampanyaya uymuyor. Seçimi değiştirip yeniden deneyin.'
+    case 'alternatives_need_one_text':
+      return 'Alternatifler tek bir metin için yazılır. Hangi dildeki metni istediğinizi belirtin.'
+    case 'proposal_not_found':
+      return 'Bu önerinin süresi doldu. Vazgeçip yeniden isteyin.'
+    case 'approval_request_changed':
+      return 'Kampanya bu sırada onaya gönderildi. Kabul ederseniz bu talep düşer.'
+    case 'invalid_rule':
+    case 'invalid_content':
+    case 'invalid_language':
+      return 'Bu öneri artık geçerli değil: izin verilen şehirler, diller veya sınırlar değişmiş. Vazgeçip yeniden isteyin.'
+    default:
+      return errorMessage(error)
+  }
+}
+
 function describe({ code, details }: ApiError): string | undefined {
   const parts = Array.isArray(details) ? details : []
   switch (code) {

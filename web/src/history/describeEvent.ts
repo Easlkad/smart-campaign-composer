@@ -23,6 +23,8 @@ export function describeEvent(event: HistoryEvent, testing: boolean): EventDescr
       return did('kampanyayı oluşturdu')
     case 'edited':
       return { subject: person, text: describeChanges(event.changes, testing), detail: describeSaves(event) }
+    case 'instructed':
+      return did(`talimatla ${describeChanges(event.changes, testing)}`, ...describeInstruction(details))
     case 'restored':
       return did('eski bir sürüme döndü', `Dönülen: sürüm ${details.from_version}`)
     case 'approval_requested':
@@ -44,6 +46,13 @@ export function describeEvent(event: HistoryEvent, testing: boolean): EventDescr
     default:
       return happened('Kampanyada bir işlem yapıldı', by ? `Yapan: ${by.name}` : '')
   }
+}
+
+function describeInstruction({ instruction, unfulfilled = [] }: HistoryEvent['details']): string[] {
+  return [
+    ...(instruction ? [`Talimat: “${instruction}”`] : []),
+    ...(unfulfilled.length > 0 ? [`Yapılamayan: ${unfulfilled.map((quote) => `“${quote}”`).join(', ')}`] : []),
+  ]
 }
 
 function describeSaves({ version, saves }: HistoryEvent): string {

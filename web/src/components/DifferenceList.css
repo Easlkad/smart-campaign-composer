@@ -1,0 +1,76 @@
+.difference {
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.kind,
+.label {
+  font-size: var(--text-small);
+}
+
+.kind {
+  display: block;
+  color: var(--color-warning-text);
+  font-weight: 400;
+}
+
+.label,
+.missing {
+  color: var(--color-text-muted);
+}
+
+/* The heads of the columns say it already, but not to a screen reader. */
+.label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+del,
+ins {
+  padding-block: 1px;
+  border-radius: 2px;
+}
+
+del {
+  background: var(--color-danger-surface);
+  color: var(--color-danger-text);
+  text-decoration: line-through;
+}
+
+ins {
+  background: var(--color-selected);
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Too narrow for two columns of text, see .before-after. */
+@container (max-width: 44rem) {
+  .kind {
+    display: inline;
+    margin-left: var(--space-2);
+  }
+
+  .label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}

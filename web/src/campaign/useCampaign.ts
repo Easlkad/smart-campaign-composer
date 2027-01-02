@@ -1,13 +1,13 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
 import { approveCampaign, createCampaign, getCampaign, requestApproval, restoreCampaign, updateCampaign } from '../api/campaigns.ts'
-import { errorMessage, restoreErrorMessage } from '../api/errorMessage.ts'
+import { acceptProposal } from '../api/edits.ts'
+import { editErrorMessage, errorMessage, restoreErrorMessage } from '../api/errorMessage.ts'
 import { ApiError } from '../api/http.ts'
-import type { RestoreResult } from '../history/restore.ts'
-import type { Campaign, Decision, Draft, Origin } from './campaign.ts'
+import type { Campaign, Decision, Draft, Origin, ReplaceResult } from './campaign.ts'
 
 const saveDelayMs = 500
-const notSaved = 'Son değişiklikleriniz kaydedilemediği için eski sürüme dönülmedi. Önce kaydetme sorununu çözün.'
+const notSaved = 'Son değişiklikleriniz kaydedilemediği için bu işlem yapılmadı. Önce kaydetme sorununu çözün.'
 const undecided: Decision = { gapsAccepted: false, everyoneAccepted: false, groupsAccepted: false, fallbacksAccepted: [], scheduledAt: null }
 
 /** What can be tried again after it has failed, besides saving. */
@@ -210,15 +210,24 @@ export function useCampaign() {
     }
   }
 
-  /** Returns to an old version. The last edit is saved before, so that it stays in the history. */
-  async function restore(from: number): Promise<RestoreResult> {
+  /** Returns to an old version. */
+  function restore(from: number): Promise<ReplaceResult> {
+    return replaceDraft((before) => restoreCampaign(before, from), restoreErrorMessage)
+  }
+
+  function accept(proposalId: string): Promise<ReplaceResult> {
+    return replaceDraft((before) => acceptProposal(before, proposalId), editErrorMessage)
+  }
+
+  /** The last edit is saved before, so that it stays in the history. */
+  async function replaceDraft(send: (before: Campaign) => Promise<Campaign>, describe: (reason: unknown) => string): Promise<ReplaceResult> {
     if (!(await saveNow())) return { error: whyNotSaved(), changed: false }
     const before = saved.value
     if (before === undefined || !upToDate.value) return { error: error.value || notSaved, changed: false }
     let refused: unknown
     const done = await run(async () => {
       try {
-        return await restoreCampaign(before, from)
+        return await send(before)
       } catch (reason) {
         if (isOutdated(reason)) throw reason
         // The campaign is as it was, so only the question has to say so.
@@ -230,7 +239,7 @@ export function useCampaign() {
     if (refused === undefined) return { error: '', changed: saved.value?.version !== before.version }
     // The person has to see the new request before they can end it.
     const problem = hasOtherRequest(refused) ? await refresh() : ''
-    return { error: problem || restoreErrorMessage(refused), changed: false }
+    return { error: problem || describe(refused), changed: false }
   }
 
   function whyNotSaved(): string {
@@ -264,7 +273,7 @@ export function useCampaign() {
     void save()
   })
 
-  return { saved, unsaved, busy, error, outdated, requestInTheWay, approved, upToDate, load, create, changeOrigin, saveSoon, save, saveNow, request, approve, refresh, restore, replace, changeDecision, retry, clear }
+  return { saved, unsaved, busy, error, outdated, requestInTheWay, approved, upToDate, load, create, changeOrigin, saveSoon, save, saveNow, request, approve, refresh, restore, accept, replace, changeDecision, retry, clear }
 }
 
 function hasOtherRequest(reason: unknown): boolean {

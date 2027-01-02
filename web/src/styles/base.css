@@ -220,6 +220,20 @@ progress::-moz-progress-bar {
   color: var(--color-danger-text);
 }
 
+/* A name and two versions of something. Its heads and its rows share the columns. */
+.before-after {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 var(--space-4);
+}
+
+@container (max-width: 44rem) {
+  .before-after {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+}
+
 /* The part of a screen below its header. */
 .content {
   padding: var(--space-4) var(--page-gutter) var(--space-5);

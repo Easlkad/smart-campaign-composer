@@ -40,6 +40,10 @@ class FakeServer {
       if (body.approval_requested_at !== campaign.approval_requested_at) return Response.json({ code: 'approval_request_changed' }, { status: 409 })
       if (this.refusal) return Response.json({ code: this.refusal }, { status: 422 })
       this.campaign = { ...campaign, ...draft(`version ${body.from_version}`), approval_requested_at: null, version: campaign.version + 1 }
+    } else if (path.endsWith('/edits/accept')) {
+      if (body.approval_requested_at !== campaign.approval_requested_at) return Response.json({ code: 'approval_request_changed' }, { status: 409 })
+      if (this.refusal) return Response.json({ code: this.refusal }, { status: 404 })
+      this.campaign = { ...campaign, ...draft(`proposal ${body.proposal_id}`), approval_requested_at: null, version: campaign.version + 1 }
     } else if (path.endsWith('/approve')) {
       this.campaign = { ...campaign, approved_at: '2026-12-28T10:00:00Z', gaps_accepted: body.gaps_accepted, fallbacks_accepted: body.fallbacks_accepted, scheduled_at: body.scheduled_at }
     } else if (path.endsWith('/request-approval')) {
@@ -424,4 +428,24 @@ test('leaving the page does not end a request that the person has not decided ab
   scope.stop()
   await settle()
   assert.equal(server.requests.length, requestsSoFar)
+})
+
+test('an accepted proposal replaces the draft, but ends no request that nobody has seen', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+  server.campaign = { ...server.campaign!, approval_requested_at: '2026-12-28T09:00:00.123456Z' }
+
+  assert.match((await campaign.accept('p1')).error, /Kabul ederseniz bu talep düşer/)
+  assert.equal(server.campaign.version, 1)
+  assert.deepEqual(await campaign.accept('p1'), { error: '', changed: true })
+  assert.equal(campaign.saved.value?.texts[0]?.sms, 'proposal p1')
+})
+
+test('a proposal that is gone leaves the campaign as it is', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+  server.refusal = 'proposal_not_found'
+  assert.match((await campaign.accept('p1')).error, /süresi doldu/)
+  assert.equal(campaign.upToDate.value, true)
+  assert.equal(campaign.saved.value?.texts[0]?.sms, 'a')
 })

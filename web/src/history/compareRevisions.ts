@@ -1,5 +1,6 @@
 import type { Draft } from '../campaign/campaign.ts'
 import { fieldLabels, type FieldName, type Text } from '../content/content.ts'
+import { nameText } from '../content/nameText.ts'
 import { nameAngle } from '../content/variants.ts'
 import { describeRule } from '../segment/describeRule.ts'
 import { nameLanguage } from '../segment/languages.ts'
@@ -48,7 +49,7 @@ function listParts(before: Draft, after: Draft): Part[] {
     ['Mesaj dilleri', nameLanguages(before), nameLanguages(after)],
     ['B metninin yaklaşımı', describeAngle(before), describeAngle(after)],
     ...listTexts(before, after).flatMap(({ language, variant }) => {
-      const name = nameLanguage(language) + (testing ? ` ${variant.toUpperCase()}` : '')
+      const name = nameText(language, variant, testing)
       const [old, now] = [before, after].map(({ texts }) => findText(texts, language, variant))
       return fieldNames.map((field): Part => [`${name}, ${fieldLabels[field]}`, old?.[field], now?.[field]])
     }),

@@ -5,7 +5,7 @@ import type { Variant } from '../content/variants.ts'
 
 export type EventKind =
   | 'created' | 'edited' | 'restored' | 'approval_requested' | 'request_ended' | 'approved'
-  | 'scheduled' | 'cancelled' | 'stopped' | 'declined' | 'tracking_started'
+  | 'scheduled' | 'cancelled' | 'stopped' | 'declined' | 'tracking_started' | 'instructed'
 
 export interface TextChange {
   language: string
@@ -18,6 +18,7 @@ export interface Changes {
   rule: boolean
   angle_b: boolean
   languages: boolean
+  instructions?: boolean
   texts: TextChange[]
 }
 
@@ -45,6 +46,9 @@ export interface HistoryEvent {
     fallbacks_accepted?: string[]
     scheduled_at?: string
     from_version?: number
+    instruction?: string
+    /** The parts of the instruction that could not be done. */
+    unfulfilled?: string[]
   }
 }
 

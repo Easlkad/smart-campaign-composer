@@ -32,6 +32,12 @@ test('the texts have letters only when there are two', () => {
   assert.equal(describeEdit({ angle_b: true, texts: [{ language: 'tr', variant: 'b', change: 'removed' }] }), 'B metninin yaklaşımını değiştirdi, Türkçe B metnini kaldırdı')
 })
 
+test('an instruction is quoted with what could not be done', () => {
+  const changes: Changes = { rule: true, angle_b: false, languages: false, texts: [] }
+  const details = { instruction: 'İzmir’i ekle, yarın gönder', unfulfilled: ['yarın gönder'] }
+  assert.equal(describe({ kind: 'instructed', changes, details }), 'Ayşe|talimatla hedef kitleyi değiştirdi|Sürüm 15 · Talimat: “İzmir’i ekle, yarın gönder” · Yapılamayan: “yarın gönder”')
+})
+
 test('a group names its versions', () => {
   assert.equal(describe({ kind: 'edited', saves: 14 }), 'Ayşe|kampanyayı değiştirdi|14 kayıt · sürüm 2–15')
   assert.equal(describe({ kind: 'edited' }), 'Ayşe|kampanyayı değiştirdi|Sürüm 15')

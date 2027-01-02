@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban, CircleAlert, CircleCheck, CircleDot, CircleStop, CircleX, Clock, History, Pencil, Plus, Undo2, UserCheck } from '@lucide/vue'
+import { Ban, CircleAlert, CircleCheck, CircleDot, CircleStop, CircleX, Clock, History, MessageSquare, Pencil, Plus, Undo2, UserCheck } from '@lucide/vue'
 import { computed, ref, type Component } from 'vue'
 
 import { formatMoments } from '../format.ts'
@@ -24,6 +24,7 @@ const open = ref(false)
 const looks: Record<EventKind, { icon: Component; tone?: 'good' | 'warning' | 'danger' }> = {
   created: { icon: Plus },
   edited: { icon: Pencil },
+  instructed: { icon: MessageSquare },
   restored: { icon: Undo2 },
   approval_requested: { icon: UserCheck },
   request_ended: { icon: CircleAlert, tone: 'warning' },

@@ -5,12 +5,13 @@ import { describeRefusal } from '../api/errorMessage.ts'
 import { getInfo, type Info } from '../api/info.ts'
 import type { SegmentProposal } from '../api/segments.ts'
 import { findApprovalStep, isRequested } from '../campaign/approvalStep.ts'
-import type { Campaign, Draft } from '../campaign/campaign.ts'
+import type { Campaign, Draft, ReplaceResult } from '../campaign/campaign.ts'
 import { findReadiness } from '../campaign/readiness.ts'
 import { useCampaign } from '../campaign/useCampaign.ts'
 import ApprovalPanel from '../components/ApprovalPanel.vue'
 import AudienceNumbers from '../components/AudienceNumbers.vue'
 import BriefForm from '../components/BriefForm.vue'
+import CampaignEdit from '../components/CampaignEdit.vue'
 import CampaignMilestones from '../components/CampaignMilestones.vue'
 import CampaignStateLabel from '../components/CampaignStateLabel.vue'
 import ClosableNotice from '../components/ClosableNotice.vue'
@@ -28,7 +29,9 @@ import { planRewrite } from '../content/planRewrite.ts'
 import { needsCheck } from '../content/textDraft.ts'
 import type { Angle, Variant } from '../content/variants.ts'
 import { useTexts } from '../content/useTexts.ts'
-import type { Restoring, RestoreResult } from '../history/restore.ts'
+import type { EditRequest } from '../edits/edits.ts'
+import { useEditProposal } from '../edits/useEditProposal.ts'
+import type { Restoring } from '../history/restore.ts'
 import { guardLeaving, replaceRoute } from '../navigation/navigation.ts'
 import { formatDateTime } from '../format.ts'
 import type { Progress } from '../progress/progress.ts'
@@ -48,6 +51,7 @@ const props = defineProps<{
 const segment = useSegmentProposal()
 const campaign = useCampaign()
 const texts = useTexts(() => campaign.saved.value?.id)
+const edit = useEditProposal()
 const { proposal } = segment
 const { states, current, writing, finished, angle } = texts
 const { saved, approved } = campaign
@@ -122,13 +126,21 @@ const saveStatus = computed(() => {
   return campaign.error.value === '' ? 'Kaydediliyor…' : 'Kaydedilemedi'
 })
 
-/** An edit would be sent after the restore, and bring the other version back. */
-const restoring = ref(false)
+/** Another draft is on its way. An edit would be sent after it, and bring the old one back. */
+const replacing = ref(false)
 const restoreObstacle = computed(() => {
+  if (edit.open.value) return 'Önce açık öneriyi kabul edin veya vazgeçin.'
   if (writing.value) return 'Metin yazılırken eski sürüme dönülemez. Bitmesini bekleyin.'
   if (segment.editing.value) return 'Hedef kitledeki düzenlemeniz kaybolmasın diye önce onu uygulayın veya vazgeçin.'
   return briefChanged.value ? 'Brief’teki değişikliğiniz kaybolmasın diye önce kitleyi yeniden bulun veya vazgeçin.' : ''
 })
+const editObstacle = computed(() => {
+  if (writing.value) return 'Metin yazılırken öneri istenemez. Bitmesini bekleyin.'
+  if (segment.editing.value || segment.applying.value) return 'Öneri istemek için önce hedef kitledeki düzenlemenizi uygulayın veya vazgeçin.'
+  return briefChanged.value ? 'Brief değişti. Öneri istemek için kitleyi yeniden bulun veya vazgeçin.' : ''
+})
+/** The version that the last accepted proposal has become. */
+const acceptedVersion = ref<number>()
 const restore = computed<Restoring | undefined>(() =>
   locked.value ? undefined : { obstacle: restoreObstacle.value, requested: requested.value, outdated: campaign.outdated.value, prepare: campaign.refresh, run: restoreVersion, reload },
 )
@@ -163,7 +175,7 @@ function hasUnfinishedWork(): boolean {
   }
   const neverSaved = saved.value === undefined && brief.value.trim() !== ''
   const saveFailed = campaign.unsaved.value !== undefined && campaign.error.value !== ''
-  return neverSaved || saveFailed || briefChanged.value || segment.editing.value || writing.value
+  return neverSaved || saveFailed || briefChanged.value || segment.editing.value || writing.value || edit.open.value
 }
 
 async function finishSaving(): Promise<boolean> {
@@ -210,6 +222,8 @@ async function loadInfo() {
 }
 
 async function openCampaign(id: string) {
+  edit.close()
+  acceptedVersion.value = undefined
   if (!(await campaign.load(id)) || !saved.value) {
     return
   }
@@ -227,10 +241,35 @@ async function showTexts(opened: Campaign) {
   }
 }
 
-async function restoreVersion(version: number): Promise<RestoreResult> {
-  restoring.value = true
+function restoreVersion(version: number): Promise<ReplaceResult> {
+  acceptedVersion.value = undefined
+  return replaceDraft(() => campaign.restore(version))
+}
+
+/** The only way to ask for a proposal, whether the instruction was typed or comes from a button. */
+function askForEdit(request: EditRequest) {
+  acceptedVersion.value = undefined
+  return edit.ask(request, async () => (await campaign.refresh()) || saved.value!)
+}
+
+async function acceptEdit(proposalId: string) {
+  const before = proposal.value?.audience
+  const result = await replaceDraft(() => campaign.accept(proposalId))
+  if (result.error) {
+    edit.error.value = result.error
+    return
+  }
+  edit.close()
+  acceptedVersion.value = saved.value?.version
+  if (before && proposal.value) {
+    arrived.value = findNewLanguages(before, proposal.value.audience, proposal.value.languages)
+  }
+}
+
+async function replaceDraft(send: () => Promise<ReplaceResult>): Promise<ReplaceResult> {
+  replacing.value = true
   try {
-    const result = await campaign.restore(version)
+    const result = await send()
     if (result.changed && saved.value) {
       await segment.replace(saved.value)
       if (proposal.value === undefined) texts.clear() // They belong to the version of before.
@@ -238,7 +277,7 @@ async function restoreVersion(version: number): Promise<RestoreResult> {
     }
     return result
   } finally {
-    restoring.value = false
+    replacing.value = false
   }
 }
 
@@ -378,12 +417,26 @@ function mayDiscardEdits(): boolean {
       <div v-if="proposal" class="actions">
         <CampaignStateLabel v-if="!approved" :state="declined ? 'declined' : requested ? 'requested' : 'draft'" />
         <span v-if="saveStatus" class="save-status">{{ saveStatus }}</span>
-        <button v-if="canDecide" class="secondary" type="button" @click="showPanel('approval-title')">{{ step === 'wait' ? 'Onay özeti' : 'Onaya geç' }}</button>
+        <button v-if="canDecide && !edit.open.value" class="secondary" type="button" @click="showPanel('approval-title')">{{ step === 'wait' ? 'Onay özeti' : 'Onaya geç' }}</button>
       </div>
     </PageHeader>
     <AudienceNumbers v-if="proposal" :audience="proposal.audience" prominent />
     <CampaignMilestones v-if="saved" :campaign="saved" :progress="progress" :restore="restore" />
-    <div class="frame" :inert="restoring">
+    <CampaignEdit
+      v-if="saved && proposal && !locked"
+      :key="saved.id"
+      :edit="edit"
+      :current="saved"
+      :obstacle="editObstacle"
+      :requested="requested"
+      :accepting="replacing"
+      :outdated="campaign.outdated.value"
+      :accepted="acceptedVersion"
+      @ask="askForEdit"
+      @accept="acceptEdit"
+      @reload="reload"
+    />
+    <div class="frame" :inert="replacing || edit.open.value">
       <div :class="{ split: current }">
         <div class="part">
           <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" @progress="progress = $event" @stopped="campaign.replace" />
