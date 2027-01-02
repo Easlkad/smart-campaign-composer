@@ -209,3 +209,32 @@ func TestADeclinedCampaignIsNeverApproved(t *testing.T) {
 		t.Error("the campaign was approved")
 	}
 }
+
+// farAwayName has a long name outside of every audience with a condition.
+type farAwayName struct{ fakeAudience }
+
+func (farAwayName) LongestValues(_ context.Context, rule segment.Rule) (content.Recipient, error) {
+	if len(rule.Conditions) == 0 {
+		return content.Recipient{FirstName: "Abdurrahman"}, nil
+	}
+	return content.Recipient{FirstName: "Can"}, nil
+}
+
+func TestANameOutsideTheAudienceDoesNotStopAnApproval(t *testing.T) {
+	// 153 characters for "Can", but 161 for "Abdurrahman".
+	texts := []Text{{Language: "tr", Variant: content.A, Content: content.Content{
+		SMS: strings.Repeat("a", 150) + "{{first_name}}", EmailSubject: "Konu", EmailBody: "Metin",
+	}}}
+	ankara := segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}}
+	for _, tt := range []struct {
+		name string
+		rule segment.Rule
+		want error
+	}{{"ankara", ankara, nil}, {"everybody", segment.Rule{}, ErrInvalidContent}} {
+		store := &fakeStore{saved: Campaign{Version: 1, Draft: Draft{Rule: tt.rule, Texts: texts}}}
+		_, err := NewService(store, farAwayName{}, nil).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true})
+		if !errors.Is(err, tt.want) {
+			t.Errorf("%s: got error %v, want %v", tt.name, err, tt.want)
+		}
+	}
+}

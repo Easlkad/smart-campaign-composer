@@ -39,7 +39,7 @@ type Store interface {
 // Audience knows the customers.
 type Audience interface {
 	compose.VocabularySource
-	LongestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error)
+	compose.LongestValuesSource
 	CountAudience(ctx context.Context, rule segment.Rule) (segment.Audience, error)
 }
 
@@ -161,7 +161,7 @@ func (s *Service) Approve(ctx context.Context, id string, approval Approval) (Ca
 	if outdated := saved.findOutdatedTexts(); len(outdated) > 0 {
 		return Campaign{}, &OutdatedTextsError{Texts: outdated}
 	}
-	longest, err := s.audience.LongestValues(ctx, saved.Rule)
+	longest, err := compose.LongestValuesFor(ctx, s.audience, saved.Rule, saved.contents()...)
 	if err != nil {
 		return Campaign{}, err
 	}

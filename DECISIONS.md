@@ -93,7 +93,7 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 ## 10. Mesaj uzunluğu
 
-**Karar:** SMS 160, email konusu 80 karakterle sınırlıdır. Sınır, değişkenler kitledeki en uzun değerlerle doldurulduktan sonra kontrol edilir. Türkçe harfler sadeleştirilmez; SMS'in kaç parçaya bölüneceği kullanıcıya gösterilir.
+**Karar:** SMS 160, email konusu 80 karakterle sınırlıdır. Sınır, değişkenler kitledeki en uzun değerlerle doldurulduktan sonra kontrol edilir; hesabın nasıl hızlandığı #46'da. Türkçe harfler sadeleştirilmez; SMS'in kaç parçaya bölüneceği kullanıcıya gösterilir.
 
 **Neden:** "Can" için sığan metin "Muhammed Abdurrahman" için taşabilir. Bunu gönderim sırasında değil onaydan önce görmek gerekir. `ş`, `ğ`, `ı` gibi harfler SMS başına 160 yerine 70 karakter sığdırır, yani 160 karakterlik bir metin 3 parça ücretlendirilebilir.
 
@@ -339,9 +339,9 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 | "En az 1" ve "hiç" koşulları | `EXISTS` / `NOT EXISTS` | İlk satırda durur, 4-8 kat hızlı. "En az 3" gibi koşullar saymaya devam eder |
 | `products` join'i | Yalnızca kategori seçiliyse | Ürün bilgisine başka durumda gerek yok; tek başına etkisi küçük |
 | Metin kontrolü | Şehirler ve en uzun değerler Redis'te 1 dakika | Kontrol her yazma molasında çalışır, kural ise nadiren değişir. Onay cache'e değil veritabanına bakar |
-| `customers(city)` indeksi | Eklenmedi | Hiçbir sorguyu anlamlı hızlandırmadı; her şehir müşterilerin büyük bir kısmı |
+| `customers(city)` indeksi | #46 ile eklendi | Şehre göre kitle sayımını hızlandırmaz; şehir listesini 5 milyon müşteride 224 ms'den 1 ms'nin altına indirir |
 | `messages(customer_id)` indeksi | Eklenmedi | Mesajları müşteriye göre arayan sorgu yok. Müşteri silme gelirse eklenir |
-| Veritabanı bağlantısı | Süreç başına en fazla 10 | pgx'in varsayılanı işlemci sayısına göre değişir. Postgres'in 100 sınırına 9 süreç sığar; daha fazlası için PgBouncer |
+| Veritabanı bağlantısı | API 10, worker 4 (#44) | pgx'in varsayılanı işlemci sayısına göre değişir |
 
 **API'yi çoğaltmak:** `API_PORT=18081-18082 docker compose up --scale api=2`. Varsayılan sabit portu kaldırmadık: README'deki örnekler ve health kontrolü tek, bilinen bir adres ister. Arayüz bu porttan geçmez; nginx API'lere Docker ağından ulaşır ve istekleri paylaştırır.
 
@@ -881,3 +881,41 @@ Worker'a iki bağlantı yetiyor; kalan ikisi paydır. API'de ağır sorgular pay
 **Bedeli:** Her API süreci kendi sorgusunu yapar. Sorgunun kendisi hızlanmaz; silmeden sonraki ilk kontrol hâlâ saniyeler sürer.
 
 **Kanıt:** [ölçüm](docs/performance/README.md#aynı-anda-yazanlar).
+
+## 46. Uzunluk kontrolü: önce bütün müşteriler, sığmazsa kitle
+
+**Sorun:** Her kontrol, kitledeki en uzun ad, soyad ve şehri bulmak için kitleyi baştan sona okuyordu. 5 milyon müşteride herkes için 5 saniye sürüyordu. Onay da aynı sorguyu çalıştırıyor.
+
+**Karar:** Metin önce bütün müşterilerdeki en uzun değerlerle kontrol edilir. Bu değerler indeksten hemen bulunur ve onlarla sığan metin her kitlede sığar. Sığmazsa kitlenin kendi değerlerine bakılır; son sözü her zaman kitle söyler. Kontrol ve onay aynı fonksiyonu kullanır.
+
+- **Gereksiz uyarı yok:** 5 milyon müşteride 19 kitle ve 114 metin, doğrudan veritabanından hesaplanan sonuçla karşılaştırıldı. Hepsi aynı; 34 metin yalnızca kitle dışındaki bir ad yüzünden takılacaktı ve takılmadı.
+- **SMS parça sayısı** önizlemedeki gerçek müşterilerden hesaplanır. Kitle dışındaki tek bir "ş" bile metni daha pahalı gösterebilirdi.
+- **Ekrandaki uzunluk** sınırın altındayken bütün müşterilere göredir, yani kitle için biraz fazla olabilir. Sınır aşılınca kitleye özel olur ve sayı azalabilir.
+
+**Dört indeks:** örnek müşteri (195 MB), şehir, ad uzunluğu ve soyad uzunluğu (33'er MB).
+
+| İndeksler | 100 bin müşteriyi topluca eklemek |
+|---|---|
+| Yok | 0,57-0,59 sn |
+| Örnek müşteri | 0,72 sn |
+| Örnek müşteri ve şehir | 0,83 sn |
+| Dördü | 0,98 sn |
+
+Tek müşteri ekleme ve silmede ölçüm oynamasından ayrılan bir yavaşlama görülmedi.
+
+**`CREATE INDEX CONCURRENTLY`:** İndeksler kurulurken başka biri sürekli müşteri yazdı.
+
+| | Süre | En uzun bekleyen yazma |
+|---|---|---|
+| `CREATE INDEX` | 6,5 sn | 2.182 ms |
+| `CONCURRENTLY` | 9,7 sn | 29 ms |
+
+Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve geride kullanılmayan bozuk bir indeks bırakabilir. Migration her indeksi önce siler; tekrar çalıştırmak onarır. Yarıda kesilerek denendi. Açık kalmış uzun bir transaction varsa kurulum onun bitmesini bekler.
+
+**Alternatifler:**
+- Yalnızca bütün müşterilere bakmak: daha basit, ama kitlede olmayan bir ad yüzünden metni kısalttırırdı.
+- İndekssiz hibrit: disk ve yazma bedeli yok, ama saniyede bir silmede kontrolün ortancası 1,6 saniye kaldı.
+
+**Bedeli:** 293 MB disk ve toplu eklemede yaklaşık %70 yavaşlama. Çok az kişiyi bulan bir kuralda örnek müşteri araması hâlâ 1 saniyeyi geçebilir.
+
+**Kanıt:** [deneme](docs/performance/README.md#uzunluk-kontrolü).

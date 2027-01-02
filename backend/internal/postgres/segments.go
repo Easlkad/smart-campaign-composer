@@ -87,13 +87,15 @@ func (s *Segments) LongestValues(ctx context.Context, rule segment.Rule) (conten
 		return content.Recipient{}, err
 	}
 
-	query := `
+	query := withCities + `
 		SELECT
-			coalesce((array_agg(first_name ORDER BY char_length(first_name) DESC))[1], ''),
-			coalesce((array_agg(last_name ORDER BY char_length(last_name) DESC))[1], ''),
-			coalesce((array_agg(city ORDER BY char_length(city) DESC))[1], '')
-		FROM customers c
-		WHERE ` + filter
+			` + longestOf("first_name", filter) + `,
+			` + longestOf("last_name", filter) + `,
+			coalesce((
+				SELECT city FROM cities
+				WHERE EXISTS (SELECT 1 FROM customers c WHERE c.city = cities.city AND ` + filter + `)
+				ORDER BY char_length(city) DESC LIMIT 1
+			), '')`
 
 	var longest content.Recipient
 	err = s.pool.QueryRow(ctx, query, args...).Scan(&longest.FirstName, &longest.LastName, &longest.City)
@@ -101,6 +103,14 @@ func (s *Segments) LongestValues(ctx context.Context, rule segment.Rule) (conten
 		return content.Recipient{}, fmt.Errorf("find longest values: %w", err)
 	}
 	return longest, nil
+}
+
+// longestOf walks along the index of the lengths until somebody meets the filter.
+func longestOf(column, filter string) string {
+	return fmt.Sprintf(`coalesce((
+				SELECT c.%[1]s FROM customers c WHERE %[2]s
+				ORDER BY char_length(c.%[1]s) DESC LIMIT 1
+			), '')`, column, filter)
 }
 
 // SampleRecipients returns readers in the audience: first the one with the
@@ -149,11 +159,21 @@ func textLanguage(available, mainLanguage int) string {
 	return fmt.Sprintf("CASE WHEN c.language = ANY($%d::text[]) THEN c.language ELSE $%d::text END", available, mainLanguage)
 }
 
+// withCities lists every city. It jumps from one to the next in the index,
+// instead of reading all customers to find a few names.
+const withCities = `
+		WITH RECURSIVE jumps AS (
+			(SELECT city FROM customers c WHERE ` + notDeleted + ` ORDER BY city LIMIT 1)
+			UNION ALL
+			SELECT (SELECT c.city FROM customers c WHERE ` + notDeleted + ` AND c.city > jumps.city ORDER BY c.city LIMIT 1)
+			FROM jumps WHERE jumps.city IS NOT NULL
+		), cities AS (SELECT city FROM jumps WHERE city IS NOT NULL)`
+
 // Vocabulary returns the cities and product categories that exist in the data.
 func (s *Segments) Vocabulary(ctx context.Context) (segment.Vocabulary, error) {
-	const query = `
+	const query = withCities + `
 		SELECT
-			ARRAY(SELECT DISTINCT city FROM customers c WHERE ` + notDeleted + ` ORDER BY city),
+			ARRAY(SELECT city FROM cities ORDER BY city),
 			ARRAY(SELECT DISTINCT category FROM products ORDER BY category)`
 
 	var vocabulary segment.Vocabulary

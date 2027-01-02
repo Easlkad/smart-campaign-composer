@@ -14,7 +14,7 @@ Eski ve yeni sorgu her satırda aynı kişi sayısını verdi. Ham çıktı: [se
 | İstanbul + sepet dolu + sipariş yok | 707 ms | 185 ms |
 | En az 3 sipariş | 893 ms | 883 ms (saymak zorunda) |
 
-- `customers(city)` indeksi: "Adana" 79 ms'den 79 ms'ye, şehir listesi 33 ms'den 29 ms'ye. Fark ölçüm oynaması kadar.
+- `customers(city)` indeksi (o sürümde eklenmedi, sonra bkz. [uzunluk kontrolü](#uzunluk-kontrolü)): "Adana" 79 ms'den 79 ms'ye, şehir listesi 33 ms'den 29 ms'ye. Fark ölçüm oynaması kadar.
 - Metin kontrolünün her seferinde hesapladığı en uzun değerler: herkes için 376 ms. Artık 1 dakika saklanıyor.
 
 ## "Veya" içeren kurallar
@@ -127,6 +127,17 @@ Onay ve hazırlık değişmedi. Yukarıdaki 500 bin mesajlık deneme aynı gün 
 
 Paylaşımla en çok 6 bağlantı kullanıldı. Yük altında 8 müşteri gerçek komutla silindi; silmeden sonraki kontrollerin hiçbirinde adları görünmedi.
 
+## Uzunluk kontrolü
+5 milyon müşteri. Betik: [lengths.sh](lengths.sh) (yaklaşık 5 dakika), çıktı: [lengths.txt](lengths.txt). Yazanlar [editors.js](editors.js) ile taklit edilir; bu sırada saniyede bir müşteri silinir.
+
+| | Ortanca | p99 |
+|---|---|---|
+| 50 kişi | 2 ms | 7 ms |
+| 50 kişi, metinlerin %20'si uzun | 2 ms | 6 ms |
+| 300 kişi, metinlerin %20'si uzun | 1 ms | 3 ms |
+
+Önceki sürümde benzer bir yükte (aynı sayıda kişi, saniyede bir silme) ortanca 1,3 sn, p99 9,7 sn idi. İndekslerin yazma bedeli, bir ön denemeden: [length-indexes.txt](length-indexes.txt). Oradaki sorgular son haline yakın, ama aynısı değildir.
+
 ## Onayın süresi
 Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi [approval.txt](approval.txt) dosyasının sonundadır. 1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
 
@@ -141,6 +152,6 @@ Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi 
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
 
-`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh`, `deleted.sh`, `cache.sh` ve `approval.sh` güncel şemayla çalışır.
+`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh`, `deleted.sh`, `cache.sh`, `lengths.sh` ve `approval.sh` güncel şemayla çalışır.
 
 Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler. Sonuna `ab` eklenirse A/B testli kampanyaları onaylar.
