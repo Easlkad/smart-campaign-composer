@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import { Ban, CircleAlert, CircleCheck, CircleDot, CircleStop, CircleX, Clock, History, Pencil, Plus, Undo2, UserCheck } from '@lucide/vue'
+import { computed, type Component } from 'vue'
+
+import { formatMoments } from '../format.ts'
+import { describeEvent } from '../history/describeEvent.ts'
+import type { EventKind, HistoryEvent } from '../history/history.ts'
+
+const props = defineProps<{ event: HistoryEvent; testing: boolean }>()
+
+const looks: Record<EventKind, { icon: Component; tone?: 'good' | 'warning' | 'danger' }> = {
+  created: { icon: Plus },
+  edited: { icon: Pencil },
+  restored: { icon: Undo2 },
+  approval_requested: { icon: UserCheck },
+  request_ended: { icon: CircleAlert, tone: 'warning' },
+  approved: { icon: CircleCheck, tone: 'good' },
+  scheduled: { icon: Clock },
+  cancelled: { icon: CircleX, tone: 'danger' },
+  stopped: { icon: CircleStop, tone: 'danger' },
+  declined: { icon: Ban, tone: 'danger' },
+  tracking_started: { icon: History },
+}
+
+const look = computed(() => looks[props.event.kind as EventKind] ?? { icon: CircleDot })
+const description = computed(() => describeEvent(props.event, props.testing))
+</script>
+
+<template>
+  <li class="line">
+    <component :is="look.icon" class="icon" :class="look.tone" :size="18" aria-hidden="true" />
+    <div class="what">
+      <p>
+        <strong v-if="description.subject">{{ description.subject }}</strong> {{ description.text }}
+      </p>
+      <p v-if="description.detail" class="detail">{{ description.detail }}</p>
+    </div>
+    <time class="when" :datetime="event.at">{{ formatMoments(event.began_at, event.at) }}</time>
+  </li>
+</template>
+
+<style scoped src="./HistoryLine.css"></style>

@@ -5,8 +5,41 @@
   container-type: inline-size;
 }
 
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+  margin-block: -4px;
+  padding: 0;
+  background: none;
+  color: var(--color-primary);
+}
+
+.toggle:hover:not(:disabled) {
+  background: none;
+  color: var(--color-primary-hover);
+}
+
+.arrow {
+  transition: rotate var(--transition);
+}
+
+[aria-expanded='true'] > .arrow {
+  rotate: 180deg;
+}
+
 dl {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
 }
@@ -32,6 +65,7 @@ span {
 @container (max-width: 40rem) {
   dl {
     display: grid;
+    flex-basis: 100%;
     gap: var(--space-1);
   }
 
