@@ -64,8 +64,8 @@ type trial struct {
 }
 
 // Run asks every case and writes each answer and a summary.
-func Run(ctx context.Context, model Model, customers Customers, options Options, output io.Writer) error {
-	segments, err := loadCases[SegmentCase](segmentCases)
+func Run(ctx context.Context, model Model, customers Customers, shop Shop, options Options, output io.Writer) error {
+	segments, err := LoadSegmentCases()
 	if err != nil {
 		return err
 	}
@@ -78,9 +78,9 @@ func Run(ctx context.Context, model Model, customers Customers, options Options,
 	contents = slices.DeleteFunc(contents, func(c ContentCase) bool { return !options.Only.MatchString(contentGroup + "/" + c.Name) })
 
 	segmentComposer := compose.NewSegmentComposer(model, customers)
-	segmentTrials := repeat(segments, options, func(c SegmentCase) trial {
+	answers := repeat(segments, options, func(c SegmentCase) segmentAnswer {
 		proposal, err := segmentComposer.Compose(ctx, c.Brief)
-		return newSegmentTrial(c, proposal, err)
+		return segmentAnswer{asked: c, proposal: proposal, err: err}
 	})
 	contentComposer := compose.NewContentComposer(model, customers, trustedSites)
 	contentTrials := repeat(contents, options, func(c ContentCase) trial {
@@ -91,12 +91,16 @@ func Run(ctx context.Context, model Model, customers Customers, options Options,
 		return ctx.Err()
 	}
 
+	var segmentTrials []trial
+	for _, answer := range answers {
+		segmentTrials = append(segmentTrials, newSegmentTrial(answer.asked, answer.proposal, answer.err))
+	}
 	for _, t := range append(segmentTrials, contentTrials...) {
 		writeTrial(output, t)
 	}
 	writeSummary(output, "SEGMENTS", segmentTrials)
 	writeSummary(output, "CONTENT", contentTrials)
-	return nil
+	return writePeople(ctx, output, shop, answers)
 }
 
 func loadCases[C any](encoded []byte) ([]C, error) {
@@ -107,20 +111,20 @@ func loadCases[C any](encoded []byte) ([]C, error) {
 	return cases, nil
 }
 
-// repeat keeps the trials in the order of the cases.
-func repeat[C any](cases []C, options Options, ask func(C) trial) []trial {
-	trials := make([]trial, len(cases)*options.Repeats)
+// repeat keeps the answers in the order of the cases.
+func repeat[C, A any](cases []C, options Options, ask func(C) A) []A {
+	answers := make([]A, len(cases)*options.Repeats)
 	places := make(chan struct{}, options.Parallel)
 	var asking sync.WaitGroup
-	for i := range trials {
+	for i := range answers {
 		places <- struct{}{}
 		asking.Go(func() {
-			trials[i] = ask(cases[i/options.Repeats])
+			answers[i] = ask(cases[i/options.Repeats])
 			<-places
 		})
 	}
 	asking.Wait()
-	return trials
+	return answers
 }
 
 func newSegmentTrial(c SegmentCase, proposal compose.SegmentProposal, err error) trial {

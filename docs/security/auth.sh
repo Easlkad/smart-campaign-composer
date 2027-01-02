@@ -29,7 +29,9 @@ save() { status -b "$work/demo-pazarlama" -X PUT $api/campaigns/$id -d '{"versio
 asked() { curl -s -b "$work/demo-onay" $api/campaigns/$id | grep -o '"version":[0-9]*\|"approval_requested_[a-z]*":[^,]*' | tr "\n" " "; }
 echo "approval requested:           $(request 1)  $(asked)"
 echo "saved without a change:       $(save "$draft")  $(asked)"
-echo "saved with another text:      $(save "${draft/Selam/Merhaba}")  $(asked)"
+seen=$(asked | grep -o '"approval_requested_at":"[^"]*"')
+echo "another text, request unseen: $(save "${draft/Selam/Merhaba}")  $(asked)"
+echo "another text, request seen:   $(save "$seen,${draft/Selam/Merhaba}")  $(asked)"
 echo "approved after the edit:      $(status -b "$work/demo-onay" $api/campaigns/$id/approve -d "${approval/1/2}")"
 echo "requested for the old text:   $(request 1)"
 echo "requested again:              $(request 2)"

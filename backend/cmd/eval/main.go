@@ -15,6 +15,7 @@ import (
 
 	"smart-campaign-composer/internal/config"
 	"smart-campaign-composer/internal/eval"
+	"smart-campaign-composer/internal/eval/shop"
 	"smart-campaign-composer/internal/llm/claude"
 	"smart-campaign-composer/internal/llm/mock"
 	"smart-campaign-composer/internal/seed"
@@ -49,10 +50,20 @@ func run(ctx context.Context, options eval.Options) error {
 	usage := &tokens{}
 	model, name := newModel(config.LoadLLM(os.Getenv), usage, logger)
 	customers := eval.Customers{Known: seed.Vocabulary(), Longest: seed.LongestValues()}
+	serverURL, err := config.DatabaseURL(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+	// The shop is opened before the model is asked, because answers cost money.
+	shoppers, err := shop.Open(ctx, serverURL)
+	if err != nil {
+		return fmt.Errorf("open shop: %w", err)
+	}
+	defer shoppers.Close()
 
 	startedAt := time.Now()
 	fmt.Printf("model %s, %d repeats, %s\n\n", name, options.Repeats, startedAt.UTC().Format(time.RFC3339))
-	if err := eval.Run(ctx, model, customers, options, os.Stdout); err != nil {
+	if err := eval.Run(ctx, model, customers, shoppers, options, os.Stdout); err != nil {
 		return err
 	}
 	fmt.Printf("\n%s, %s\n", usage, time.Since(startedAt).Round(time.Second))

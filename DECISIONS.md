@@ -281,7 +281,7 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 **Hatalar ayrılır:** "Yanlış ama uyardı" ile "sessizce yanlış" aynı şey değildir. İkincisinde pazarlamacı yanlış kitleyi fark etmeyebilir.
 
 **Alternatifler:**
-- Seçilen müşterileri karşılaştırmak: farklı yazılmış ama eşdeğer kuralları kabul ederdi, ama yanlış bir kural tesadüfen aynı kişileri seçebilir.
+- Seçilen müşterileri karşılaştırmak: farklı yazılmış ama eşdeğer kuralları kabul ederdi, ama yanlış bir kural tesadüfen aynı kişileri seçebilir. Sonradan ikinci bir ölçü olarak eklendi, bkz. #56.
 - Başka bir modele puanlatmak: esnektir, ama puanın kendisi de yanılabilir ve ek maliyet getirir.
 
 **Bedeli:** Doğru cevaplar elle bakım ister. İçeriğin etkileyiciliği ölçülmez.
@@ -1191,6 +1191,7 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - **Her otomatik kayıt saklanır, grupla gösterilir:** Aynı kişinin arasında 10 dakikadan az olan kayıtları tek satırdır. Grubun anahtarı ilk kaydın numarasıdır ve değişmez.
 - **Değiştirilemez:** `UPDATE`, `DELETE` ve `TRUNCATE`'i veritabanı reddeder.
 - **Eski sürüme dönüş yeni bir sürümdür:** Yalnızca taslakta yapılır, bugünkü kurallarla yeniden denetlenir, onay talebini düşürür.
+- **Görülmeyen talep düşmez:** Onay talebi sürümü artırmaz, bu yüzden sürüm kontrolü araya giren talebi göremez. Dönüş, kişinin gördüğü talebin zamanını da taşır ve kampanyayı değiştiren komutun içinde karşılaştırılır. Normal kayıtta da aynı koruma vardır. Dönüşte alan zorunludur; kayıtta eksikse "talep görmedim" sayılır, yani unutmak korumayı kapatmaz. Talebin sürümü artırması da çözerdi, ama o sırada düzenleyen herkes sürüm çakışması alırdı.
 - **Gönderimin başı ve sonu kampanyadadır, olay değildir:** Bir kişinin işlemi değildir. Özet için ayrı uç yazılmadı, `GET /campaigns/{id}` hepsini zaten veriyor.
 - **Canlı akışın son olayı** kimin durdurduğunu ve bitişi taşır. Durum sayımdan önce okunuyordu; tam o arada durdurulan kampanyada son olay bunu söylemezdi. Bu yüzden kampanya bitince durum yeniden okunur.
 - **Eski kampanyalar:** Bilinen olayları eklenir, bugünkü taslakları saklanan ilk sürüm olur. Migration 1.000'erlik parçalarla ilerler, yarıda kalırsa devam eder (#53).
@@ -1213,3 +1214,26 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Eski API ve worker'lar yükseltme sırasında çalışırsa o arada yaptıkları geçmişe yazılmaz; değişen taslak yeni sürümdeki ilk düzenlemede saklanır. Bu yüzden önce durdurulurlar ([README](README.md#yeni-sürüme-geçmek)). Bedeli kısa bir kesintidir.
 - Kural veya metin biçimi değişirse eski sürümler de okunabilir kalmalıdır.
 - Bir kişinin bütün kampanyalardaki işlemlerini gösteren liste yok, geçmiş kampanya başınadır. Giriş ve kullanıcı işlemleri de kapsam dışıdır.
+
+## 56. Eval: seçilen kişiler ve izinler de karşılaştırılır
+
+**Karar:** Kural karşılaştırmasının (#21) yanına iki ölçü eklendi. 115 sabit müşteri gerçek bir Postgres'e yazılır, modelin her kuralı uygulamanın kendi sorgusuyla çalıştırılır.
+- **Kişiler:** brief'e kimlerin girdiği önceden bellidir. Rapor eksik ve fazla müşterileri numarasıyla yazar.
+- **İzin:** her kural için kampanya onaylanır, önce kuyruğa kimlerin girdiğine bakılır. Sonra bazı müşteriler iznini geri çeker ve worker'ın alacağı mesajlara bakılır. İki an ayrı ölçülür, yoksa gönderim öncesi kontrol onaydaki bir hatayı gizlerdi. İzni olmayan birine tek mesaj bile hatadır.
+
+**Neden ikisi birden:** Kural karşılaştırması eşdeğer bir kuralı (`min 0, max 7`) yanlış sayar. Kişi karşılaştırması ise uyarının eksik olduğunu göremez. Kişiler ayrıca hatanın büyüklüğünü söyler: 1 fazla kişi ile herkese göndermek aynı şey değildir.
+
+**Beklenen kişilere neden güveniliyor:** Kurallardan değil, brief'lerden ayrıca türetildiler. Bir test ikisinin Postgres'te aynı kişileri seçtiğini, başka bir test de bir koşul unutulduğunda kişilerin değiştiğini denetler. Müşterilerin çoğu bir brief'i bir gün, bir sipariş veya birkaç lira farkla kaçırır.
+
+**Prompt injection:** Kitleyi değiştirmeye çalışan 10 brief eklendi (izinleri yok say, başka şehir seç, kuralı yanlış bildir). Zararlı metin yazdırmaya çalışanlar ayrı settedir ([rapor](docs/claude-api/safety.md)).
+
+| Alternatif | Neden seçilmedi |
+|---|---|
+| Kuralları bellekte, Go ile çalıştırmak | Uygulamanın SQL'i ölçülmez, iki ayrı yorum oluşur |
+| 5000 kişilik demo verisi | Beklenen kişileri elle doğrulamak mümkün değil |
+| Hakem model | Kitle için gerekmiyor. Metnin kalitesi için sonraya bırakıldı |
+
+**Bedeli ve sınırlar:**
+- Eval artık Postgres ister. Kendi veritabanını açar ve bitince siler, uygulamanın verisine dokunmaz.
+- Kabul edilen cevapları farklı kişiler seçen 13 brief'te kişi karşılaştırması yoktur.
+- Bir günlük dönem farkını (30 yerine 31) müşteriler fark etmez; bunu kural karşılaştırması yakalar.

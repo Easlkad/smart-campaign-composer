@@ -131,14 +131,16 @@ Bunlar kişilerin işlemi olmadığı için olay listesinde satır değildir.
 `POST /campaigns/{id}/restore`
 
 ```json
-{ "version": 15, "from_version": 5 }
+{ "version": 15, "from_version": 5, "approval_requested_at": null }
 ```
 
-`version` ekranda görülen güncel sürüm, `from_version` dönülecek olandır. `200`, kampanyanın tamamını yeni sürümüyle (16) döner.
+`version` ekranda görülen güncel sürüm, `from_version` dönülecek olandır. `approval_requested_at`, kişinin ekranda gördüğü onay talebinin zamanıdır: kampanyadaki aynı adlı alan olduğu gibi gönderilir, talep yoksa `null`. Üçü de zorunludur. `200`, kampanyanın tamamını yeni sürümüyle (16) döner.
 
 - Hiçbir sürüm silinmez. Dönüş de bir sürümdür, ondan da dönülebilir.
 - **Kurallar yeniden çalışır:** Kural bugünkü değerlerle denetlenir; örneğin artık olmayan bir şehir `invalid_rule` verir. Metinlerin uzunluğu, linkleri ve güncelliği, düzenlemede olduğu gibi, onaya gönderirken ve onayda denetlenir.
-- Onay talebi varsa düşer.
+- Onay talebi varsa düşer. **Kişinin görmediği bir talep düşürülmez:** O arada yeni talep geldiyse hiçbir şey değişmez ve `409 approval_request_changed` döner. Onay talebi `version`'ı artırmadığı için bunu `version_conflict` yakalamaz.
+- Bu hatada arayüz kampanyayı yeniden okur, talebi gösterir ve kişiye yeniden sorar. Kendiliğinden tekrar denememelidir.
+- Zaman metni değiştirilmeden gönderilmelidir. JavaScript'in `Date`'i mikrosaniyeleri attığı için ondan geçirilen değer eşleşmez.
 - Dönülecek sürüm bugünkünün aynısıysa hiçbir şey değişmez ve `version` artmaz.
 
 ## Hatalar
@@ -146,9 +148,10 @@ Bunlar kişilerin işlemi olmadığı için olay listesinde satır değildir.
 | Durum | `code` | Ne zaman |
 |---|---|---|
 | 400 | `invalid_filter` | Bozuk `grouped` veya `cursor`. `details`: parametre adları |
-| 400 | `invalid_request` | Dönüşte `version` veya `from_version` eksik |
+| 400 | `invalid_request` | Dönüşte `version`, `from_version` veya `approval_requested_at` eksik (talep yoksa `null` yazılmalı) |
 | 404 | `campaign_not_found` | Kampanya yok |
 | 404 | `revision_not_found` | Bu sürüm yok veya saklanmamış |
 | 409 | `version_conflict` | Kampanya okunduktan sonra değişmiş |
+| 409 | `approval_request_changed` | Dönüşten önce, kişinin görmediği bir onay talebi gelmiş |
 | 409 | `already_approved` | Onaylı kampanyada eski sürüme dönülmez |
 | 422 | `invalid_rule`, `invalid_content` | Eski sürüm bugünkü kurallara uymuyor |

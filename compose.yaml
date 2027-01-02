@@ -220,9 +220,13 @@ services:
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      DATABASE_URL: postgres://test:test@postgres-eval:5432/test?sslmode=disable
+    depends_on:
+      postgres-eval:
+        condition: service_healthy
 
   # Separate from the application database, so tests can never touch its data.
-  postgres-test:
+  postgres-test: &disposable-postgres
     profiles: [test]
     image: postgres:18-alpine
     environment:
@@ -236,6 +240,11 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+
+  # Of its own, because the tests remove theirs when they are done.
+  postgres-eval:
+    <<: *disposable-postgres
+    profiles: [eval]
 
   redis-test:
     profiles: [test]

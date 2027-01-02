@@ -18,6 +18,7 @@ func inCity(city string) segment.Rule {
 func TestRestoringChecksTheOldDraftAgain(t *testing.T) {
 	old := Snapshot{Draft: Draft{Rule: inCity("Ankara"), Texts: validTexts}, Unsupported: []segment.Gap{{Quote: "x", Reason: segment.NotSelectable, Effect: segment.Wider}}}
 	now := Campaign{Version: 7, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}}
+	seen := time.Now()
 	approved := now
 	approved.ApprovedAt = new(time.Now())
 	isInvalid := func(err error) bool { return errors.As(err, new(*validation.Error)) }
@@ -39,13 +40,21 @@ func TestRestoringChecksTheOldDraftAgain(t *testing.T) {
 		"a language not known": {now, Snapshot{Draft: Draft{Texts: []Text{{Language: "xx", Variant: content.A}}}}, 7, 3, is(ErrInvalidContent), 0},
 	} {
 		store := &fakeStore{saved: tt.saved, revisions: map[int]Snapshot{3: tt.old}}
-		_, err := NewService(store, fakeAudience{}, nil).Restore(t.Context(), "id", "ada", tt.version, tt.from)
+		_, err := NewService(store, fakeAudience{}, nil).Restore(t.Context(), "id", "ada", Restoration{Version: tt.version, From: tt.from, Request: KnownRequest{At: &seen}})
 		if !tt.check(err) || store.changes != tt.changes {
 			t.Errorf("%s: got error %v and %d changes", name, err, store.changes)
 		}
-		if want := (Edit{Before: tt.saved, After: tt.old, RestoredFrom: 3}); tt.changes == 1 && !reflect.DeepEqual(store.lastEdit, want) {
+		if want := (Edit{Before: tt.saved, After: tt.old, RestoredFrom: 3, KnownRequest: KnownRequest{At: &seen}}); tt.changes == 1 && !reflect.DeepEqual(store.lastEdit, want) {
 			t.Errorf("%s: got %+v, want %+v", name, store.lastEdit, want)
 		}
+	}
+}
+
+func TestAnEditNamesTheRequestThatItMayEnd(t *testing.T) {
+	seen := KnownRequest{At: new(time.Now())}
+	store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}}}
+	if _, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", "ada", 1, seen, Draft{Texts: validTexts}); err != nil || store.lastEdit.KnownRequest != seen {
+		t.Errorf("got %+v, error %v", store.lastEdit.KnownRequest, err)
 	}
 }
 
@@ -58,7 +67,7 @@ func TestARestoredTextIsStillOutdated(t *testing.T) {
 		revisions: map[int]Snapshot{1: {Draft: Draft{Rule: inCity("Ankara"), Texts: texts}}},
 	}
 	service := NewService(store, fakeAudience{}, nil)
-	if _, err := service.Restore(t.Context(), "id", "ada", 2, 1); err != nil {
+	if _, err := service.Restore(t.Context(), "id", "ada", Restoration{Version: 2, From: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.RequestApproval(t.Context(), "id", "ada", 2); !errors.As(err, new(*OutdatedTextsError)) {

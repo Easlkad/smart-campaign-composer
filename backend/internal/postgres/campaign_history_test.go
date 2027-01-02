@@ -38,11 +38,21 @@ func saying(sms string) campaign.Draft {
 func edit(t *testing.T, campaigns *Campaigns, by account.UserID, before campaign.Campaign, draft campaign.Draft, restoredFrom int) campaign.Campaign {
 	t.Helper()
 	after := campaign.Snapshot{Draft: draft, Unsupported: before.Unsupported}
-	updated, err := campaigns.Update(t.Context(), before.ID, by, campaign.Edit{Before: before, After: after, RestoredFrom: restoredFrom})
+	updated, err := campaigns.Update(t.Context(), before.ID, by, campaign.Edit{Before: before, After: after, RestoredFrom: restoredFrom, KnownRequest: requestOf(t, campaigns, before.ID)})
 	if err != nil {
 		t.Fatalf("update: %v", err)
 	}
 	return updated
+}
+
+// requestOf is what somebody sees who has just loaded the campaign.
+func requestOf(t *testing.T, campaigns *Campaigns, id string) campaign.KnownRequest {
+	t.Helper()
+	current, err := campaigns.Get(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return campaign.KnownRequest{At: current.RequestedAt}
 }
 
 func readHistory(t *testing.T, pool *pgxpool.Pool, id string, request campaign.HistoryRequest, pageLength int) campaign.History {
@@ -151,6 +161,62 @@ func TestTheHistoryTellsWhoDidWhat(t *testing.T) {
 		if !errors.Is(historyErr, campaign.ErrNotFound) || !errors.Is(revisionErr, campaign.ErrNotFound) {
 			t.Errorf("campaign %s: got errors %v and %v", id, historyErr, revisionErr)
 		}
+	}
+}
+
+// A request does not change the version, so the version alone cannot protect it.
+func TestARestoreDoesNotEndARequestThatNobodyHasSeen(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	addOtherUser(t, pool)
+	campaigns := NewCampaigns(pool)
+	first := createCampaign(t, campaigns, everyone)
+	second := edit(t, campaigns, testUser, first, saying("iki"), 0)
+	restore := func(known campaign.KnownRequest) (campaign.Campaign, error) {
+		return campaigns.Update(t.Context(), first.ID, testUser, campaign.Edit{Before: second, After: first.Snapshot(), RestoredFrom: 1, KnownRequest: known})
+	}
+
+	// The request is made, but not committed, when the restore begins.
+	tx, err := pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
+	_, err = tx.Exec(t.Context(), "UPDATE campaigns SET approval_requested_at = now(), approval_requested_by = $2, approval_requested_version = version WHERE id = $1", first.ID, otherUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan error, 1)
+	go func() {
+		_, err := restore(campaign.KnownRequest{})
+		result <- err
+	}()
+	waitForLock(t, pool)
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-result; !errors.Is(err, campaign.ErrRequestChanged) {
+		t.Errorf("a request in the meantime: got error %v", err)
+	}
+	current, err := campaigns.Get(t.Context(), first.ID)
+	if err != nil || current.Version != 2 || current.RequestedAt == nil || !reflect.DeepEqual(current.Snapshot(), second.Snapshot()) {
+		t.Fatalf("the refused restore has changed %+v, error %v", current, err)
+	}
+
+	another := current.RequestedAt.Add(-time.Second)
+	if _, err := restore(campaign.KnownRequest{At: &another}); !errors.Is(err, campaign.ErrRequestChanged) {
+		t.Errorf("another request: got error %v", err)
+	}
+	restored, err := restore(campaign.KnownRequest{At: current.RequestedAt})
+	if err != nil || restored.Version != 3 || restored.RequestedAt != nil {
+		t.Errorf("the request that was seen: got %+v, error %v", restored, err)
+	}
+	// The request of version 2 is over, so there is none to know about.
+	if _, err := restore(campaign.KnownRequest{}); !errors.Is(err, campaign.ErrVersionConflict) {
+		t.Errorf("an old version: got error %v", err)
+	}
+	second = restored
+	if _, err := restore(campaign.KnownRequest{}); err != nil {
+		t.Errorf("after the request has ended: got error %v", err)
 	}
 }
 
@@ -326,8 +392,10 @@ func TestEventsOfManyPeopleAtOnce(t *testing.T) {
 					continue
 				}
 				draft := saying(fmt.Sprintf("%d %d", i, n))
-				_, err = campaigns.Update(t.Context(), id, by, campaign.Edit{Before: before, After: campaign.Snapshot{Draft: draft, Unsupported: before.Unsupported}})
-				if err != nil && !errors.Is(err, campaign.ErrVersionConflict) {
+				_, err = campaigns.Update(t.Context(), id, by, campaign.Edit{
+					Before: before, After: campaign.Snapshot{Draft: draft, Unsupported: before.Unsupported}, KnownRequest: campaign.KnownRequest{At: before.RequestedAt},
+				})
+				if err != nil && !errors.Is(err, campaign.ErrVersionConflict) && !errors.Is(err, campaign.ErrRequestChanged) {
 					t.Error(err)
 				}
 				if err == nil {
