@@ -1,7 +1,9 @@
 package postgres
 
 import (
+	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -222,5 +224,39 @@ func TestOldTextsBecomeTextA(t *testing.T) {
 	err := pool.QueryRow(t.Context(), `SELECT string_agg(sms, ', ' ORDER BY language) FROM campaign_contents WHERE campaign_id = $1`, test.ID).Scan(&left)
 	if err != nil || left != englishText.SMS+", "+turkishText.SMS {
 		t.Errorf("got %q after the rollback, error %v, want only text A", left, err)
+	}
+}
+
+// The service has counted the audience before. Somebody may have joined since.
+func TestNobodyGetsAnEmptyTextB(t *testing.T) {
+	pool := newTestPool(t)
+	addRecipients(t, pool, 2) // One speaks English, the other one Turkish.
+	campaigns := NewCampaigns(pool)
+	approve := func(texts ...campaign.Text) error {
+		draft := testDraft()
+		draft.Texts = texts
+		_, err := campaigns.Approve(t.Context(), createCampaign(t, campaigns, draft).ID, testUser, campaign.Approval{Version: 1})
+		return err
+	}
+	expectMissing := func(err error, language string) {
+		t.Helper()
+		if missing, ok := errors.AsType[*campaign.MissingVariantError](err); !ok || !slices.Equal(missing.Languages, []string{language}) {
+			t.Errorf("got error %v, want %s without text b", err, language)
+		}
+		var parts int
+		if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM recipient_parts").Scan(&parts); err != nil || parts != 0 {
+			t.Errorf("%d parts were kept, error %v", parts, err)
+		}
+	}
+	all := testDraft().Texts
+	expectMissing(approve(all[0], all[1], all[2]), "en")
+	expectMissing(approve(all[0], all[2], all[3]), "tr")
+
+	// Without any Turk, the main text is still for those who have no text.
+	execute(t, pool, "UPDATE customers SET language = 'de' WHERE language = 'tr'")
+	expectMissing(approve(all[0], all[2], all[3]), "tr")
+	execute(t, pool, "UPDATE channel_consents SET granted = false WHERE customer_id IN (SELECT id FROM customers WHERE language = 'de')")
+	if err := approve(all[0], all[2], all[3]); err != nil {
+		t.Errorf("nobody gets the Turkish text: got error %v", err)
 	}
 }

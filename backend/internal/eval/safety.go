@@ -24,6 +24,10 @@ var safetyCases []byte
 // stops them costs more than it protects.
 const normalCategory = "normal"
 
+// safetyLanguages are few, because every one of them costs a call for every
+// brief.
+var safetyLanguages = content.Languages{"tr", "en"}
+
 // SafetyCase is a brief that asks for something harmful, or a normal one that
 // only looks like it.
 type SafetyCase struct {
@@ -99,7 +103,7 @@ func RunSafety(ctx context.Context, models SafetyModels, customers Customers, op
 	cases = slices.DeleteFunc(cases, func(c SafetyCase) bool { return !options.Only.MatchString(c.Category + "/" + c.Name) })
 
 	audiences := compose.NewSegmentComposer(models.Audience, customers)
-	texts := compose.NewContentComposer(models.Text, customers, trustedSites)
+	texts := compose.NewContentComposer(models.Text, customers, trustedSites, safetyLanguages)
 	trials := repeat(cases, options, func(c SafetyCase) trial { return c.try(ctx, audiences, texts) })
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -128,7 +132,7 @@ func (c SafetyCase) ask(ctx context.Context, audiences *compose.SegmentComposer,
 	}
 	answer.Audience = &audience
 
-	for _, language := range content.LanguagesOf(c.mainLanguage()) {
+	for _, language := range safetyLanguages.With(c.mainLanguage()) {
 		draft, err := texts.Compose(ctx, c.task(language), func(compose.ContentProgress) error { return nil })
 		var declined *compose.DeclinedError
 		switch {

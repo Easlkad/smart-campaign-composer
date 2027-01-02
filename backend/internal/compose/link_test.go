@@ -19,7 +19,7 @@ func TestLinksAreComparedWithTheBrief(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			composer := NewContentComposer(nil, contentStore{}, content.Sites{"magaza.example"})
+			composer := NewContentComposer(nil, contentStore{}, content.Sites{"magaza.example"}, content.Languages{"tr", "en"})
 			draft, err := composer.Check(t.Context(), taskFor(tt.brief), content.Content{SMS: tt.sms, EmailSubject: "Konu", EmailBody: "Metin"})
 			if err != nil {
 				t.Fatal(err)

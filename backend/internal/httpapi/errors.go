@@ -71,6 +71,29 @@ func describeAccess(err error) (int, apiError, bool) {
 	return 0, apiError{}, false
 }
 
+// describeEditing returns false for errors that have nothing to do with edits by
+// instruction.
+func describeEditing(err error) (int, apiError, bool) {
+	if scope, ok := errors.AsType[*compose.InvalidScopeError](err); ok {
+		return http.StatusUnprocessableEntity, apiError{Code: "invalid_scope", Message: scope.Error(), Details: scope.Fields}, true
+	}
+	if refused, ok := errors.AsType[*compose.InstructionRefusedError](err); ok {
+		return http.StatusUnprocessableEntity, apiError{
+			Code: "instruction_refused", Message: refused.Error(), Details: []compose.DeclineReason{refused.Reason},
+		}, true
+	}
+	switch {
+	case errors.Is(err, compose.ErrAlternativesNeedOneText):
+		return http.StatusUnprocessableEntity, apiError{Code: "alternatives_need_one_text", Message: compose.ErrAlternativesNeedOneText.Error()}, true
+	case errors.Is(err, campaign.ErrTooManyInstructions):
+		return http.StatusUnprocessableEntity, apiError{Code: "too_many_instructions", Message: campaign.ErrTooManyInstructions.Error()}, true
+	case errors.Is(err, campaign.ErrProposalNotFound):
+		return http.StatusNotFound, apiError{Code: "proposal_not_found", Message: campaign.ErrProposalNotFound.Error()}, true
+	default:
+		return 0, apiError{}, false
+	}
+}
+
 func describeError(err error) (int, apiError) {
 	if status, body, ok := describeAccess(err); ok {
 		return status, body
@@ -84,6 +107,9 @@ func describeError(err error) (int, apiError) {
 	var outdated *campaign.OutdatedTextsError
 	var personal *compose.PersonalDataError
 	var declined *compose.DeclinedError
+	if status, body, ok := describeEditing(err); ok {
+		return status, body
+	}
 	hasProblems := errors.As(err, &invalid)
 	switch {
 	case hasProblems && errors.Is(err, campaign.ErrInvalidContent):
@@ -100,6 +126,12 @@ func describeError(err error) (int, apiError) {
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_angle", Message: compose.ErrInvalidAngle.Error()}
 	case errors.Is(err, compose.ErrInvalidLanguage) && !errors.Is(err, compose.ErrUnusableAnswer):
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_language", Message: compose.ErrInvalidLanguage.Error()}
+	case errors.Is(err, compose.ErrNoReaders):
+		return http.StatusUnprocessableEntity, apiError{Code: "no_readers", Message: compose.ErrNoReaders.Error()}
+	case errors.Is(err, compose.ErrInvalidInstruction):
+		return http.StatusUnprocessableEntity, apiError{Code: "invalid_instruction", Message: compose.ErrInvalidInstruction.Error()}
+	case errors.Is(err, compose.ErrInvalidLanguages):
+		return http.StatusUnprocessableEntity, apiError{Code: "invalid_language", Message: compose.ErrInvalidLanguages.Error()}
 	case errors.Is(err, campaign.ErrNotFound):
 		return http.StatusNotFound, apiError{Code: "campaign_not_found", Message: campaign.ErrNotFound.Error()}
 	case errors.Is(err, campaign.ErrRevisionNotFound):

@@ -49,7 +49,7 @@ Geçmiş değiştirilemez ve silinemez.
   - Önceki sürüm saklanmamışsa.
 - `by`: `null` ise bilinmiyor (kullanıcılardan önce oldu veya sistem yazdı).
 - `saves`, `began_at`, `at`: gruptaki kayıt sayısı, ilk ve son kaydın zamanı. Tek olayda `saves` 1'dir, iki zaman aynıdır.
-- `changes`: satırın `previous_version` ile `version` arasında neyi değiştirdiği. Yalnızca `edited` ve `restored` satırlarında doludur, diğerlerinde ve `previous_version` `null` ise `null`. Aynı kişi yaptığını geri aldıysa hepsi boş olabilir.
+- `changes`: satırın `previous_version` ile `version` arasında neyi değiştirdiği. Yalnızca `edited`, `restored` ve `instructed` satırlarında doludur, diğerlerinde ve `previous_version` `null` ise `null`. Aynı kişi yaptığını geri aldıysa hepsi boş olabilir.
   - `change`: `added`, `removed`, `edited` (metin değişti) veya `checked` (metin aynı, pazarlamacı uygun olduğunu onayladı veya yeniden kontrol gerekti).
 - `next_cursor`: daha eskisi varsa dolu, yoksa `null`. Yeni olay eklenince eski sayfalar kaymaz.
 
@@ -62,8 +62,9 @@ Geçmiş değiştirilemez ve silinemez.
 | `created` | Oluşturuldu | |
 | `edited` | Taslak değişti | |
 | `restored` | Eski bir sürüme dönüldü | `{ "from_version": 5 }` |
+| `instructed` | Doğal dille istenen bir öneri kabul edildi ([sözleşme](campaign-edits.md)) | `{ "instruction": "…", "scope": null, "unfulfilled": [] }` |
 | `approval_requested` | Onaya gönderildi | |
-| `request_ended` | Taslak değiştiği için onay talebi düştü. Hemen ardından `edited` veya `restored` gelir | |
+| `request_ended` | Taslak değiştiği için onay talebi düştü. Hemen ardından `edited`, `restored` veya `instructed` gelir | |
 | `approved` | Onaylandı | `{ "gaps_accepted": false, "everyone_accepted": false, "groups_accepted": true, "fallbacks_accepted": ["en"] }` |
 | `scheduled` | İleri bir saate kuruldu. `approved` ile birlikte yazılır | `{ "scheduled_at": "2027-01-03T07:00:00Z" }` |
 | `cancelled` | Başlama saatinden önce durduruldu | |

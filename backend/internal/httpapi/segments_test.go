@@ -30,9 +30,9 @@ func (f fakeComposer) Compose(context.Context, string) (compose.SegmentProposal,
 
 type fakeCounter struct{ err error }
 
-func (f fakeCounter) Count(_ context.Context, _ segment.Rule, mainLanguage string) (segment.Audience, error) {
+func (f fakeCounter) Count(_ context.Context, _ segment.Rule, mainLanguage string, chosen []string) (segment.Audience, error) {
 	return segment.Audience{Total: 3, SMS: 2, Email: 1, Languages: []segment.LanguageAudience{
-		{TextLanguage: mainLanguage, Total: 3, SMS: 2, Email: 1},
+		{Language: "fr", TextLanguage: mainLanguage, Available: chosen == nil, Total: 3, SMS: 2, Email: 1},
 	}}, f.err
 }
 
@@ -50,7 +50,7 @@ func post(composer SegmentComposer, counter AudienceCounter, path, body string) 
 func TestComposeSegmentReturnsRuleAndAudience(t *testing.T) {
 	response := post(fakeComposer{}, fakeCounter{}, "/segments/compose", `{"brief":"İstanbul"}`)
 
-	want := `{"language":"en","rule":{"conditions":[{"cities":["İstanbul"],"type":"city"}]},"unsupported":[],"audience":{"total":3,"sms":2,"email":1,"languages":[{"language":"","text_language":"en","total":3,"sms":2,"email":1}]}}`
+	want := `{"language":"en","rule":{"conditions":[{"cities":["İstanbul"],"type":"city"}]},"unsupported":[],"languages":["en","fr"],"audience":{"total":3,"sms":2,"email":1,"languages":[{"language":"fr","text_language":"en","available":true,"total":3,"sms":2,"email":1}]}}`
 	if got := strings.TrimSpace(response.Body.String()); response.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", response.Code, got, want)
 	}
@@ -70,7 +70,7 @@ func TestEditSegmentKeepsTheGapsUnchecked(t *testing.T) {
 	response := post(fakeComposer{}, fakeCounter{}, "/segments/edit",
 		`{"rule":{"conditions":[]},"language":"en","unsupported":[{"quote":"kitap","reason":"unknown_value","replaced_by":3,"effect":"wider"}]}`)
 
-	want := `{"language":"en","rule":{"conditions":[]},"unsupported":[{"quote":"kitap","reason":"unknown_value","replaced_by":null,"effect":"unchecked"}],"audience":{"total":3,"sms":2,"email":1,"languages":[{"language":"","text_language":"en","total":3,"sms":2,"email":1}]}}`
+	want := `{"language":"en","rule":{"conditions":[]},"unsupported":[{"quote":"kitap","reason":"unknown_value","replaced_by":null,"effect":"unchecked"}],"audience":{"total":3,"sms":2,"email":1,"languages":[{"language":"fr","text_language":"en","available":true,"total":3,"sms":2,"email":1}]}}`
 	if got := strings.TrimSpace(response.Body.String()); response.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", response.Code, got, want)
 	}

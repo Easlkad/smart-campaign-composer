@@ -18,9 +18,11 @@ var ErrRevisionNotFound = errors.New("this version of the campaign does not exis
 type EventKind string
 
 const (
-	EventCreated           EventKind = "created"
-	EventEdited            EventKind = "edited"
-	EventRestored          EventKind = "restored"
+	EventCreated  EventKind = "created"
+	EventEdited   EventKind = "edited"
+	EventRestored EventKind = "restored"
+	// EventInstructed is an accepted proposal.
+	EventInstructed        EventKind = "instructed"
 	EventApprovalRequested EventKind = "approval_requested"
 	// EventRequestEnded comes before the edit that has ended the request.
 	EventRequestEnded EventKind = "request_ended"
@@ -58,6 +60,8 @@ type Edit struct {
 	After  Snapshot
 	// RestoredFrom is the version that the draft was taken from, or 0.
 	RestoredFrom int
+	// Instructed is nil unless the draft is an accepted proposal.
+	Instructed *Instructed
 	// KnownRequest is the only request for approval that the edit may end.
 	KnownRequest KnownRequest
 }
@@ -116,9 +120,12 @@ type History struct {
 
 // Changes tells what is different between two versions.
 type Changes struct {
-	Rule   bool         `json:"rule"`
-	AngleB bool         `json:"angle_b"`
-	Texts  []TextChange `json:"texts"`
+	Rule   bool `json:"rule"`
+	AngleB bool `json:"angle_b"`
+	// Languages is about the choice, not about the texts.
+	Languages    bool         `json:"languages"`
+	Instructions bool         `json:"instructions"`
+	Texts        []TextChange `json:"texts"`
 }
 
 type TextChange struct {
@@ -131,7 +138,11 @@ type TextChange struct {
 
 // Compare lists the texts by language and variant.
 func Compare(before, after Snapshot) Changes {
-	changes := Changes{Rule: !before.Rule.Equal(after.Rule), AngleB: before.AngleB != after.AngleB, Texts: []TextChange{}}
+	changes := Changes{
+		Rule: !before.Rule.Equal(after.Rule), AngleB: before.AngleB != after.AngleB, Texts: []TextChange{},
+		Languages:    !slices.Equal(before.ordered().Languages, after.ordered().Languages),
+		Instructions: !reflect.DeepEqual(before.Instructions, after.Instructions),
+	}
 	old := before.textsByKey()
 	for key, text := range after.textsByKey() {
 		previous, existed := old[key]

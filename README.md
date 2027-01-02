@@ -34,15 +34,15 @@ curl -N -b session.txt http://localhost:18081/content/compose \
   -d '{"brief":"Herkese %30 indirim duyur, samimi olsun","rule":{"conditions":[]},"language":"tr","main_language":"tr"}'
 ```
 
-- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe ve İngilizce kalıbı tanır, gerçek dil anlama yeteneği yoktur. Brief kutusunun altındaki 5 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
+- `.env` olmadan uygulama **mock LLM** ile çalışır. Mock yalnızca birkaç Türkçe ve İngilizce brief kalıbı tanır, gerçek dil anlama yeteneği yoktur; metinleri altı dilde hazırdır, başka bir dil istenirse İngilizce yazar. Brief kutusunun altındaki 5 örnek onunla da çalışır; "Karşılanamayan istek" uyarı ve açık onay adımını gösterir.
 - Gerçek Claude için `cp .env.example .env` yapıp `ANTHROPIC_API_KEY` değerini doldurun. Hangi modelin çalıştığını `GET /info` gösterir.
-- Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir. Bir kampanyanın baştan sona bir kez yazılması **en fazla 8 çağrıdır**, yani bir saate en az 25 kampanya sığar:
+- Bütün kullanıcılar birlikte saatte en fazla 200 Claude çağrısı yapabilir; `LLM_CALLS_PER_HOUR` ile değişir. Bir kampanyanın baştan sona bir kez yazılması, varsayılan altı dilin hepsi seçilirse **en fazla 16 çağrıdır**, yani bir saate en az 12 kampanya sığar. İki dilde 6 çağrıdır:
 
   | | En fazla | Türkçe brief, iki dilli kitle |
   |---|---|---|
   | Hedef kitle (cevap geçersizse bir kez daha sorulur) | 2 | 1 |
-  | A metinleri (ana dil, Türkçe, İngilizce) | 3 | 2 |
-  | B metinleri (yalnızca A/B testinde) | 3 | 2 |
+  | A metinleri (seçilen her dil ve listede yoksa brief'in dili) | 7 | 2 |
+  | B metinleri (yalnızca A/B testinde) | 7 | 2 |
 
   "Mesajları baştan yaz" metin çağrılarını, brief'i yeniden çözdürmek hepsini tekrarlar; tekrar sayısının kampanya başına sınırı yoktur. Metin düzenlemek çağrı yapmaz. SDK'nın geçici hatalardaki kendi denemeleri bu sayıya girmez.
 - Portlar `.env` ile değiştirilebilir.
@@ -109,6 +109,8 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **Kampanya listesi:** Açılışta kampanyalar durumlarına göre gruplanır. Brief'te arama, durum, oluşturan ve tarih filtreleri ile "Bütün kampanyalar" sayfalı düz bir liste açar. Seçimler adreste durur, bu yüzden geri tuşu, yenileme ve paylaşılan link aynı listeyi açar. Uçlar: [docs/api/campaign-list.md](docs/api/campaign-list.md), kararlar: [#53, #54](DECISIONS.md).
 
+**"Veya" ve A/B uyarısı:** Belirsiz bir "veya" için bütün okumalar kişi sayısıyla sorulur. B'nin email konusu A'ya çok benziyorsa engellemeyen bir uyarı çıkar. Sözleşme: [docs/api/readings-and-warnings.md](docs/api/readings-and-warnings.md), karar: [#36](DECISIONS.md).
+
 **Kampanya geçmişi:** Her kayıt, kimin ne zaman yaptığıyla birlikte saklanır ve değiştirilemez. Onay, zamanlama, iptal ve durdurma da oradadır. Kampanyanın üstündeki özet kimin oluşturduğunu, onayladığını ve durdurduğunu gösterir; "Geçmiş" bütün olayları açar. Oradan iki sürüm karşılaştırılır, taslak eski bir sürüme döndürülür veya onaylanan hali okunur. Uçlar: [docs/api/campaign-history.md](docs/api/campaign-history.md), kararlar: [#55, #56](DECISIONS.md).
 
 - **Kullanıcı eklemek:** `docker compose run --rm --build user add ayse approver Ayşe Yılmaz` parolayı bir kez gösterir. Tekrarlamak yeni parola verir ve açık oturumları kapatır. Kapatmak: `user disable ayse`.
@@ -116,7 +118,7 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **Linkler:** Mesajlarda yalnızca `.env` içindeki `TRUSTED_SITES` adreslerine, `https://` ile link verilebilir (varsayılan `magaza.example`; alt siteler ayrıca yazılır). Başka bir link, `https://` eksiği veya linkin içinde müşteri bilgisi varsa kampanya onaylanamaz. Worker her mesajı göndermeden önce güncel listeye yeniden bakar ([#37](DECISIONS.md)).
 
-**Dil:** Mesajlar Türkçe ve İngilizce yazılır, ama yalnızca kitlede o dili konuşan biri varsa. Ana dil brief'in dilidir; dili bilinmeyen veya metni olmayan bir dil konuşan müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %15'i İngilizce, %1'i Almanca konuşur ([#30](DECISIONS.md)).
+**Dil:** Mesajlar `.env` içindeki `LANGUAGES` dillerinde yazılabilir (varsayılan Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, İtalyanca). Yeni dil eklemek için kod değişmez. Pazarlamacı her kampanyanın dillerini seçer; öneri, kitlede konuşulan dillerdir. Ana dil brief'in dilidir; dili bilinmeyen veya dili seçilmemiş müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %11'i İngilizce, %2'si Almanca, %1'er'i Fransızca, İspanyolca ve İtalyanca konuşur ([#58](DECISIONS.md)).
 
 **Müşteri silmek:** `docker compose run --rm --build delete-customer <müşteri-id>` kişisel verileri temizler ve izinleri geri çeker; satır, mesajlar ve istatistikler için kalır. Bekleyen mesajları gönderilmez, panelde "atlandı" görünür. Tekrarlamak zararsızdır ([#41](DECISIONS.md)).
 
@@ -157,7 +159,7 @@ cd web && npm install && npm run dev
 Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar, Anthropic mesaj ID'lerini içeren log ve bulduğumuz hata [docs/claude-api](docs/claude-api/README.md) altında.
 
 ## Eval seti
-`make eval`, 92 segment ve 33 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Kötü niyetli 34 ve normal 22 brief ayrı çalışır: `docker compose run --rm --build -T eval -safety` ([rapor](docs/claude-api/safety.md)). Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
+`make eval`, 102 segment ve 33 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Kuralların seçtiği müşterileri ve mesajların izinli kişilere gittiğini de sabit 115 müşteriyle denetler. Anahtar yoksa mock'u ölçer. Kötü niyetli 34 ve normal 22 brief ayrı çalışır: `docker compose run --rm --build -T eval -safety` ([rapor](docs/claude-api/safety.md)). Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
 
 ## Ölçekleme
 İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. API en fazla 10, worker en fazla 4 veritabanı bağlantısı açar ve Postgres toplam 100 kabul eder: bir API ile 20 worker sığar. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).

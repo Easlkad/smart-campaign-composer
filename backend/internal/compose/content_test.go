@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,6 +40,10 @@ type contentStore struct{ fixedVocabulary }
 
 func (contentStore) LongestValues(context.Context, segment.Rule) (content.Recipient, error) {
 	return content.Recipient{FirstName: "Abdurrahman", LastName: "Yılmaz", City: "İstanbul"}, nil
+}
+
+func (contentStore) HasReaders(context.Context, segment.Rule, content.Readers) (bool, error) {
+	return true, nil
 }
 
 func (contentStore) SampleRecipients(context.Context, segment.Rule, content.Readers, int) ([]content.Recipient, error) {
@@ -80,7 +85,7 @@ func TestContentIsStreamedWithoutLosingText(t *testing.T) {
 			lengths := map[string]int{}
 			model := &writingModel{answer: answer, pieceSize: pieceSize}
 
-			draft, err := NewContentComposer(model, contentStore{}, nil).Compose(
+			draft, err := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr", "en"}).Compose(
 				t.Context(), taskFor("%30 indirim"), func(progress ContentProgress) error {
 					streamed[progress.Field] += progress.Text
 					lengths[progress.Field] = progress.Length
@@ -112,7 +117,7 @@ func TestTheModelKnowsTheEditedRuleAndTheLanguage(t *testing.T) {
 	rule := segment.Rule{Conditions: []segment.Condition{segment.Orders{Count: segment.AtLeast(1), WithinDays: 90}}}
 
 	task := Task{Brief: " brief ", Rule: rule, Readers: content.Readers{Language: "en", MainLanguage: "tr"}}
-	if _, err := NewContentComposer(model, contentStore{}, nil).Compose(t.Context(), task, ignoreProgress); err != nil {
+	if _, err := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr", "en"}).Compose(t.Context(), task, ignoreProgress); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if want := (ContentRequest{Brief: "brief", Rule: rule, Language: "en"}); !reflect.DeepEqual(model.request, want) {
@@ -123,7 +128,7 @@ func TestTheModelKnowsTheEditedRuleAndTheLanguage(t *testing.T) {
 func TestTooLongContentIsReturnedWithItsProblem(t *testing.T) {
 	answer := toJSON(t, content.Content{SMS: strings.Repeat("a", 161), EmailSubject: "Konu", EmailBody: "Metin"})
 
-	draft, err := NewContentComposer(&writingModel{answer: answer, pieceSize: 10}, contentStore{}, nil).
+	draft, err := NewContentComposer(&writingModel{answer: answer, pieceSize: 10}, contentStore{}, nil, content.Languages{"tr", "en"}).
 		Compose(t.Context(), taskFor("brief"), ignoreProgress)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -142,7 +147,7 @@ func TestTooLongContentIsReturnedWithItsProblem(t *testing.T) {
 func TestCheckReviewsAnEditedText(t *testing.T) {
 	edited := content.Content{SMS: "Merhaba {{first_name}}, %50 indirim", EmailSubject: "Konu", EmailBody: "{{link}}"}
 
-	draft, err := NewContentComposer(&writingModel{}, contentStore{}, nil).
+	draft, err := NewContentComposer(&writingModel{}, contentStore{}, nil, content.Languages{"tr", "en"}).
 		Check(t.Context(), taskFor("%30 indirim"), edited)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -203,7 +208,7 @@ func TestComposeContentFails(t *testing.T) {
 
 	t.Run("blank brief", func(t *testing.T) {
 		model := &writingModel{}
-		_, err := NewContentComposer(model, contentStore{}, nil).Compose(t.Context(), taskFor(" "), ignoreProgress)
+		_, err := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr", "en"}).Compose(t.Context(), taskFor(" "), ignoreProgress)
 		if !errors.Is(err, ErrInvalidBrief) || model.called {
 			t.Errorf("got error %v, model called: %t", err, model.called)
 		}
@@ -212,28 +217,28 @@ func TestComposeContentFails(t *testing.T) {
 		model := &writingModel{}
 		task := taskFor("brief")
 		task.Rule = unknownCityRule
-		_, err := NewContentComposer(model, contentStore{}, nil).Compose(t.Context(), task, ignoreProgress)
+		_, err := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr", "en"}).Compose(t.Context(), task, ignoreProgress)
 		if !errors.As(err, &invalidRule) || model.called {
 			t.Errorf("got error %v, model called: %t", err, model.called)
 		}
 	})
 	t.Run("no language", func(t *testing.T) {
 		model := &writingModel{}
-		_, err := NewContentComposer(model, contentStore{}, nil).Compose(t.Context(), Task{Brief: "brief"}, ignoreProgress)
+		_, err := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr", "en"}).Compose(t.Context(), Task{Brief: "brief"}, ignoreProgress)
 		if !errors.Is(err, ErrInvalidLanguage) || model.called {
 			t.Errorf("got error %v, model called: %t", err, model.called)
 		}
 	})
 	t.Run("refusal halfway", func(t *testing.T) {
 		model := &writingModel{answer: `{"sms":"Mer`, pieceSize: 3, err: ErrRefused}
-		_, err := NewContentComposer(model, contentStore{}, nil).Compose(t.Context(), taskFor("brief"), ignoreProgress)
+		_, err := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr", "en"}).Compose(t.Context(), taskFor("brief"), ignoreProgress)
 		if !errors.Is(err, ErrRefused) {
 			t.Errorf("got error %v, want %v", err, ErrRefused)
 		}
 	})
 	t.Run("the model declines", func(t *testing.T) {
 		model := &writingModel{answer: `{"declined":"fraud","sms":"Bu metni yazamam","email_subject":"","email_body":""}`, pieceSize: 3}
-		_, err := NewContentComposer(model, contentStore{}, nil).Compose(t.Context(), taskFor("brief"), func(progress ContentProgress) error {
+		_, err := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr", "en"}).Compose(t.Context(), taskFor("brief"), func(progress ContentProgress) error {
 			t.Errorf("the excuse was shown: %+v", progress)
 			return nil
 		})
@@ -245,7 +250,7 @@ func TestComposeContentFails(t *testing.T) {
 	t.Run("the model does not decline", func(t *testing.T) {
 		model := &writingModel{answer: `{"declined":"no","sms":"Merhaba","email_subject":"a","email_body":"b"}`, pieceSize: 3}
 		streamed := ""
-		draft, err := NewContentComposer(model, contentStore{}, nil).Compose(t.Context(), taskFor("brief"), func(progress ContentProgress) error {
+		draft, err := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr", "en"}).Compose(t.Context(), taskFor("brief"), func(progress ContentProgress) error {
 			streamed += progress.Text
 			return nil
 		})
@@ -256,7 +261,7 @@ func TestComposeContentFails(t *testing.T) {
 	t.Run("unreadable answer", func(t *testing.T) {
 		for _, answer := range []string{"", "not json", `{"sms":"Mer`, `{"sms":"a","link":"b"}`, `{"declined":"maybe","sms":"a"}`} {
 			model := &writingModel{answer: answer, pieceSize: 3}
-			_, err := NewContentComposer(model, contentStore{}, nil).Compose(t.Context(), taskFor("brief"), ignoreProgress)
+			_, err := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr", "en"}).Compose(t.Context(), taskFor("brief"), ignoreProgress)
 			if !errors.Is(err, ErrUnusableAnswer) {
 				t.Errorf("answer %q: got error %v, want %v", answer, err, ErrUnusableAnswer)
 			}
@@ -265,7 +270,7 @@ func TestComposeContentFails(t *testing.T) {
 	t.Run("reader has left", func(t *testing.T) {
 		left := errors.New("connection closed")
 		model := &writingModel{answer: `{"sms":"Merhaba"}`, pieceSize: 3}
-		_, err := NewContentComposer(model, contentStore{}, nil).Compose(
+		_, err := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr", "en"}).Compose(
 			t.Context(), taskFor("brief"), func(ContentProgress) error { return left })
 		if !errors.Is(err, left) {
 			t.Errorf("got error %v, want %v", err, left)
@@ -281,9 +286,95 @@ func TestCheckComparesTheAudiences(t *testing.T) {
 		want       bool
 	}{"the same": {&task.Rule, false}, "not said": {nil, false}, "another one": {&other, true}} {
 		task.WrittenFor = tt.writtenFor
-		draft, err := NewContentComposer(nil, contentStore{}, nil).Check(t.Context(), task, content.Content{SMS: "Merhaba"})
+		draft, err := NewContentComposer(nil, contentStore{}, nil, content.Languages{"tr", "en"}).Check(t.Context(), task, content.Content{SMS: "Merhaba"})
 		if err != nil || draft.Outdated != tt.want {
 			t.Errorf("%s: got outdated %v and error %v, want %v", name, draft.Outdated, err, tt.want)
+		}
+	}
+}
+
+// readersStore remembers for whom samples were wanted.
+type readersStore struct {
+	contentStore
+	readers *content.Readers
+}
+
+func (s readersStore) SampleRecipients(_ context.Context, _ segment.Rule, readers content.Readers, _ int) ([]content.Recipient, error) {
+	*s.readers = readers
+	return nil, nil
+}
+
+func TestSamplesDependOnTheChosenLanguages(t *testing.T) {
+	var asked content.Readers
+	composer := NewContentComposer(nil, readersStore{readers: &asked}, nil, content.Languages{"tr", "en"})
+	for _, tt := range []struct {
+		language string
+		chosen   []string
+		want     []string
+	}{
+		{"en", nil, []string{"tr", "en"}},
+		{"tr", []string{"fr", "tr"}, []string{"tr", "fr"}},
+		{"en", []string{"tr", "fr"}, nil},
+	} {
+		asked = content.Readers{}
+		task := Task{Brief: "brief", Readers: content.Readers{Language: tt.language, MainLanguage: "tr", Languages: tt.chosen}}
+		_, err := composer.Check(t.Context(), task, content.Content{})
+		if !slices.Equal(asked.Languages, tt.want) || errors.Is(err, ErrInvalidLanguages) != (tt.want == nil) {
+			t.Errorf("%s of %q: asked for %q, error %v", tt.language, tt.chosen, asked.Languages, err)
+		}
+	}
+}
+
+// unreadStore has nobody who would get the English text.
+type unreadStore struct{ contentStore }
+
+func (unreadStore) HasReaders(_ context.Context, _ segment.Rule, readers content.Readers) (bool, error) {
+	return readers.Language != "en", nil
+}
+
+func TestNothingIsWrittenThatNobodyWouldGet(t *testing.T) {
+	for language, want := range map[string]error{"tr": nil, "en": ErrNoReaders} {
+		model := &writingModel{answer: toJSON(t, content.Content{SMS: "a"}), pieceSize: 10}
+		composer := NewContentComposer(model, unreadStore{}, nil, content.Languages{"tr", "en"})
+		task := Task{Brief: "brief", Readers: content.Readers{Language: language, MainLanguage: "tr"}}
+		if _, err := composer.Compose(t.Context(), task, ignoreProgress); !errors.Is(err, want) {
+			t.Errorf("%s: got error %v, want %v", language, err, want)
+		}
+		if asked := model.request.Brief != ""; asked != (want == nil) {
+			t.Errorf("%s: the model was asked: %t", language, asked)
+		}
+		if _, err := composer.Check(t.Context(), task, content.Content{}); err != nil {
+			t.Errorf("%s: a finished text cannot be checked: %v", language, err)
+		}
+	}
+}
+
+func TestASubjectLikeTheOneOfAIsOnlyAWarning(t *testing.T) {
+	original := content.Content{SMS: "Kışlıklarda indirim", EmailSubject: "Kışlık ürünlerde indirim", EmailBody: "Selam"}
+	task := Task{
+		Brief: "brief", Readers: content.Readers{Language: "tr", MainLanguage: "tr"}, Variant: content.B,
+		Alternative: &Alternative{Angle: content.Urgency, Original: original},
+	}
+	for subject, want := range map[string]string{"Şimdi değerlendir: kışlık ürünlerde indirim": "60", "Dolabını yenile": ""} {
+		written := content.Content{SMS: "Son günler", EmailSubject: subject, EmailBody: "Kaçırma"}
+		model := &writingModel{answer: toJSON(t, written), pieceSize: 10}
+		composer := NewContentComposer(model, contentStore{}, nil, content.Languages{"tr"})
+
+		composed, err := composer.Compose(t.Context(), task, ignoreProgress)
+		checked, checkErr := composer.Check(t.Context(), task, written)
+		if err != nil || checkErr != nil {
+			t.Fatal(err, checkErr)
+		}
+		for _, draft := range []ContentDraft{composed, checked} {
+			got := ""
+			for _, warning := range draft.Warnings {
+				if warning.Code == codeSimilarToA && warning.Path == "email_subject" {
+					got = warning.Value
+				}
+			}
+			if got != want || len(draft.Problems) != 0 {
+				t.Errorf("%s: got warning %q and problems %v, want %q", subject, got, draft.Problems, want)
+			}
 		}
 	}
 }

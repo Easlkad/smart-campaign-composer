@@ -9,14 +9,15 @@ import (
 
 // EqualFold reports whether two texts differ only in letter case.
 func EqualFold(a, b string) bool {
-	return toUpper(a) == toUpper(b)
+	return ToUpper(a) == ToUpper(b)
 }
 
 // ContainsFold reports whether text contains part in any letter case.
 func ContainsFold(text, part string) bool {
-	return strings.Contains(toUpper(text), toUpper(part))
+	return strings.Contains(ToUpper(text), ToUpper(part))
 }
 
-func toUpper(text string) string {
+// ToUpper keeps the number of characters.
+func ToUpper(text string) string {
 	return strings.ToUpperSpecial(unicode.TurkishCase, text)
 }

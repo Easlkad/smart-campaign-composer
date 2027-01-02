@@ -11,6 +11,8 @@ const (
 	B Variant = "b"
 )
 
+func (v Variant) Known() bool { return v == A || v == B }
+
 // Angle is the reason that text B gives the customer to react. It is not the
 // tone, which the brief decides for both texts.
 type Angle string

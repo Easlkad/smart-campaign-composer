@@ -47,6 +47,9 @@ type Store interface {
 	History(ctx context.Context, id string, request HistoryRequest, pageLength int) (History, error)
 	// Revision fails with ErrRevisionNotFound for a version that was not kept.
 	Revision(ctx context.Context, id string, version int) (Revision, error)
+	// Proposal fails with ErrProposalNotFound for one that is too old or belongs
+	// to another campaign.
+	Proposal(ctx context.Context, campaignID, proposalID string) (StoredProposal, error)
 }
 
 // Audience knows the customers.
@@ -69,10 +72,11 @@ type Service struct {
 	audience Audience
 	// trusted are the sites that a text may link to.
 	trusted content.Sites
+	offered content.Languages
 }
 
-func NewService(store Store, audience Audience, trusted content.Sites) *Service {
-	return &Service{store: store, audience: audience, trusted: trusted}
+func NewService(store Store, audience Audience, trusted content.Sites, offered content.Languages) *Service {
+	return &Service{store: store, audience: audience, trusted: trusted, offered: offered}
 }
 
 // Create saves a draft. Its content may still have problems, which only
@@ -83,7 +87,13 @@ func (s *Service) Create(ctx context.Context, by account.UserID, origin Origin, 
 		return Campaign{}, err
 	}
 	origin.Brief = brief
-	if err := checkTexts(origin.Language, draft); err != nil {
+	if draft.Languages, err = s.chooseLanguages(origin.Language, draft.Languages, nil); err != nil {
+		return Campaign{}, err
+	}
+	if draft.Instructions, err = keepInstructions(draft.Instructions, nil); err != nil {
+		return Campaign{}, err
+	}
+	if err := checkTexts(draft); err != nil {
 		return Campaign{}, err
 	}
 	if err := s.checkRule(ctx, draft.Rule); err != nil {
@@ -129,7 +139,13 @@ func (s *Service) Update(ctx context.Context, id string, by account.UserID, vers
 	if err != nil {
 		return Campaign{}, err
 	}
-	if err := checkTexts(saved.Language, draft); err != nil {
+	if draft.Languages, err = s.chooseLanguages(saved.Language, draft.Languages, saved.Languages); err != nil {
+		return Campaign{}, err
+	}
+	if draft.Instructions, err = keepInstructions(draft.Instructions, saved.Instructions); err != nil {
+		return Campaign{}, err
+	}
+	if err := checkTexts(draft); err != nil {
 		return Campaign{}, err
 	}
 	draft.rememberOrigins(saved.Draft)
@@ -170,7 +186,10 @@ func (s *Service) Restore(ctx context.Context, id string, by account.UserID, res
 	if err := s.checkRule(ctx, old.Rule); err != nil {
 		return Campaign{}, err
 	}
-	if err := checkTexts(saved.Language, old.Draft); err != nil {
+	if err := s.checkOldLanguages(saved.Language, old.Languages, saved.Languages); err != nil {
+		return Campaign{}, err
+	}
+	if err := checkTexts(old.Draft); err != nil {
 		return Campaign{}, err
 	}
 	if old.Draft.sameAs(saved.Draft) {
@@ -202,6 +221,15 @@ func (s *Service) RequestApproval(ctx context.Context, id string, by account.Use
 	}
 	if err := saved.checkPurpose(); err != nil {
 		return Campaign{}, err
+	}
+	if len(saved.UnpairedLanguages()) > 0 { // Counting a large audience takes long.
+		audience, err := s.audience.CountAudience(ctx, saved.Rule)
+		if err != nil {
+			return Campaign{}, err
+		}
+		if missing := saved.findMissingVariants(audience); len(missing) > 0 {
+			return Campaign{}, &MissingVariantError{Languages: missing}
+		}
 	}
 	if err := s.checkContent(ctx, saved); err != nil {
 		return Campaign{}, err
@@ -249,6 +277,9 @@ func (s *Service) Approve(ctx context.Context, id string, by account.User, appro
 	if missing := saved.findMissingTexts(audience, approval.FallbacksAccepted); len(missing) > 0 {
 		return Campaign{}, &MissingTextsError{Languages: missing}
 	}
+	if missing := saved.findMissingVariants(audience); len(missing) > 0 {
+		return Campaign{}, &MissingVariantError{Languages: missing}
+	}
 	if err := s.checkContent(ctx, saved); err != nil {
 		return Campaign{}, err
 	}
@@ -267,9 +298,6 @@ func (c Campaign) checkPurpose() error {
 }
 
 func (s *Service) checkContent(ctx context.Context, saved Campaign) error {
-	if missing := saved.findMissingVariants(); len(missing) > 0 {
-		return &MissingVariantError{Languages: missing}
-	}
 	if outdated := saved.findOutdatedTexts(); len(outdated) > 0 {
 		return &OutdatedTextsError{Texts: outdated}
 	}

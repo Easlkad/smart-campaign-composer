@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -37,8 +38,13 @@ type composeContentRequest struct {
 	// Language is the one of this text, MainLanguage the one of the brief.
 	Language     string `json:"language"`
 	MainLanguage string `json:"main_language"`
+	// Languages are all of the campaign, or missing when nobody has chosen.
+	Languages []string `json:"languages"`
 	// Alternative asks for text B of an A/B test.
 	Alternative *compose.Alternative `json:"alternative"`
+	// Variant is a when it is missing. It selects the instructions.
+	Variant      content.Variant       `json:"variant"`
+	Instructions []compose.Instruction `json:"instructions"`
 	// CampaignID is empty as long as the campaign has not been saved.
 	CampaignID string `json:"campaign_id"`
 }
@@ -49,8 +55,8 @@ func (r composeContentRequest) task() (compose.Task, error) {
 	}
 	return compose.Task{
 		Brief: r.Brief, Rule: *r.Rule,
-		Readers:     content.Readers{Language: r.Language, MainLanguage: r.MainLanguage},
-		Alternative: r.Alternative,
+		Readers:     content.Readers{Language: r.Language, MainLanguage: r.MainLanguage, Languages: r.Languages},
+		Alternative: r.Alternative, Variant: cmp.Or(r.Variant, content.A), Instructions: r.Instructions,
 	}, nil
 }
 
@@ -90,7 +96,7 @@ func (h contentHandler) compose(w http.ResponseWriter, r *http.Request) {
 	if err == nil || r.Context().Err() != nil {
 		return // Finished, or the marketer has closed the page.
 	}
-	h.reportError(ctx, stream, err)
+	stream.reportError(ctx, h.logger, err)
 }
 
 // recordDecline returns the error to report. The refusal counts even when the
@@ -129,15 +135,4 @@ func (h contentHandler) check(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, draft)
-}
-
-func (h contentHandler) reportError(ctx context.Context, stream *eventStream, err error) {
-	if !stream.started {
-		writeError(ctx, stream.writer, h.logger, err)
-		return
-	}
-	status, body := describeError(err)
-	logFailure(ctx, h.logger, status, body, err)
-	// A failed write means that nobody is listening anymore.
-	_ = stream.send("error", body)
 }

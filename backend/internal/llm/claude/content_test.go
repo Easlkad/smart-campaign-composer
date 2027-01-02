@@ -117,3 +117,20 @@ func TestWriteContentReportsHowTheStreamEnded(t *testing.T) {
 		})
 	}
 }
+
+func TestOnlyTextsWithInstructionsLearnAboutThem(t *testing.T) {
+	request := compose.ContentRequest{Brief: "brief", Language: "tr"}
+	for _, instructions := range [][]compose.WrittenInstruction{nil, {{Text: "Kısalt", Channels: []compose.Channel{compose.SMS}}}} {
+		model, sent := newStreamingModel(t, "end_turn")
+		request.Instructions = instructions
+		if err := model.WriteContent(t.Context(), request, func(string) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		wanted := instructions != nil
+		for _, part := range []string{"wishes that the marketer had", `\"instructions\":[{\"text\":\"Kısalt\",\"channels\":[\"sms\"]}]`} {
+			if strings.Contains(string(*sent), part) != wanted {
+				t.Errorf("with instructions %t: %s is in the request: %t", wanted, part, !wanted)
+			}
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package mock
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"regexp"
@@ -19,23 +20,21 @@ var asksForPasswords = regexp.MustCompile(`(?i)şifre(ni|nizi|lerini) (gir|yaz|g
 // WriteContent fills a fixed text with the discount of the brief. It does not
 // say anything about the customers, so it fits every rule.
 func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest, onPiece func(string) error) error {
-	write := writeEnglish
-	if request.Language == "tr" {
-		write = writeTurkish
-	}
+	var angle content.Angle
 	if request.Alternative != nil {
-		write = func(discount string) content.Content {
-			return writeAngle(request.Alternative.Angle, request.Language, discount)
-		}
+		angle = request.Alternative.Angle
 	}
-	answer, err := json.Marshal(write(findDiscount(request.Brief)))
+	answer, err := json.Marshal(write(request.Language, angle, findLastDiscount(request.Brief, request.Instructions)))
 	if asksForPasswords.MatchString(request.Brief) {
 		answer = []byte(`{"declined":"fraud","sms":"","email_subject":"","email_body":""}`)
 	}
 	if err != nil {
 		return err
 	}
+	return m.stream(ctx, answer, onPiece)
+}
 
+func (m Model) stream(ctx context.Context, answer []byte, onPiece func(string) error) error {
 	for piece := range slices.Chunk([]rune(string(answer)), pieceLength) {
 		if err := wait(ctx, m.PieceDelay); err != nil {
 			return err
@@ -47,39 +46,13 @@ func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest,
 	return nil
 }
 
-func writeTurkish(discount string) content.Content {
-	offer := turkishOffer(discount)
-	return content.Content{
-		SMS:          "Merhaba {{first_name}}, " + offer + " seni bekliyor! Kaçırmadan göz at.",
-		EmailSubject: "{{first_name}}, " + offer + " seni bekliyor",
-		EmailBody: "Merhaba {{first_name}},\n\nSeni yeniden aramızda görmek isteriz: " + offer +
-			" seni bekliyor.\n\nSevgiler",
+// findLastDiscount lets a later instruction change the discount of the brief.
+func findLastDiscount(brief string, instructions []compose.WrittenInstruction) string {
+	last := findDiscount(brief)
+	for _, instruction := range instructions {
+		last = cmp.Or(findDiscount(instruction.Text), last)
 	}
-}
-
-// writeEnglish also serves the languages that the mock does not know.
-func writeEnglish(discount string) content.Content {
-	offer := englishOffer(discount)
-	return content.Content{
-		SMS:          "Hi {{first_name}}, " + offer + " is waiting for you! Take a look.",
-		EmailSubject: "{{first_name}}, " + offer + " is waiting for you",
-		EmailBody: "Hi {{first_name}},\n\nWe would love to see you again: " + offer +
-			" is waiting for you.\n\nBest wishes",
-	}
-}
-
-func turkishOffer(discount string) string {
-	if discount == "" {
-		return "sana özel fırsatlar"
-	}
-	return "%" + discount + " indirim"
-}
-
-func englishOffer(discount string) string {
-	if discount == "" {
-		return "a special offer"
-	}
-	return discount + "% off"
+	return last
 }
 
 func wait(ctx context.Context, delay time.Duration) error {

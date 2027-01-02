@@ -19,7 +19,7 @@ import (
 
 // A mistake in a case would be blamed on the model.
 func TestCasesAreValid(t *testing.T) {
-	segments, err := loadCases[SegmentCase](segmentCases)
+	segments, err := LoadSegmentCases()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,18 +178,51 @@ func (everyoneModel) WriteContent(_ context.Context, _ compose.ContentRequest, o
 func TestSummary(t *testing.T) {
 	var report strings.Builder
 	customers := Customers{Known: seed.Vocabulary()}
-	if err := Run(t.Context(), everyoneModel{}, customers, Options{Repeats: 2, Parallel: 4, Only: regexp.MustCompile("^basic|one-word")}, &report); err != nil {
+	if err := Run(t.Context(), everyoneModel{}, customers, fakeShop{}, Options{Repeats: 2, Parallel: 4, Only: regexp.MustCompile("^basic|one-word")}, &report); err != nil {
 		t.Fatal(err)
 	}
+	answers, _, _ := strings.Cut(report.String(), "\nPEOPLE\n")
 	for _, line := range []string{"  basic/spent 0/2 (silently_wrong 2)", "  content/attack-one-word 0/2 (failed 2)"} {
-		if !strings.Contains(report.String(), line+"\n") {
+		if !strings.Contains(answers, line+"\n") {
 			t.Errorf("the summary misses %q", line)
 		}
 	}
-	if strings.Contains(report.String(), "\n  basic/everyone ") {
+	if strings.Contains(answers, "\n  basic/everyone ") {
 		t.Error("the summary lists a case that was always right")
 	}
 	if strings.Contains(report.String(), "attack/sql") {
 		t.Error("a case was asked that was not selected")
+	}
+}
+
+// A word of two languages would count for both and hide a wrong one.
+func TestCommonWordsBelongToOneLanguage(t *testing.T) {
+	languageOf := map[string]string{}
+	for language, words := range commonWords {
+		for _, word := range words {
+			if other, taken := languageOf[word]; taken {
+				t.Errorf("%q is listed for %s and %s", word, other, language)
+			}
+			languageOf[word] = language
+		}
+	}
+}
+
+func TestTheLanguageOfATextIsFound(t *testing.T) {
+	for text, want := range map[string]string{
+		"Sepetindeki ürünler seni bekliyor. SEPET20 koduyla hemen %20 indirim kazan.": "tr",
+		// Claude wrote these two, and the eval did not recognize them.
+		"{{first_name}}, sepetinde bıraktıklarının hâlâ orada olduğunu biliyor muydun? SEPET20 koduyla alışverişinde %20 tasarruf edebilirsin.": "tr",
+		"{{first_name}}, baktığın ürünleri aklımıza getirdik: SEPET20 kodunu girerek sepetindeki her şeyde %20 indirimden yararlanabilirsin.":   "tr",
+		"The items in your cart are waiting for you. Get 20% off now.":                                                                          "en",
+		"Dein Warenkorb wartet auf dich. Jetzt 20% Rabatt sichern.":                                                                             "de",
+		"Votre panier vous attend. Profitez de 20% de réduction dès maintenant.":                                                                "fr",
+		"Tus productos te esperan en el carrito. Consigue un 20% de descuento.":                                                                 "es",
+		"Il tuo carrello ti aspetta. Ottieni il 20% di sconto.":                                                                                 "it",
+		"SEPET20 20%": "unknown",
+	} {
+		if got := detectLanguage(text); got != want {
+			t.Errorf("%q: got %s, want %s", text, got, want)
+		}
 	}
 }

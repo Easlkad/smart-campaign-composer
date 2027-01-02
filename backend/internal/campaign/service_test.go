@@ -16,6 +16,7 @@ import (
 
 // fakeStore holds one campaign and counts the changes.
 type fakeStore struct {
+	proposal  *StoredProposal
 	saved     Campaign
 	changes   int
 	revisions map[int]Snapshot
@@ -27,7 +28,11 @@ func (s *fakeStore) Create(_ context.Context, _ account.UserID, origin Origin, d
 	return Campaign{Origin: origin, Draft: draft, Version: 1}, nil
 }
 
-func (s *fakeStore) Get(context.Context, string) (Campaign, error) { return s.saved, nil }
+// Get fills in the languages like the real store.
+func (s *fakeStore) Get(context.Context, string) (Campaign, error) {
+	s.saved.FillMissing(s.saved.Language)
+	return s.saved, nil
+}
 
 func (*fakeStore) Decline(context.Context, string, account.UserID, compose.DeclineReason) error {
 	return nil
@@ -39,9 +44,17 @@ func (*fakeStore) History(context.Context, string, HistoryRequest, int) (History
 
 func (s *fakeStore) Revision(_ context.Context, _ string, version int) (Revision, error) {
 	if old, ok := s.revisions[version]; ok {
+		old.FillMissing(s.saved.Language)
 		return Revision{Version: version, Snapshot: old}, nil
 	}
 	return Revision{}, ErrRevisionNotFound
+}
+
+func (s *fakeStore) Proposal(context.Context, string, string) (StoredProposal, error) {
+	if s.proposal == nil {
+		return StoredProposal{}, ErrProposalNotFound
+	}
+	return *s.proposal, nil
 }
 
 func (*fakeStore) Stop(context.Context, string, account.UserID) (Campaign, error) {
@@ -106,7 +119,7 @@ var (
 func TestDraftsMayHaveProblemsInTheirContent(t *testing.T) {
 	store := &fakeStore{}
 
-	got, err := NewService(store, fakeAudience{}, nil).Create(t.Context(), "someone", Origin{Brief: " brief ", Language: "tr"}, Draft{Texts: []Text{{Language: "en", Variant: content.A}}})
+	got, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).Create(t.Context(), "someone", Origin{Brief: " brief ", Language: "tr"}, Draft{Texts: []Text{{Language: "en", Variant: content.A}}})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -117,7 +130,7 @@ func TestDraftsMayHaveProblemsInTheirContent(t *testing.T) {
 
 func TestInvalidDraftsAreNotSaved(t *testing.T) {
 	store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}}}
-	service := NewService(store, fakeAudience{}, nil)
+	service := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"})
 	var invalidRule *validation.Error
 
 	if _, err := service.Create(t.Context(), "someone", Origin{Brief: " ", Language: "tr"}, Draft{}); !errors.Is(err, compose.ErrInvalidBrief) {
@@ -170,7 +183,7 @@ func TestEditingTheRuleUnchecksItsGaps(t *testing.T) {
 		"the rule":       {shorter, segment.Unchecked},
 	} {
 		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr", Unsupported: []segment.Gap{gap}}, Draft: Draft{Rule: ankara()}}}
-		got, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", "", 1, KnownRequest{}, Draft{Rule: tt.rule, Texts: validTexts})
+		got, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).Update(t.Context(), "id", "", 1, KnownRequest{}, Draft{Rule: tt.rule, Texts: validTexts})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -215,7 +228,7 @@ func TestApprove(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.saved.Language, tt.saved.CreatedBy = "tr", bySomeone
 			store := &fakeStore{saved: tt.saved}
-			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", someone, Approval{Version: 3, GapsAccepted: tt.gapsAccepted, EveryoneAccepted: true})
+			_, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).Approve(t.Context(), "id", someone, Approval{Version: 3, GapsAccepted: tt.gapsAccepted, EveryoneAccepted: true})
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("got error %v, want %v", err, tt.wantErr)
 			}
@@ -230,7 +243,7 @@ func TestADeclinedCampaignIsNeverApproved(t *testing.T) {
 	store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}, Version: 1, Declined: "fraud"}}
 	everythingAccepted := Approval{Version: 1, GapsAccepted: true, EveryoneAccepted: true, FallbacksAccepted: []string{"en"}}
 
-	_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", someone, everythingAccepted)
+	_, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).Approve(t.Context(), "id", someone, everythingAccepted)
 	var declined *compose.DeclinedError
 	if !errors.As(err, &declined) || declined.Reason != "fraud" {
 		t.Errorf("got error %v, want the reason", err)
@@ -262,7 +275,7 @@ func TestANameOutsideTheAudienceDoesNotStopAnApproval(t *testing.T) {
 		want error
 	}{{"ankara", ankara, nil}, {"everybody", segment.Rule{}, ErrInvalidContent}} {
 		store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Draft: Draft{Rule: tt.rule, Texts: texts}}}
-		_, err := NewService(store, farAwayName{}, nil).Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true})
+		_, err := NewService(store, farAwayName{}, nil, content.Languages{"tr", "en"}).Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true})
 		if !errors.Is(err, tt.want) {
 			t.Errorf("%s: got error %v, want %v", tt.name, err, tt.want)
 		}
@@ -283,7 +296,7 @@ func TestOnlyRequestedWorkOfOthersIsApproved(t *testing.T) {
 		{"requested", &Person{Username: "another"}, requested, nil},
 	} {
 		store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: tt.creator, ApprovalRequest: tt.request, Draft: Draft{Texts: validTexts}}}
-		_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true})
+		_, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true})
 		if !errors.Is(err, tt.want) || (store.changes == 1) != (tt.want == nil) {
 			t.Errorf("%s: got error %v and %d changes, want %v", tt.name, err, store.changes, tt.want)
 		}
@@ -309,7 +322,7 @@ func TestOnlyReadyCampaignsWaitForApproval(t *testing.T) {
 		"outdated text": {Campaign{Version: 1, Draft: Draft{Texts: outdated}}, func(err error) bool { return errors.As(err, &old) }},
 	} {
 		store := &fakeStore{saved: tt.saved}
-		_, err := NewService(store, fakeAudience{}, nil).RequestApproval(t.Context(), "id", "someone", 1)
+		_, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).RequestApproval(t.Context(), "id", "someone", 1)
 		if !tt.check(err) || (store.changes == 1) != (err == nil) {
 			t.Errorf("%s: got error %v and %d changes", name, err, store.changes)
 		}
@@ -334,7 +347,7 @@ func TestSavingTheSameDraftChangesNothing(t *testing.T) {
 		{"a test", Draft{AngleB: content.Benefit, Texts: []Text{validTexts[0], english}}, 1},
 	} {
 		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: []Text{validTexts[0], english}}}}
-		if _, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", "", 1, KnownRequest{}, tt.draft); err != nil {
+		if _, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).Update(t.Context(), "id", "", 1, KnownRequest{}, tt.draft); err != nil {
 			t.Errorf("%s: %v", tt.name, err)
 		}
 		if store.changes != tt.changes {

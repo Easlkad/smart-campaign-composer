@@ -39,8 +39,10 @@ func TestRestoringChecksTheOldDraftAgain(t *testing.T) {
 		"a city that is gone":  {now, Snapshot{Draft: Draft{Rule: inCity("Atlantis"), Texts: validTexts}}, 7, 3, isInvalid, 0},
 		"a language not known": {now, Snapshot{Draft: Draft{Texts: []Text{{Language: "xx", Variant: content.A}}}}, 7, 3, is(ErrInvalidContent), 0},
 	} {
+		tt.saved.FillMissing("tr")
+		tt.old.FillMissing("tr")
 		store := &fakeStore{saved: tt.saved, revisions: map[int]Snapshot{3: tt.old}}
-		_, err := NewService(store, fakeAudience{}, nil).Restore(t.Context(), "id", "ada", Restoration{Version: tt.version, From: tt.from, Request: KnownRequest{At: &seen}})
+		_, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).Restore(t.Context(), "id", "ada", Restoration{Version: tt.version, From: tt.from, Request: KnownRequest{At: &seen}})
 		if !tt.check(err) || store.changes != tt.changes {
 			t.Errorf("%s: got error %v and %d changes", name, err, store.changes)
 		}
@@ -53,7 +55,7 @@ func TestRestoringChecksTheOldDraftAgain(t *testing.T) {
 func TestAnEditNamesTheRequestThatItMayEnd(t *testing.T) {
 	seen := KnownRequest{At: new(time.Now())}
 	store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}}}
-	if _, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", "ada", 1, seen, Draft{Texts: validTexts}); err != nil || store.lastEdit.KnownRequest != seen {
+	if _, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).Update(t.Context(), "id", "ada", 1, seen, Draft{Texts: validTexts}); err != nil || store.lastEdit.KnownRequest != seen {
 		t.Errorf("got %+v, error %v", store.lastEdit.KnownRequest, err)
 	}
 }
@@ -66,7 +68,7 @@ func TestARestoredTextIsStillOutdated(t *testing.T) {
 		saved:     Campaign{Version: 2, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}},
 		revisions: map[int]Snapshot{1: {Draft: Draft{Rule: inCity("Ankara"), Texts: texts}}},
 	}
-	service := NewService(store, fakeAudience{}, nil)
+	service := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"})
 	if _, err := service.Restore(t.Context(), "id", "ada", Restoration{Version: 2, From: 1}); err != nil {
 		t.Fatal(err)
 	}
