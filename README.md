@@ -94,6 +94,8 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **Giriş ve yetki:** Pazarlamacı yazar ve onaya gönderir, yalnızca onaylayıcı onaylar; durdurmayı ikisi de yapabilir. Onaylayıcı kendi kampanyasını doğrudan, başkasınınkini ancak onaya gönderilmişse onaylar. Oluşturan, onaya gönderen, onaylayan ve durduran kişi kampanyada görünür. Oturum 1 saat kullanılmazsa, her durumda 12 saat sonra biter; aynı kişi yeniden girerse sayfadaki kaydedilmemiş iş durur. Uçlar ve hatalar: [docs/api/auth.md](docs/api/auth.md), kararlar: [#48, #50, #51](DECISIONS.md).
 
+**Kampanya listesi:** Açılışta kampanyalar durumlarına göre gruplanır. Brief'te arama, durum, oluşturan ve tarih filtreleri ile "Bütün kampanyalar" sayfalı düz bir liste açar. Seçimler adreste durur, bu yüzden geri tuşu, yenileme ve paylaşılan link aynı listeyi açar. Uçlar: [docs/api/campaign-list.md](docs/api/campaign-list.md), kararlar: [#53, #54](DECISIONS.md).
+
 - **Kullanıcı eklemek:** `docker compose run --rm --build user add ayse approver Ayşe Yılmaz` parolayı bir kez gösterir. Tekrarlamak yeni parola verir ve açık oturumları kapatır. Kapatmak: `user disable ayse`.
 - **Demo dışında:** `.env` içinde `DEMO_USERS=false` demo hesaplarını kapatır, HTTPS arkasında `SECURE_COOKIES=true` gerekir.
 
@@ -169,6 +171,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Zamanlanmış kampanyanın saati onaydan sonra değiştirilemez; kampanya iptal edilip yenisi açılır.
 - Zamanlanmış kampanyanın alıcıları onayda belirlenir. Başlama saatine kadar kitleye yeni girenler mesaj almaz.
 - Durdurulan kampanya yeniden başlatılamaz. Aynı kitleye yeni kampanya açılırsa, mesajı almış olanlara tekrar gider.
-- Kampanya listesi en yeni 50 kaydı ve en uzun süredir onay bekleyen 50 kaydı gösterir; arama ve sayfalama yok.
+- Gruplu kampanya listesi en yeni 50 kaydı ve en uzun süredir onay bekleyen 50 kaydı gösterir; kalanlar arama veya "Bütün kampanyalar" ile bulunur. Sıralama yalnızca oluşturma tarihine göredir ve 1.000'den fazla sonuçta kesin toplam yazılmaz ([#53](DECISIONS.md)).
+- Arayüz klavye, büyük yazı ve yüksek karşıtlıkla denendi, ama gerçek bir ekran okuyucuyla (NVDA, VoiceOver gibi) denenmedi ([#54](DECISIONS.md)).
 - Yeni sürüme geçerken önce eski worker'lar kapatılmalıdır: eski bir worker, biten bir kampanya sonradan değişirse listede saklanan sayıyı silmez ([#47](DECISIONS.md)).
 - Yazarken gösterilen metin uzunluğu bütün müşterilere göre hesaplanır, kitle için biraz fazla olabilir. Onayı yalnızca kitlenin kendi uzunluğu engeller ([#46](DECISIONS.md)).

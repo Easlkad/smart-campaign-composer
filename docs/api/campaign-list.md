@@ -26,7 +26,7 @@ Listenin iki görünümü var:
 | `stopped` | Durduruldu, bekleyen mesaj kalmadı |
 
 - Bekleyen mesaj, satırdaki `waiting` ile aynı şeydir; henüz hazırlanmamış parçaları da sayar.
-- Bugün bu kural arayüzde (`web/src/campaign/summary.ts`, `stateOf`). Backend verince oradan silinir.
+- Kural yalnızca backend'dedir; arayüz `state` alanını olduğu gibi gösterir.
 - `state` ile aşağıdaki `status` filtresi aynı kuraldan çıkmalıdır. Yoksa "Tamamlandı" filtresinde "Gönderiliyor" yazan bir satır görünür.
 
 ## Aramak ve filtrelemek

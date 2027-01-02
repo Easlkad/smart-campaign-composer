@@ -371,7 +371,7 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 
 **Liste:** En yeni 50 kampanya, durumu ve gönderilen mesaj sayısı. Gönderilen kampanya varken 5 saniyede bir yenilenir, sonra durur. Kampanya ekranındaki gibi SSE kullanmadık: listede saniyelik kesinlik gerekmez.
 
-**Sınır:** Süren kampanyaların sayıları her istekte mesajlardan sayılır; 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19). Bitenlerin sayıları sonradan saklanmaya başladı (#47). Sayfalama ve arama yok. Giriş yapan herkes bütün kampanyaları görür (#48).
+**Sınır:** Süren kampanyaların sayıları her istekte mesajlardan sayılır; 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19). Bitenlerin sayıları sonradan saklanmaya başladı (#47), arama ve sayfalama eklendi (#53, #54). Giriş yapan herkes bütün kampanyaları görür (#48).
 
 **Örnek brief'ler:** Boş brief kutusunun altında 4 örnek durur. Tıklamak yalnızca metni yazar; göndermek Claude çağrısı harcadığı için kullanıcıya kalır. Örnekler backend'dedir ve `/info` ile gelir. Böylece bir test, her birinin mock ile beklenen kuralı verdiğini denetler. Arayüzde dursalardı mock'un kalıpları değişince sessizce bozulabilirlerdi.
 
@@ -1151,3 +1151,32 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Uzun süren bir onay sırasında migration kilidi alamayıp durabilir, tekrar çalıştırmak gerekir.
 - 1.000'den fazla kampanyada geçen ama hepsi çok eski olan bir kelime, Postgres'in seçtiği yola göre 7 veya 315 ms sürer. Seyrek olduğu için böyle bırakıldı; çözümü yaygın kelimeleri yavaşlatırdı. Bütün sınırlar: [ölçüm](docs/performance/README.md#aramanın-sınırları).
 - Sıralama yalnızca en yeni ve en eski. Başka bir sıralama kendi index'ini ve cursor değerini ister.
+
+## 54. Liste ekranı: açılışta gruplar, aramada sayfalı düz liste
+
+**Sorun:** Gruplar "şimdi ne yapmalıyım?" sorusunu cevaplar, ama eski bir kampanyayı bulmaya yaramaz. Filtrelenmiş sonuçları gruplara bölmek de sıralamayı ve sayfalamayı anlamsızlaştırırdı.
+
+**Karar:**
+- **İki görünüm:** Liste gruplarla açılır. Arama, filtre, sıralama veya "Bütün kampanyalar" düz ve sayfalı listeye geçirir.
+- **Adres:** Filtreler ve sayfa adreste durur. Yazılan arama 300 ms duraklayınca uygulanır ve uzadıkça geçmişte yeni adım açmaz, böylece geri tuşu harf harf geri gitmez.
+- **Hızlı değişiklik:** Yeni istek eskisini iptal eder. Yeni sonuç gelene kadar eski satırlar soluk kalır; yeni filtre hata verirse gizlenir, çünkü o filtreye ait değildirler.
+- **Kaybolan sayfa:** Adresteki cursor bozuksa veya orada artık kampanya yoksa ilk sayfa açılır.
+- **Geri dönüş:** Kaydırma konumunu tarayıcı yerine uygulama hatırlar, çünkü tarayıcı liste gelmeden kaydırmayı deneyip bırakıyordu. Odak da açılan kampanyanın satırına döner. Kişi bu arada bir tuşa basar veya kaydırırsa dokunulmaz.
+- **Odak:** Ekran değişince başlığa gider. Otomatik yenileme onu taşımaz; odaktaki satır başka gruba geçerse odak onunla gider, tamamen kaybolursa başlığa geçer.
+- **nginx:** Arama metni kişi adı içerebilir, bu yüzden log'lara adresin soru işaretinden sonrası yazılmaz.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Her zaman tek düz liste | Onay bekleyenler ve süren kampanyalar öne çıkmaz |
+| Aşağı indikçe yüklenen liste | Adreste durmaz, geri dönünce aynı yer bulunamaz, klavyeyle sonuna ulaşılmaz |
+| Filtreleri `localStorage`'da tutmak | Link paylaşılamaz, geri tuşu çalışmaz, ortak bilgisayarda kalır |
+| `vue-router` | Kaydırma ve sorgu desteği var, ama gecikmeli liste ve satıra dönen odak yine elle yazılırdı (#26) |
+
+**Erişilebilirlik:** Yalnızca klavyeyle kullanım, %200 yazı boyutu, 320 px genişlik, alçak ekran ve sistemin yüksek karşıtlık modu tarayıcıda denendi.
+
+**Sınırlar:**
+- Gerçek bir ekran okuyucuyla denenmedi.
+- Toplam sayfa sayısı ve belli bir sayfaya gitme yok, yalnızca önceki ve sonraki.
+- `/campaigns/search` adresinin nginx hata log'u yalnızca çok ağır hataları yazar, çünkü o log adresin tamamını gösterir. Başarısız istekler erişim log'unda durur.
