@@ -13,7 +13,7 @@ let answer: CampaignSummary[] | undefined
 const scope = { stop: () => {} }
 
 function summary(waiting: number): CampaignSummary {
-  return { id: '1', brief: 'x', created_at: '', created_by: null, approval_requested_at: null, approval_requested_by: null, approved_at: '2026-01-01', scheduled_at: null, stopped_at: null, declined: '', started: true, messages: 3, waiting, sent: 3 - waiting }
+  return { id: '1', state: waiting > 0 ? 'sending' : 'finished', brief: 'x', created_at: '', created_by: null, approval_requested_at: null, approval_requested_by: null, approved_at: '2026-01-01', scheduled_at: null, stopped_at: null, declined: '', started: true, messages: 3, waiting, sent: 3 - waiting }
 }
 
 function openList() {
@@ -64,7 +64,7 @@ test('the list follows a campaign until it is sent, and then looks for news rare
 })
 
 test('a scheduled campaign is asked for rarely, until its start is near', async () => {
-  answer = [{ ...summary(3), started: false, scheduled_at: new Date(70_000).toISOString() }]
+  answer = [{ ...summary(3), state: 'scheduled', started: false, scheduled_at: new Date(70_000).toISOString() }]
   openList()
   await settle()
   mock.timers.tick(59_999)
@@ -147,7 +147,7 @@ function serveByHand() {
 }
 
 function pageOf(id: string, total = 1) {
-  return { campaigns: [{ ...summary(0), id }], total, previous_cursor: null, next_cursor: null }
+  return { campaigns: [{ ...summary(0), id }], total, total_is_minimum: false, previous_cursor: null, next_cursor: null }
 }
 
 test('only the last of several quick changes counts', async () => {

@@ -3,7 +3,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { listCampaigns, searchCampaigns, type CampaignPage } from '../api/campaigns.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import { ApiError, onRequestsResumed } from '../api/http.ts'
-import { stateOf, type CampaignSummary } from './summary.ts'
+import type { CampaignSummary } from './summary.ts'
 
 const refreshDelayMs = 5000
 /** How often the list is looked at while nothing is sent, because somebody may ask for an approval. */
@@ -111,7 +111,7 @@ function isAboutCursor(reason: unknown): boolean {
 function findDelay(campaigns: CampaignSummary[]): number {
   const waiting = campaigns.filter((campaign) => campaign.waiting > 0)
   if (waiting.length === 0) return longestDelayMs
-  if (waiting.some((campaign) => stateOf(campaign) !== 'scheduled')) return refreshDelayMs
+  if (waiting.some((campaign) => campaign.state !== 'scheduled')) return refreshDelayMs
   const nextStart = Math.min(...waiting.map((campaign) => Date.parse(campaign.scheduled_at!)))
   return Math.min(Math.max(nextStart - Date.now(), refreshDelayMs), longestDelayMs)
 }

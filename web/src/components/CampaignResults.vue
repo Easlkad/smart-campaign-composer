@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { nextTick, useTemplateRef } from 'vue'
 
 import type { CampaignPage } from '../api/campaigns.ts'
-import { formatNumber } from '../format.ts'
+import { describeTotal } from '../campaign/summary.ts'
 import AppLink from './AppLink.vue'
 import CampaignTable from './CampaignTable.vue'
 
@@ -23,7 +23,7 @@ async function turn(cursor: string | null) {
 
 <template>
   <div ref="top">
-    <CampaignTable :title="`${formatNumber(page.total)} kampanya`" :campaigns="page.campaigns" />
+    <CampaignTable :title="describeTotal(page)" :campaigns="page.campaigns" />
     <div class="footer">
       <nav v-if="page.previous_cursor || page.next_cursor" class="pages" aria-label="Sayfalar">
         <button class="secondary" type="button" :disabled="busy || !page.previous_cursor" @click="turn(page.previous_cursor)">

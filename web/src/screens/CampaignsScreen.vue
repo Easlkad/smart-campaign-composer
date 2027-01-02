@@ -3,6 +3,7 @@ import { computed, useTemplateRef } from 'vue'
 
 import { readQuery, turnPage, writeFilters } from '../campaign/filters.ts'
 import { groupCampaigns } from '../campaign/groups.ts'
+import { describeTotal } from '../campaign/summary.ts'
 import { useCampaignFilters } from '../campaign/useCampaignFilters.ts'
 import { useCampaignList } from '../campaign/useCampaignList.ts'
 import { useCreators } from '../campaign/useCreators.ts'
@@ -12,7 +13,6 @@ import CampaignFilterBar from '../components/CampaignFilterBar.vue'
 import CampaignResults from '../components/CampaignResults.vue'
 import CampaignTable from '../components/CampaignTable.vue'
 import PageHeader from '../components/PageHeader.vue'
-import { formatNumber } from '../format.ts'
 import { pushRoute, replaceRoute } from '../navigation/navigation.ts'
 import { campaignsRoute } from '../navigation/routes.ts'
 import { useKeptFocus } from '../navigation/useKeptFocus.ts'
@@ -34,7 +34,7 @@ const { shown, error, loading, retry } = useCampaignList(
 /** Read aloud, and on the screen only as long as there is nothing else to see. */
 const status = computed(() => {
   if (loading.value) return 'Kampanyalar yükleniyor…'
-  if (shown.value?.page) return `${formatNumber(shown.value.page.total)} kampanya bulundu`
+  if (shown.value?.page) return `${describeTotal(shown.value.page)} bulundu`
   return shown.value?.campaigns.length ? 'Kampanyalar gruplar hâlinde gösteriliyor' : ''
 })
 const groups = computed(() => groupCampaigns(shown.value?.campaigns ?? []))

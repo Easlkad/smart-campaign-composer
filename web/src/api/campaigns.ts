@@ -19,8 +19,9 @@ export async function listCampaigns(signal: AbortSignal): Promise<CampaignSummar
 /** One page of everything that the query finds, see docs/api/campaign-list.md. */
 export interface CampaignPage {
   campaigns: CampaignSummary[]
-  /** On all pages. */
+  /** On all pages, but not counted beyond some number. */
   total: number
+  total_is_minimum: boolean
   /** Null where there is nothing more. */
   previous_cursor: string | null
   next_cursor: string | null
