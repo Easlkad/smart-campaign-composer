@@ -3,12 +3,12 @@ import { afterEach, mock, test } from 'node:test'
 import { effectScope, nextTick, ref } from 'vue'
 
 import type { Revision } from './history.ts'
-import { createRevisions, useComparison } from './useRevisions.ts'
+import { createRevisions, useRevisions } from './useRevisions.ts'
 
 afterEach(() => mock.restoreAll())
 
 function revision(version: number): Revision {
-  return { version, at: '', by: null, rule: { conditions: [] }, texts: [], angle_b: version > 1 ? 'urgency' : '' }
+  return { version, at: '', by: null, rule: { conditions: [] }, texts: [], angle_b: '' }
 }
 
 async function settle() {
@@ -31,12 +31,12 @@ test('a version is loaded once, but again after a failure', async () => {
   assert.equal(requests, 2)
 })
 
-test('the comparison follows the versions, and a late answer does not replace a newer one', async () => {
+test('the page follows the versions, and a late answer does not replace a newer one', async () => {
   const answers = new Map<number, (revision: Revision) => void>()
   const load = (version: number) => new Promise<Revision>((resolve) => answers.set(version, resolve))
   const after = ref(2)
   const scope = effectScope()
-  const { revisions, comparison } = scope.run(() => useComparison(load, () => [1, after.value]))!
+  const { revisions } = scope.run(() => useRevisions(load, () => [1, after.value]))!
   const answerFirst = answers.get(1)!
   after.value = 3
   await settle()
@@ -47,6 +47,5 @@ test('the comparison follows the versions, and a late answer does not replace a 
   answers.get(2)!(revision(2))
   await settle()
   assert.deepEqual(revisions.value?.map(({ version }) => version), [1, 3])
-  assert.deepEqual(comparison.value?.differences.map(({ name }) => name), ['B metninin yaklaşımı'])
   scope.stop()
 })

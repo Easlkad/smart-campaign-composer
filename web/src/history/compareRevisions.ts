@@ -36,6 +36,11 @@ export function compareRevisions(before: Draft, after: Draft): RevisionCompariso
   return comparison
 }
 
+/** Lists everything that a version has, in the words of the comparison. */
+export function describeRevision(revision: Draft): { name: string; text: string }[] {
+  return listParts(revision, revision).flatMap(([name, text]) => (text === undefined ? [] : { name, text }))
+}
+
 function listParts(before: Draft, after: Draft): Part[] {
   const testing = before.angle_b !== '' || after.angle_b !== ''
   return [

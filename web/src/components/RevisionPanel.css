@@ -1,0 +1,15 @@
+.panel {
+  padding: var(--space-3) var(--page-gutter) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-sidebar);
+}
+
+.panel:focus-visible {
+  outline-offset: -2px;
+}
+
+.failure {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}

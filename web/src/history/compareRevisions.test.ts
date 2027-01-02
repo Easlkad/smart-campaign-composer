@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type { Draft } from '../campaign/campaign.ts'
 import type { Text } from '../content/content.ts'
 import type { Variant } from '../content/variants.ts'
-import { compareRevisions } from './compareRevisions.ts'
+import { compareRevisions, describeRevision } from './compareRevisions.ts'
 
 function text(language: string, variant: Variant, sms: string): Text {
   return { language, variant, sms, email_subject: 'Konu', email_body: 'Metin', written_for: null, edited: false, recheck: false }
@@ -40,4 +40,13 @@ test('nothing that a person sees is different', () => {
   assert.deepEqual(names(decomposed), [])
   const spelled = (sms: string): Draft => ({ ...before, texts: [text('tr', 'a', sms)] })
   assert.deepEqual(names(spelled('ş'.normalize('NFD')), spelled('ş')), [])
+})
+
+test('a single version is described with the same words', () => {
+  assert.deepEqual(describeRevision(before), [
+    { name: 'Hedef kitle', text: 'Şehir: İstanbul' },
+    { name: 'Türkçe, SMS', text: 'Hemen gel' },
+    { name: 'Türkçe, Email konusu', text: 'Konu' },
+    { name: 'Türkçe, Email metni', text: 'Metin' },
+  ])
 })

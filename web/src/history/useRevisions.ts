@@ -1,8 +1,7 @@
-import { computed, shallowRef, watch } from 'vue'
+import { shallowRef, watch } from 'vue'
 
 import { getRevision } from '../api/campaigns.ts'
 import { errorMessage } from '../api/errorMessage.ts'
-import { compareRevisions } from './compareRevisions.ts'
 import type { Revision } from './history.ts'
 
 export type LoadRevision = (version: number) => Promise<Revision>
@@ -20,26 +19,24 @@ export function createRevisions(campaignID: string): LoadRevision {
   }
 }
 
-/** Compares two versions, and others as soon as they are asked for. */
-export function useComparison(load: LoadRevision, versions: () => [before: number, after: number]) {
-  const revisions = shallowRef<[Revision, Revision]>()
+/** Shows some versions, and others as soon as they are asked for. */
+export function useRevisions(load: LoadRevision, versions: () => number[]) {
+  const revisions = shallowRef<Revision[]>()
   const error = shallowRef('')
-  const comparison = computed(() => revisions.value && compareRevisions(...revisions.value))
   let latest = 0
 
-  async function compare() {
+  async function show() {
     const turn = ++latest
     error.value = ''
-    const [before, after] = versions()
     try {
-      const loaded = await Promise.all([load(before), load(after)])
+      const loaded = await Promise.all(versions().map(load))
       if (turn === latest) revisions.value = loaded
     } catch (reason) {
       if (turn === latest) error.value = errorMessage(reason)
     }
   }
 
-  watch(() => versions().join(), compare, { immediate: true })
+  watch(() => versions().join(), show, { immediate: true })
 
-  return { revisions, comparison, error, retry: compare }
+  return { revisions, error, retry: show }
 }
