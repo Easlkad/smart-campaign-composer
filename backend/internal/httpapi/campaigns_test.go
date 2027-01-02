@@ -45,7 +45,10 @@ func (f fakeCampaigns) Creators(context.Context) ([]campaign.Person, error) {
 	return []campaign.Person{{Username: "ada", Name: "Ada"}}, f.err
 }
 
-func (f fakeCampaigns) Update(_ context.Context, id string, _ account.UserID, version int, draft campaign.Draft) (campaign.Campaign, error) {
+func (f fakeCampaigns) Update(_ context.Context, id string, _ account.UserID, version int, known campaign.KnownRequest, draft campaign.Draft) (campaign.Campaign, error) {
+	if version == 1 && known.At == nil {
+		return campaign.Campaign{}, campaign.ErrRequestChanged
+	}
 	return campaign.Campaign{ID: id, Draft: draft, Version: version + 1}, f.err
 }
 
@@ -129,6 +132,8 @@ func TestCampaignEndpoints(t *testing.T) {
 		{"GET", "/campaigns/creators", ``, http.StatusOK, `{"creators":[{"username":"ada","name":"Ada"}]}`},
 		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
+		{"PUT", "/campaigns/7", `{"version":1,` + draft + `}`, http.StatusConflict, "approval_request_changed"},
+		{"PUT", "/campaigns/7", `{"version":1,"approval_requested_at":"2027-01-02T10:00:00.123456Z",` + draft + `}`, http.StatusOK, `"version":2`},
 		{"POST", "/campaigns/7/approve", `{"version":2}`, http.StatusOK, `"gaps_accepted":false`},
 		{"POST", "/campaigns/7/approve", `{"version":2,"gaps_accepted":true}`, http.StatusOK, `"gaps_accepted":true`},
 		{"POST", "/campaigns/7/approve", `{"version":2,"scheduled_at":"2027-01-02T10:00:00+03:00"}`, http.StatusOK, `"scheduled_at":"2027-01-02T10:00:00+03:00"`},

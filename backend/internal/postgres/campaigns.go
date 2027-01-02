@@ -1,7 +1,6 @@
 package postgres
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -183,15 +182,14 @@ func (c *Campaigns) Update(ctx context.Context, id string, by account.UserID, ed
 	// Postgres checks them again after it has waited for a request.
 	query := `
 		UPDATE campaigns SET rule = $3, unsupported = $4, angle_b = $5, version = version + 1
-		WHERE id = $1 AND version = $2 AND approved_at IS NULL AND (NOT $6 OR ` + requestedAt("campaigns") + ` IS NOT DISTINCT FROM $7)
+		WHERE id = $1 AND version = $2 AND approved_at IS NULL AND ` + requestedAt("campaigns") + ` IS NOT DISTINCT FROM $6
 		RETURNING coalesce(old.approval_requested_version = old.version, false) AND declined = ''`
 
-	known := cmp.Or(edit.KnownRequest, &campaign.KnownRequest{})
 	var updated campaign.Campaign
 	err = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
 		after := edit.After
 		var endedRequest bool
-		err := tx.QueryRow(ctx, query, campaignID, edit.Before.Version, after.Rule, after.Unsupported, after.AngleB, edit.KnownRequest != nil, known.At).Scan(&endedRequest)
+		err := tx.QueryRow(ctx, query, campaignID, edit.Before.Version, after.Rule, after.Unsupported, after.AngleB, edit.KnownRequest.At).Scan(&endedRequest)
 		if err != nil {
 			return err
 		}

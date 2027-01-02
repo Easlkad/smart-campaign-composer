@@ -44,9 +44,17 @@ func TestRestoringChecksTheOldDraftAgain(t *testing.T) {
 		if !tt.check(err) || store.changes != tt.changes {
 			t.Errorf("%s: got error %v and %d changes", name, err, store.changes)
 		}
-		if want := (Edit{Before: tt.saved, After: tt.old, RestoredFrom: 3, KnownRequest: &KnownRequest{At: &seen}}); tt.changes == 1 && !reflect.DeepEqual(store.lastEdit, want) {
+		if want := (Edit{Before: tt.saved, After: tt.old, RestoredFrom: 3, KnownRequest: KnownRequest{At: &seen}}); tt.changes == 1 && !reflect.DeepEqual(store.lastEdit, want) {
 			t.Errorf("%s: got %+v, want %+v", name, store.lastEdit, want)
 		}
+	}
+}
+
+func TestAnEditNamesTheRequestThatItMayEnd(t *testing.T) {
+	seen := KnownRequest{At: new(time.Now())}
+	store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}}}
+	if _, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", "ada", 1, seen, Draft{Texts: validTexts}); err != nil || store.lastEdit.KnownRequest != seen {
+		t.Errorf("got %+v, error %v", store.lastEdit.KnownRequest, err)
 	}
 }
 

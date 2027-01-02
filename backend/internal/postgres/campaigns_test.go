@@ -46,7 +46,7 @@ func updateCampaign(t *testing.T, campaigns *Campaigns, id string, version int, 
 		return campaign.Campaign{}, err
 	}
 	before.Version = version
-	return campaigns.Update(t.Context(), id, testUser, campaign.Edit{Before: before, After: campaign.Snapshot{Draft: draft, Unsupported: unsupported}})
+	return campaigns.Update(t.Context(), id, testUser, campaign.Edit{Before: before, After: campaign.Snapshot{Draft: draft, Unsupported: unsupported}, KnownRequest: campaign.KnownRequest{At: before.RequestedAt}})
 }
 
 func TestCampaignIsReadBackUnchanged(t *testing.T) {

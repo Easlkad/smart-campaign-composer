@@ -81,6 +81,7 @@ Kampanya döndüren bütün uçlarda üç yeni alan var. `GET /campaigns` listes
 İkisi birlikte dolar, birlikte `null` olur.
 
 - **Ne zaman düşer:** Kural, metin veya A/B yaklaşımı değişince (`PUT /campaigns/{id}`) ikisi de `null` olur ve yeniden göndermek gerekir. Hiçbir şeyi değiştirmeyen `PUT` talebi düşürmez, `version`'ı da artırmaz.
+- **Görülmeyen talep düşmez:** `PUT /campaigns/{id}`, kişinin ekranda gördüğü talebin zamanını `approval_requested_at` ile taşır; değer kampanyadan olduğu gibi kopyalanır. Kampanyadaki talep bununla aynı değilse hiçbir şey kaydedilmez ve `409 approval_request_changed` döner. Alan gönderilmezse veya `null` ise "talep görmedim" demektir, yani talep varken kayıt reddedilir. Arayüz kampanyayı yeniden okuyup kişiye sormalıdır.
 - **Tekrar göndermek** bir şey değiştirmez; ilk kişi ve zaman kalır.
 - **Onaydan sonra** alanlar yerinde kalır, kimin istediği görünür.
 - **Kim onaylar:** Onaylayıcı, başkasının kampanyasını ancak onaya gönderilmişse onaylar. Kendi oluşturduğunu doğrudan onaylar. Başkasının kampanyasını düzenlerse talep düşer; kendisi yeniden gönderip onaylayabilir.

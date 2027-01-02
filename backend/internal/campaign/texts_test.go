@@ -108,7 +108,7 @@ func TestInvalidVariantsAreNotSaved(t *testing.T) {
 		"text B is not there": {Draft{Texts: []Text{a}, AngleB: content.Reminder}, true},
 	} {
 		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}}}
-		_, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", "", 1, tt.draft)
+		_, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", "", 1, KnownRequest{}, tt.draft)
 		if tt.valid != (err == nil) || !tt.valid && !errors.Is(err, ErrInvalidContent) {
 			t.Errorf("%s: got error %v", name, err)
 		}
@@ -144,7 +144,7 @@ func TestATextForAnotherAudienceMustBeChecked(t *testing.T) {
 			store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: everyone, Texts: text(tt.saved)}}}
 			service := NewService(store, fakeAudience{}, nil)
 			for _, edit := range tt.edits {
-				if _, err := service.Update(t.Context(), "id", "", 1, edit); err != nil {
+				if _, err := service.Update(t.Context(), "id", "", 1, KnownRequest{}, edit); err != nil {
 					t.Fatalf("update: %v", err)
 				}
 			}
