@@ -18,7 +18,7 @@ Veritabanı şeması ve 5.000 sahte müşteri kendiliğinden hazırlanır. Aray�
 
 | Demo hesabı | Parola | Yapabildiği |
 |---|---|---|
-| `demo-pazarlama` | `demo-pazarlama` | Kampanya yazar, düzenler, durdurur |
+| `demo-pazarlama` | `demo-pazarlama` | Kampanya yazar, düzenler, onaya gönderir, durdurur |
 | `demo-onay` | `demo-onay` | Bunlara ek olarak onaylar |
 
 ```sh
@@ -63,7 +63,7 @@ flowchart LR
 
 1. **Hedef kitle:** Claude, brief'i sabit bir şemaya uyan JSON kurala çevirir. Backend kuralı doğrular ve parametreli SQL'e kendisi dönüştürür; modelin yazdığı hiçbir şey SQL olarak çalışmaz. Çevrilemeyen kısımlar nedeniyle birlikte gösterilir ve açıkça kabul edilmeden kampanya onaylanamaz.
 2. **İçerik:** SMS ve email yazıldıkça ekrana akar (SSE). Uzunluk ve değişkenler hem ekranda hem backend'de denetlenir. Önizlemeyi backend, gönderimde kullandığı kodla üretir.
-3. **Onay:** Alıcılar o anda dondurulur. Her mesajı Postgres'te bir satır olarak worker'lar arka planda yazar; ilk mesajlar çıkarken kalanlar hazırlanır ([#39](DECISIONS.md)). Aynı kampanyayı iki kez onaylamak ikinci bir liste oluşturmaz.
+3. **Onay:** Pazarlamacı kampanyayı onaya gönderir, onaylayıcı onaylar. Sonradan yapılan bir değişiklik talebi düşürür ([#50](DECISIONS.md)). Alıcılar onay anında dondurulur. Her mesajı Postgres'te bir satır olarak worker'lar arka planda yazar; ilk mesajlar çıkarken kalanlar hazırlanır ([#39](DECISIONS.md)). Aynı kampanyayı iki kez onaylamak ikinci bir liste oluşturmaz.
 4. **Gönderim:** Worker'lar satırları `FOR UPDATE SKIP LOCKED` ile paylaşır. İzin ve kural, gönderimden hemen önce tekrar kontrol edilir. Hız limiti Redis'te ortaktır. Geçici hatalar artan beklemeyle yeniden denenir, provider çökerse devre kesici gönderimi durdurur.
 5. **İzleme:** Durum SSE ile saniyede bir yenilenir. Sayım Redis'te paylaşılır, izleyen sayısı veritabanı yükünü artırmaz. Biten bir kampanyanın sayıları saklanır, kampanya listesi yalnızca sürenleri sayar ([#47](DECISIONS.md)).
 
@@ -92,7 +92,7 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **Güvenlik:** Brief'te cep telefonu, kişisel email, TC kimlik no, IBAN veya kart numarası varsa Claude'a gönderilmez. Claude zararlı bir kampanyayı reddederse neden gösterilir ve hiçbir dilde yeni metin kaydedilmez. Kayıtlı bir kampanya reddedilirse kalıcı olarak onaya kapanır.
 
-**Giriş ve yetki:** Pazarlamacı yazar, yalnızca onaylayıcı onaylar; durdurmayı ikisi de yapabilir. Oluşturan, onaylayan ve durduran kişi kampanyada görünür. Oturum 1 saat kullanılmazsa, her durumda 12 saat sonra biter. Uçlar ve hatalar: [docs/api/auth.md](docs/api/auth.md), kararlar: [#48](DECISIONS.md).
+**Giriş ve yetki:** Pazarlamacı yazar ve onaya gönderir, yalnızca onaylayıcı onaylar; durdurmayı ikisi de yapabilir. Onaylayıcı kendi kampanyasını doğrudan, başkasınınkini ancak onaya gönderilmişse onaylar. Oluşturan, onaya gönderen, onaylayan ve durduran kişi kampanyada görünür. Oturum 1 saat kullanılmazsa, her durumda 12 saat sonra biter; aynı kişi yeniden girerse sayfadaki kaydedilmemiş iş durur. Uçlar ve hatalar: [docs/api/auth.md](docs/api/auth.md), kararlar: [#48, #50, #51](DECISIONS.md).
 
 - **Kullanıcı eklemek:** `docker compose run --rm --build user add ayse approver Ayşe Yılmaz` parolayı bir kez gösterir. Tekrarlamak yeni parola verir ve açık oturumları kapatır. Kapatmak: `user disable ayse`.
 - **Demo dışında:** `.env` içinde `DEMO_USERS=false` demo hesaplarını kapatır, HTTPS arkasında `SECURE_COOKIES=true` gerekir.
@@ -157,7 +157,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 
 **Bilinen sınırlar**
 - "Veya" içeren bir kitlede mesaj bazen yalnızca bir gruba uyar: "90 gündür almayan ya da yeni üye olan" kitleye "sizi özledik" yazılabilir. Metni onaydan önce okumak gerekir ([ölçüm](docs/claude-api/rule-shapes.md)).
-- "İzmir'de yaşayan, 3 sipariş veren ya da 2 yıllık üye olan" gibi iki türlü okunabilen bir brief'te Claude sormaz, birini seçer. Bu yüzden ekran iki okumayı kişi sayılarıyla gösterir ve pazarlamacı seçmeden onaylanamaz. Claude "veya"yı tamamen "ve"ye çevirirse bu soru çıkmaz ([#36](DECISIONS.md)).
+- "İzmir'de yaşayan, 3 sipariş veren ya da 2 yıllık üye olan" gibi iki türlü okunabilen bir brief'te Claude sormaz, birini seçer. Bu yüzden ekran iki okumayı kişi sayılarıyla gösterir ve biri seçilmeden kampanya onaylanamaz. Claude "veya"yı tamamen "ve"ye çevirirse bu soru çıkmaz ([#36](DECISIONS.md)).
 - Bir kişi iki ayrı kampanyanın kitlesindeyse iki kampanyadan da mesaj alır. Tekrar koruması kampanya içindedir.
 - Kampanyalar aynı kuyruğu paylaşır; hız paylaşıldığı için büyük bir kampanya sürerken diğerleri daha yavaş gönderilir ([#38](DECISIONS.md)).
 - Provider tekrar anahtarını desteklemiyorsa cevabı kaybolan mesaj yeniden gönderilmez, "belirsiz" sayılır ([#16](DECISIONS.md)).
@@ -165,9 +165,10 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Brief "mesajlar İngilizce olsun" dese de herkes kendi dilindeki metni alır; bu, onayda kabul edilmesi gereken bir uyarı olarak gösterilir. Ana dil elle değiştirilemez.
 - Brief'te kişinin yalnızca adı veya adresi varsa kod bunu tanımaz ve brief Claude'a gider. Elle yazılan metin zararlılık açısından denetlenmez ([#32](DECISIONS.md)).
 - A/B testinde bölünme küçük kitlelerde yarıdan belirgin biçimde kayabilir; tek kişilik kitlede metinlerden birini kimse almaz. Ekran bunu söyler ama onayı engellemez.
+- Onay talebi kampanya düzenlenmeden geri çekilemez. Onaylayıcıya bildirim gitmez, listeye bakması gerekir ([#50](DECISIONS.md)).
 - Zamanlanmış kampanyanın saati onaydan sonra değiştirilemez; kampanya iptal edilip yenisi açılır.
 - Zamanlanmış kampanyanın alıcıları onayda belirlenir. Başlama saatine kadar kitleye yeni girenler mesaj almaz.
 - Durdurulan kampanya yeniden başlatılamaz. Aynı kitleye yeni kampanya açılırsa, mesajı almış olanlara tekrar gider.
-- Kampanya listesi en yeni 50 kaydı gösterir; arama ve sayfalama yok.
+- Kampanya listesi en yeni 50 kaydı ve en uzun süredir onay bekleyen 50 kaydı gösterir; arama ve sayfalama yok.
 - Yeni sürüme geçerken önce eski worker'lar kapatılmalıdır: eski bir worker, biten bir kampanya sonradan değişirse listede saklanan sayıyı silmez ([#47](DECISIONS.md)).
 - Yazarken gösterilen metin uzunluğu bütün müşterilere göre hesaplanır, kitle için biraz fazla olabilir. Onayı yalnızca kitlenin kendi uzunluğu engeller ([#46](DECISIONS.md)).
