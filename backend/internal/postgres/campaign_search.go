@@ -19,11 +19,9 @@ import (
 const (
 	isApproved = `c.approved_at IS NOT NULL AND ` + hasStarted
 	neverBegan = `c.approved_at IS NOT NULL AND NOT ` + hasStarted
-	// isWaiting looks for a single message, and not at all in a campaign that
-	// has its final numbers.
-	isWaiting = `(c.final_messages IS NULL AND (
-		EXISTS (SELECT FROM messages m WHERE m.campaign_id = c.id AND m.status IN ('pending', 'sending'))
-		OR EXISTS (SELECT FROM recipient_parts p WHERE p.campaign_id = c.id AND p.set_aside_at IS NULL)))`
+	// isWaiting does not look at the messages of a campaign that has its final
+	// numbers.
+	isWaiting = `(c.final_messages IS NULL AND ` + isOpen + `)`
 )
 
 // states is the only place that knows when a campaign c is in which state. The
@@ -51,13 +49,20 @@ var stateColumn = func() string {
 	return "CASE" + cases.String() + " END"
 }()
 
+// listSettings are for a transaction that reads states of campaigns. Postgres
+// expects to read everything, and would spend longer on compiling the query than
+// on running it. A plan for any word would not know whether this one is rare. For
+// the sorting see inQueueOrder.
+const listSettings = `SELECT
+	set_config('jit', 'off', true), set_config('plan_cache_mode', 'force_custom_plan', true),
+	set_config('enable_sort', 'off', true), set_config('enable_incremental_sort', 'off', true)`
+
 // Search reads the page and the total from one snapshot, so they fit together.
 func (c *Campaigns) Search(ctx context.Context, search campaign.Search, pageLength, countTo int) (campaign.Page, error) {
 	var page campaign.Page
 	options := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err := pgx.BeginTxFunc(ctx, c.pool, options, func(tx pgx.Tx) error {
-		// A plan for any word would not know whether this one is rare. For jit see List.
-		if _, err := tx.Exec(ctx, `SELECT set_config('plan_cache_mode', 'force_custom_plan', true), set_config('jit', 'off', true)`); err != nil {
+		if _, err := tx.Exec(ctx, listSettings); err != nil {
 			return err
 		}
 		query := newSearchQuery(search)

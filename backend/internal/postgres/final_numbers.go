@@ -9,8 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
-
-	"smart-campaign-composer/internal/delivery"
 )
 
 const (
@@ -20,15 +18,16 @@ const (
 	lockNotAvailable = "55P03"
 )
 
-// isOpen tells whether something can still happen to the campaign without a
-// repair. It reads the start of the queue, so it needs inQueueOrder.
+// isOpen tells whether something can still happen to the campaign c without a
+// repair. It reads the start of the queue. Any other index would lead through
+// all messages that were sent before, so use it with inQueueOrder or listSettings.
 const isOpen = `(
-	(SELECT true FROM recipient_parts WHERE campaign_id = campaign.id AND set_aside_at IS NULL LIMIT 1) IS NOT NULL
-	OR (SELECT true FROM messages WHERE status = 'sending' AND lease_until IS NOT NULL AND campaign_id = campaign.id LIMIT 1) IS NOT NULL
+	(SELECT true FROM recipient_parts WHERE campaign_id = c.id AND set_aside_at IS NULL LIMIT 1) IS NOT NULL
+	OR (SELECT true FROM messages WHERE status = 'sending' AND lease_until IS NOT NULL AND campaign_id = c.id LIMIT 1) IS NOT NULL
 	OR EXISTS (
-		SELECT 1 FROM unnest($1::text[]) AS channels (name)
+		SELECT 1 FROM (VALUES ('sms'), ('email')) AS channels (name)
 		CROSS JOIN LATERAL (
-			SELECT id FROM messages WHERE channel = channels.name AND campaign_id = campaign.id AND status = 'pending'
+			SELECT id FROM messages WHERE channel = channels.name AND campaign_id = c.id AND status = 'pending'
 			ORDER BY (claims = 0), next_attempt_at, id LIMIT 1
 		) AS waiting
 	))`
@@ -57,12 +56,12 @@ func (m *Messages) CountFinished(ctx context.Context) (int, error) {
 
 func (m *Messages) findUncounted(ctx context.Context) ([]pgtype.UUID, error) {
 	const query = `
-		SELECT id FROM campaigns campaign
+		SELECT id FROM campaigns c
 		WHERE approved_at IS NOT NULL AND final_messages IS NULL AND NOT ` + isOpen
 
 	var finished []pgtype.UUID
 	err := inQueueOrder(ctx, m.pool, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, query, delivery.Channels)
+		rows, err := tx.Query(ctx, query)
 		if err != nil {
 			return err
 		}

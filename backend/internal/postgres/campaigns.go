@@ -137,9 +137,7 @@ func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, er
 
 	var summaries []campaign.Summary
 	err := pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
-		// Postgres expects to count everything, and would spend longer on
-		// compiling the query than on running it.
-		if _, err := tx.Exec(ctx, `SELECT set_config('jit', 'off', true)`); err != nil {
+		if _, err := tx.Exec(ctx, listSettings); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, query, limit)

@@ -277,6 +277,24 @@ func TestSearchesReadFewPages(t *testing.T) {
 	}
 }
 
+// The last messages of a campaign must not take longer to find than the first.
+func TestTheStateIsFoundWithoutReadingWhatWasSent(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	id := approveFor(t, pool)
+	execute(t, pool, `
+		SET session_replication_role = replica;
+		INSERT INTO messages (campaign_id, customer_id, channel, language, variant, status, claims, finished_at)
+		SELECT '`+id+`', ('00000000-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, 'sms', 'tr', 'a', 'sent', 1, now() FROM generate_series(1, 20000) n;
+		RESET session_replication_role;
+		-- Those that wait move to the end of the table.
+		UPDATE messages SET claims = claims WHERE status = 'pending'`)
+	execute(t, pool, "VACUUM ANALYZE messages")
+	query := newSearchQuery(campaign.Search{States: []campaign.State{campaign.StateSending}})
+	if pages := countPages(t, pool, query.matchesSQL(10), query.args...); pages > 100 {
+		t.Errorf("reads %d pages", pages)
+	}
+}
+
 func TestTheTextIndexIsUsedOnlyWhereItHelps(t *testing.T) {
 	pool := newTestPool(t)
 	// Any index looks better than reading the table.
