@@ -61,4 +61,5 @@ test('the same words for other texts are another instruction', () => {
 
 test('another choice of languages is a difference of its own', () => {
   assert.deepEqual(names({ ...before, languages: ['tr', 'de'] }), ['Mesaj dilleri: changed'])
+  assert.deepEqual(names({ ...before, languages: ['tr', 'de', 'en'] }, { ...before, languages: ['tr', 'en', 'de'] }), [], 'only the order is different')
 })

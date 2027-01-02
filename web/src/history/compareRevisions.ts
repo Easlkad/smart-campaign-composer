@@ -47,7 +47,7 @@ function listParts(before: Draft, after: Draft): Part[] {
   const testing = before.angle_b !== '' || after.angle_b !== ''
   return [
     ['Hedef kitle', describeRule(before.rule), describeRule(after.rule)],
-    ['Mesaj dilleri', nameLanguages(before), nameLanguages(after)],
+    ['Mesaj dilleri', nameLanguages(before.languages), nameLanguages(alignLanguages(after.languages, before.languages))],
     ['B metninin yaklaşımı', describeAngle(before), describeAngle(after)],
     ...listTexts(before, after).flatMap(({ language, variant }) => {
       const name = nameText(language, variant, testing)
@@ -63,8 +63,13 @@ function listInstructions({ instructions = [] }: Draft, testing: boolean): strin
   return lines.length > 0 ? lines.join('\n') : undefined
 }
 
-function nameLanguages({ languages }: Draft): string {
+function nameLanguages(languages: string[]): string {
   return languages.map(nameLanguage).join(', ')
+}
+
+/** A language that was taken away and chosen again stands last, but the order means nothing. */
+function alignLanguages(languages: string[], before: string[]): string[] {
+  return [...before.filter((language) => languages.includes(language)), ...languages.filter((language) => !before.includes(language))]
 }
 
 function describeAngle({ angle_b }: Draft): string | undefined {
