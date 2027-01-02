@@ -97,7 +97,7 @@ Kampanya döndüren bütün uçlarda üç yeni alan var. `GET /campaigns` listes
 
 ## Oturum
 - **Çerez:** `campaign_session`; `HttpOnly`, `SameSite=Strict`, `Path=/`. JavaScript okuyamaz, okumasına da gerek yok: aynı adresteki `fetch` ve `EventSource` onu kendiliğinden gönderir. `credentials` veya `Authorization` gerekmez, `localStorage`'a bir şey yazılmaz.
-- **Süre:** 1 saat kullanılmazsa, her durumda 12 saat sonra biter. Kişinin yaptığı istekler süreyi uzatır. Açık duran sayfanın kendiliğinden tekrarladıkları uzatmaz: `GET /campaigns` (liste), `/campaigns/{id}/progress` (canlı panel) ve `GET /session`. Arayüzün bunun için bir şey göndermesi gerekmez. Zamanlayıcıyla tekrarlanan başka bir istek eklenirse backend'de de bu gruba alınmalıdır. Uzatma dakikada en fazla bir kez yazılır, yani `expires_at` bir dakikaya kadar erken görünebilir.
+- **Süre:** 1 saat kullanılmazsa, her durumda 12 saat sonra biter. Kişinin yaptığı istekler süreyi uzatır. Açık duran sayfanın kendiliğinden tekrarladıkları uzatmaz: `GET /campaigns` (liste), `/campaigns/search` (arama), `/campaigns/{id}/progress` (canlı panel) ve `GET /session`. Arayüzün bunun için bir şey göndermesi gerekmez. Zamanlayıcıyla tekrarlanan başka bir istek eklenirse backend'de de bu gruba alınmalıdır. Uzatma dakikada en fazla bir kez yazılır, yani `expires_at` bir dakikaya kadar erken görünebilir.
 - **Canlı panel** (`/campaigns/{id}/progress`) oturum bitince en geç 30 saniye içinde kapanır. `EventSource` yeniden bağlanır, `401` alınca vazgeçer ve hata kodunu göstermez. Bu yüzden `onerror` içinde `readyState === EventSource.CLOSED` ise `GET /session` sorulmalı.
 
 ## `web/` tarafında gerekenler
