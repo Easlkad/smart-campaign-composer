@@ -1243,3 +1243,29 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Açık geçmiş, başkasının yaptığını kendiliğinden göstermez. Kaydetmek veya dönmek istenince fark edilir.
 - Çok uzun ve tamamen farklı iki metinde değişen bölüm kelime kelime değil, bütün olarak işaretlenebilir.
 - Safari'de ve gerçek bir ekran okuyucuyla denenmedi.
+
+## 59. Genel Bakış: özet tablo, dakikada bir sayım
+
+**Karar:** Worker, gönderilen her kampanyanın sonuçlarını yaklaşık dakikada bir, bitenin sonuçlarını son bir kez sayıp `campaign_outcomes (campaign_id, day, channel, status, reason, count)` tablosuna yazar. Rapor yalnızca bu tabloyu okur ([sözleşme](docs/api/reports.md)). Şu an gönderilen, onay bekleyen ve yaklaşan kampanyalar `GET /reports/now`'dan gelir ve mesaj saymaz.
+
+| Alternatif | Neden seçilmedi |
+|---|---|
+| Her açılışta mesajları saymak | Süre mesaj sayısıyla büyür ve her kişi için tekrarlanır |
+| Yalnızca biteni yazıp süreni canlı saymak | Büyük bir kampanya sürerken her açılış onu baştan sayar |
+| Her mesajla birlikte bir sayaç artırmak | Bütün worker'lar aynı satırı beklerdi; düzeltilen sonuçta sayaç kayabilirdi |
+
+**Ölçüm** (2 Ocak 2027; 4 milyon mesaj, 1 ve 3 milyonluk iki kampanya sürerken, üçte biri sonuçlanmış, prototip SQL):
+
+| | Sonuç |
+|---|---|
+| Bir sayım, 1 milyon / 3 milyon mesaj | 341 ms / 568 ms |
+| Gerçek iki worker, sayım yok / dakikada bir | 175,4 / 175,1 msg/s |
+| Aynısı, sayımlar 30 saniye aralıksız (ilk denemede biten mesajlar) | 156,0 / 157,8 msg/s; veritabanı bir çekirdeğin %26'sı yerine %160'ı |
+| Hız limiti olmasaydı, sayım yok / aralıksız | 5.302 ve 3.939 / 3.514 msg/s |
+
+- **Gönderim yavaşlamaz:** Hızı ortak limit belirler, veritabanının aralıksız sayım altındaki payı bile bunun yaklaşık 18 katıdır. İki kampanyanın sayımı dakikada yaklaşık 1,2 saniye işlemci ister.
+- **Kendini sınırlar:** Sayımlar sırayla ve yardımcı süreç kullanmadan yapılır. Bir sonraki tur, öncekinin süresinin en az 20 katı kadar sonra başlar; çok büyük veride dakika uzar, yük %5'i geçmez.
+
+**Bedeli ve sınırlar:**
+- Gönderilen kampanyanın rapordaki sayısı bir dakika kadar geridedir, `as_of` bunu gösterir.
+- 4 milyondan büyük mesaj tablosunda ölçülmedi.
