@@ -40,6 +40,12 @@ function progress(sent: number, finished = false): Progress {
 
 const page = Object.assign(new EventTarget(), { hidden: false })
 let scope: EffectScope
+let signedOut = false
+
+/** Lets the answer about the session arrive. */
+async function settle() {
+  for (let i = 0; i < 10; i++) await Promise.resolve()
+}
 
 function show(visible: boolean) {
   page.hidden = !visible
@@ -52,6 +58,10 @@ function openConnections(): number {
 
 beforeEach(() => {
   FakeSource.all = []
+  signedOut = false
+  mock.method(globalThis, 'fetch', async () =>
+    signedOut ? { ok: false, json: async () => ({ code: 'not_signed_in' }) } : { ok: true, json: async () => ({}) },
+  )
   page.hidden = false
   Object.assign(globalThis, { EventSource: FakeSource, document: page })
   mock.timers.enable({ apis: ['setTimeout'] })
@@ -80,17 +90,19 @@ test('shows the latest numbers and stops at the end', () => {
   assert.equal(FakeSource.all.length, 1)
 })
 
-test('connects again after an error', () => {
+test('connects again after an error', async () => {
   const panel = scope.run(() => useProgress('7'))!
   mock.method(Math, 'random', () => 0)
   FakeSource.all[0]!.fail(0)
-  assert.equal(panel.connectionLost.value, true)
   assert.equal(openConnections(), 0, 'the browser must not reconnect at its own pace')
+  await settle()
+  assert.equal(panel.connectionLost.value, true)
   mock.timers.tick(1500)
   assert.equal(FakeSource.all.length, 2)
 
   mock.method(Math, 'random', () => 0.99)
   FakeSource.all[1]!.fail(FakeSource.CLOSED)
+  await settle()
   mock.timers.tick(4400)
   assert.equal(FakeSource.all.length, 2)
   mock.timers.tick(100)
@@ -99,7 +111,25 @@ test('connects again after an error', () => {
   assert.equal(panel.connectionLost.value, false)
 })
 
-test('hidden tabs and closed panels hold no connection', () => {
+test('after the session has ended the marketer decides when to go on', async () => {
+  const panel = scope.run(() => useProgress('7'))!
+  signedOut = true
+  FakeSource.all[0]!.fail(FakeSource.CLOSED)
+  await settle()
+  assert.deepEqual([panel.signedOut.value, panel.connectionLost.value], [true, false])
+
+  signedOut = false
+  show(false)
+  show(true)
+  mock.timers.tick(60_000)
+  assert.equal(FakeSource.all.length, 1)
+
+  panel.resume()
+  assert.equal(panel.signedOut.value, false)
+  assert.equal(openConnections(), 1)
+})
+
+test('hidden tabs and closed panels hold no connection', async () => {
   scope.run(() => useProgress('7'))
   show(false)
   assert.equal(openConnections(), 0)
@@ -108,6 +138,7 @@ test('hidden tabs and closed panels hold no connection', () => {
 
   FakeSource.all[1]!.fail(FakeSource.CLOSED)
   scope.stop()
+  await settle()
   mock.timers.tick(10_000)
   show(true)
   assert.equal(openConnections(), 0)

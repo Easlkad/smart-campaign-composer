@@ -4,6 +4,23 @@
   min-height: 100vh;
 }
 
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: auto;
+  background: var(--color-background);
+}
+
+/* Invisible instead of gone, so that the page is still scrolled to the same place afterwards. */
+.covered {
+  visibility: hidden;
+}
+
+:global(:root:has(.covered)) {
+  overflow: hidden;
+}
+
 /* Most of the time the answer is faster than this, and nothing flashes. */
 .loading {
   padding: var(--space-4);

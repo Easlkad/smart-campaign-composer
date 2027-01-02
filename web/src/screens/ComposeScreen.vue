@@ -257,6 +257,7 @@ function retry() {
   if (states.value.length === 0 && props.id !== undefined) {
     openCampaign(props.id)
   } else {
+    texts.checkAgain()
     campaign.retry({ mayApprove: !briefChanged.value })
   }
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import { effectScope, type EffectScope } from 'vue'
 
+import { holdRequests, releaseRequests } from '../api/http.ts'
 import type { Campaign, Draft } from './campaign.ts'
 import { useCampaign } from './useCampaign.ts'
 
@@ -178,4 +179,34 @@ test('an edit is still saved after the page was left', async () => {
   scope.stop()
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(server.campaign?.texts[0]?.sms, 'b')
+})
+
+test('an edit that was held back is sent only by a retry', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('first'))
+  holdRequests()
+  campaign.saveSoon(draft('second'))
+  mock.timers.tick(500)
+  await new Promise(setImmediate)
+  releaseRequests()
+  mock.timers.tick(60_000)
+  assert.deepEqual(server.requests, ['POST /api/campaigns'])
+  assert.notEqual(campaign.error.value, '')
+
+  await campaign.retry({ mayApprove: true })
+  assert.deepEqual(server.requests, ['POST /api/campaigns', 'PUT /api/campaigns/7'])
+  assert.equal(server.campaign?.texts[0]?.sms, 'second')
+  assert.equal(server.campaign?.approved_at, null)
+  mock.timers.reset()
+})
+
+test('a page that is left without a session sends nothing', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('first'))
+  campaign.saveSoon(draft('second'))
+  holdRequests()
+  scope.stop()
+  releaseRequests()
+  assert.deepEqual(server.requests, ['POST /api/campaigns'])
 })

@@ -15,7 +15,7 @@ import VariantTable from './VariantTable.vue'
 /** The panel follows one campaign, so its parent sets the ID as the key. */
 const props = defineProps<{ campaign: Campaign }>()
 
-const { progress, connectionLost } = useProgress(props.campaign.id)
+const { progress, connectionLost, signedOut, resume } = useProgress(props.campaign.id)
 const { stopped: stoppedHere, stopping, error, stop } = useStop(props.campaign.id, props.campaign.stopped_at !== null)
 // Somebody else may stop the campaign too, which only the numbers tell.
 const stopped = computed(() => stoppedHere.value || progress.value?.stopped === true)
@@ -43,6 +43,10 @@ function confirmStop() {
     <p v-if="connectionLost" class="notice notice-warning">
       Bağlantı koptu, yeniden bağlanılıyor. Gönderim bundan etkilenmez, sayılar eski olabilir.
     </p>
+    <div v-if="signedOut" class="notice notice-warning paused">
+      <p>Oturumunuz sona erdiği için sayılar artık güncellenmiyor. Gönderim bundan etkilenmez.</p>
+      <button class="secondary" type="button" @click="resume">Yeniden takip et</button>
+    </div>
     <template v-if="progress?.started">
       <ChannelProgress name="SMS" :channel="progress.sms" :stopped="stopped" />
       <ChannelProgress name="Email" :channel="progress.email" :stopped="stopped" />

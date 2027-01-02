@@ -7,6 +7,8 @@ import type { Progress } from './progress.ts'
 export function useProgress(campaignID: string) {
   const progress = shallowRef<Progress>()
   const connectionLost = ref(false)
+  /** The session has ended. The marketer decides when to go on. */
+  const signedOut = ref(false)
   let stop: (() => void) | undefined
 
   function start() {
@@ -17,6 +19,10 @@ export function useProgress(campaignID: string) {
       },
       onConnectionLost: () => {
         connectionLost.value = true
+      },
+      onSignedOut: () => {
+        connectionLost.value = false
+        signedOut.value = true
       },
     })
   }
@@ -30,9 +36,14 @@ export function useProgress(campaignID: string) {
   // panels in hidden tabs would block the visible one.
   function followVisibility() {
     pause()
-    if (!document.hidden && !progress.value?.finished) {
+    if (!document.hidden && !progress.value?.finished && !signedOut.value) {
       start()
     }
+  }
+
+  function resume() {
+    signedOut.value = false
+    followVisibility()
   }
 
   document.addEventListener('visibilitychange', followVisibility)
@@ -42,5 +53,5 @@ export function useProgress(campaignID: string) {
     pause()
   })
 
-  return { progress, connectionLost }
+  return { progress, connectionLost, signedOut, resume }
 }

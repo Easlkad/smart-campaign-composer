@@ -101,3 +101,21 @@ test('a hidden tab and a closed list ask for nothing', async () => {
   await settle()
   assert.equal(requests, 1)
 })
+
+test('without a session the list waits for the marketer', async () => {
+  answer = [summary(2)]
+  const list = openList()
+  await settle()
+  mock.method(globalThis, 'fetch', async () => {
+    requests++
+    return { ok: false, json: async () => ({ code: 'not_signed_in' }) }
+  })
+  mock.timers.tick(5000)
+  await settle()
+  assert.equal(list.campaigns.value?.length, 1)
+  assert.notEqual(list.error.value, '')
+
+  mock.timers.tick(60_000)
+  await settle()
+  assert.equal(requests, 2)
+})

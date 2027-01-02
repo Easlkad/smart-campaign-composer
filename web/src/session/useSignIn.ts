@@ -4,8 +4,8 @@ import { errorMessage } from '../api/errorMessage.ts'
 import { ApiError } from '../api/http.ts'
 
 /** The form in which somebody signs in. */
-export function useSignIn(signIn: (username: string, password: string) => Promise<void>) {
-  const username = ref('')
+export function useSignIn(signIn: (username: string, password: string) => Promise<void>, lastUsername = '') {
+  const username = ref(lastUsername)
   const password = ref('')
   const busy = ref(false)
   const error = ref('')

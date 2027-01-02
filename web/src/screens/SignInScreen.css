@@ -24,3 +24,23 @@
 .form button {
   justify-self: start;
 }
+
+.other {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.switch {
+  display: block;
+  margin-bottom: var(--space-1);
+  padding: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: inherit;
+}
+
+.switch:hover {
+  background: none;
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}

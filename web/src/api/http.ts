@@ -28,7 +28,33 @@ export function post(path: string, body: unknown, signal?: AbortSignal): Promise
   return send(path, { method: 'POST', body: JSON.stringify(body), signal })
 }
 
+/** The requests about the session itself, which are also sent while the others are held. */
+export const sessionPath = '/session'
+
+let held = false
+let reportSignedOut = () => {}
+
+/** Calls the listener whenever the server answers that nobody is signed in. */
+export function onSignedOut(listener: () => void) {
+  reportSignedOut = listener
+}
+
+/**
+ * Refuses every request without sending it. What one person has left on the
+ * page could otherwise be sent in the name of the next one.
+ */
+export function holdRequests() {
+  held = true
+}
+
+export function releaseRequests() {
+  held = false
+}
+
 async function send(path: string, options?: RequestInit): Promise<Response> {
+  if (held && path !== sessionPath) {
+    throw new ApiError('not_signed_in')
+  }
   let response: Response
   try {
     response = await fetch(`/api${path}`, options)
@@ -36,7 +62,11 @@ async function send(path: string, options?: RequestInit): Promise<Response> {
     throw new ApiError('unreachable')
   }
   if (!response.ok) {
-    throw await readError(response)
+    const error = await readError(response)
+    if (error.code === 'not_signed_in') {
+      reportSignedOut()
+    }
+    throw error
   }
   return response
 }

@@ -2,6 +2,7 @@ import { onScopeDispose, ref, shallowRef } from 'vue'
 
 import { listCampaigns } from '../api/campaigns.ts'
 import { errorMessage } from '../api/errorMessage.ts'
+import { ApiError } from '../api/http.ts'
 import { stateOf, type CampaignSummary } from './summary.ts'
 
 const refreshDelayMs = 5000
@@ -22,6 +23,9 @@ export function useCampaignList() {
       error.value = ''
     } catch (reason) {
       error.value = errorMessage(reason)
+      if (reason instanceof ApiError && reason.code === 'not_signed_in') {
+        return // The list goes on when the marketer asks for it.
+      }
     }
     const delay = findDelay(campaigns.value ?? [])
     if (!left && delay !== undefined) {
