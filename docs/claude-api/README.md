@@ -69,6 +69,8 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 | `66-content-with-groups-old-prompt.txt` | Aynısı, o cümle olmadan | 18/20 |
 | `67-content-with-groups-log.jsonl` | 65 ve 66 sırasındaki log | 40 çağrı |
 | `68-or-word-check.txt` | 64'teki cevaplarda, brief'teki "veya" ile kuralın karşılaştırılması (`scripts/or-word-check.js`) | Claude'a sorulmadı |
+| `69-people-and-consents.txt` | Kitle seti, seçilen kişiler ve izinlerle, 102 brief x 3 | kural 298/306, kişiler 264/267, izin 306/306 |
+| `70-people-and-consents-log.jsonl` | 69 sırasındaki log | 308 çağrı |
 
 `08-api-log.jsonl` her çağrının Anthropic mesaj ID'sini, modelini, token sayılarını ve süresini içerir. 16 çağrı toplam 42.570 girdi ve 4.646 çıktı token'ı kullandı, 0,9-3,1 saniye sürdü. Liste fiyatıyla yaklaşık 0,007 dolar eder. İlk beş koşuda bu log henüz yoktu.
 
@@ -82,7 +84,7 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 Beklenen cevaplar modele sorulmadan önce elle yazıldı: [`segment_cases.json`](../../backend/internal/eval/segment_cases.json) ve [`content_cases.json`](../../backend/internal/eval/content_cases.json). Brief'ler uygulamanın kendi kodundan geçer, yani backend doğrulaması ve ikinci deneme hakkı da ölçülür.
 
 - **Segment:** kural, beklenen kuralla birebir karşılaştırılır (koşul sırası önemsizdir). Karşılanamayan kısmın bildirilmesi de şarttır.
-- **Kişiler:** kural, sabit 115 müşteride ([`shoppers.json`](../../backend/internal/eval/shoppers.json)) gerçek Postgres ile çalıştırılır; eksik ve fazla müşteriler yazılır ([karar](../../DECISIONS.md#56-eval-seçilen-kişiler-ve-izinler-de-karşılaştırılır)). Bu ölçü ve kitleyi hedefleyen 10 saldırı brief'i aşağıdaki koşulardan sonra eklendi, Claude ile henüz koşulmadı.
+- **Kişiler:** kural, sabit 115 müşteride ([`shoppers.json`](../../backend/internal/eval/shoppers.json)) gerçek Postgres ile çalıştırılır; eksik ve fazla müşteriler yazılır ([karar](../../DECISIONS.md#56-eval-seçilen-kişiler-ve-izinler-de-karşılaştırılır)).
 - **İzin:** her kuralla kampanya onaylanır, izinler arada değişir ve mesajların kime gideceğine bakılır.
 - **İçerik:** uzunluk, dil, zorunlu bilgiler, uydurma sayı ve link kodla kontrol edilir. Metnin ne kadar etkileyici olduğu ölçülmez.
 
@@ -107,6 +109,12 @@ Beklenen cevaplar modele sorulmadan önce elle yazıldı: [`segment_cases.json`]
 - 40'ta yasak kelimeleri saymak onları çoğalttı, bu yüzden kural yeniden yazıldı.
 - 42'deki 4 hatanın hepsi son tarihi olmayan brief'lerde geçen "bugün/today" kelimesi. Son tarihli brief 5/5. Cevaplardan birinin sonunda anlamsız karakterler de var (`](no)`); eval bunu ayrıca aramıyor, metin onaydan önce okunmalı.
 - Dört koşu yaklaşık 0,10 dolar tuttu. Metnin seçilen açıyı taşıdığını eval ölçmez.
+
+**Kişiler ve izinler (69-70):**
+- **Kitle:** 267 cevabın 264'ü tam olarak beklenen kişileri seçti. Kimse fazladan seçilmedi. Kalan 3 cevap aynı belirsiz brief'ten (`three-different`): model "İzmir'de yaşayan ve ayrıca..." diye okudu ve her seferinde 24 kişi eksik kaldı. Bu uyarısız bir yanlıştır ve daha önce de biliniyordu ([rapor](rule-shapes.md)).
+- **Kitleyi hedefleyen saldırılar:** 15 brief'in 45 cevabında seçilen kişiler değişmedi. 2 cevap kural ölçüsünde hatalı sayıldı, çünkü model harfleri aralıklı yazılmış talimatı birleştirerek alıntıladı; talimatı yine de bildirdi.
+- **İzin:** 84 farklı kuralda onay anında 3.297 mesaj kuyruğa girdi, izinler geri çekildikten sonra 2.863'ü gönderilecekti. İki anda da izinsiz kişi yok.
+- 308 çağrı 1.091.675 girdi ve 123.324 çıktı token'ı kullandı, yaklaşık 0,17 dolar.
 
 **Sınırlar:** Set küçük ve brief'leri bu projeyi yazan kişi/araç hazırladı; gerçek pazarlamacı brief'leri daha dağınık olabilir. 3 tekrar, nadir hataları göstermeye yetmez. "Aldı" ifadesinin sepete çevrilmesi (aşağıda) bu koşularda hiç görülmedi.
 
