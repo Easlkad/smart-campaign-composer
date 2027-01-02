@@ -40,6 +40,7 @@ export interface Decision {
 export interface Campaign extends Origin, Draft {
   id: string
   version: number
+  created_at: string
   approved_at: string | null
   /** The time of the first message, or null when sending began right after the approval. */
   scheduled_at: string | null

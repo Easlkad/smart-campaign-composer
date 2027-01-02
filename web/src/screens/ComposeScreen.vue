@@ -10,6 +10,7 @@ import { useCampaign } from '../campaign/useCampaign.ts'
 import ApprovalPanel from '../components/ApprovalPanel.vue'
 import AudienceNumbers from '../components/AudienceNumbers.vue'
 import BriefForm from '../components/BriefForm.vue'
+import CampaignMilestones from '../components/CampaignMilestones.vue'
 import CampaignStateLabel from '../components/CampaignStateLabel.vue'
 import ClosableNotice from '../components/ClosableNotice.vue'
 import ContentEditor from '../components/ContentEditor.vue'
@@ -27,6 +28,7 @@ import type { Angle, Variant } from '../content/variants.ts'
 import { useTexts } from '../content/useTexts.ts'
 import { guardLeaving, replaceRoute } from '../navigation/navigation.ts'
 import { formatDateTime } from '../format.ts'
+import type { Progress } from '../progress/progress.ts'
 import { planLanguages } from '../segment/languages.ts'
 import { findObstacle } from '../segment/obstacle.ts'
 import { groupsOf, type Reading, type Rule } from '../segment/rule.ts'
@@ -46,6 +48,9 @@ const texts = useTexts(() => campaign.saved.value?.id)
 const { proposal } = segment
 const { states, current, writing, finished, angle } = texts
 const { saved, approved } = campaign
+
+/** The latest numbers of the sending, once there are any. */
+const progress = shallowRef<Progress>()
 
 const canApprove = computed(() => session.user.value?.can_approve === true)
 const step = computed(() => findApprovalStep(session.user.value, saved.value))
@@ -309,10 +314,11 @@ function mayDiscardEdits(): boolean {
       </div>
     </PageHeader>
     <AudienceNumbers v-if="proposal" :audience="proposal.audience" prominent />
+    <CampaignMilestones v-if="saved" :campaign="saved" :progress="progress" />
     <div class="frame">
       <div :class="{ split: current }">
         <div class="part">
-          <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" />
+          <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" @progress="progress = $event" @stopped="campaign.replace" />
 
           <p v-if="requested && saved" class="notice notice-info">
             <strong>{{ saved.approval_requested_by?.name ?? 'Bir kullanıcı' }}</strong> bu kampanyayı onaya gönderdi ({{ formatDateTime(saved.approval_requested_at!) }}).

@@ -1,0 +1,50 @@
+.milestones {
+  padding: 12px var(--page-gutter);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-small);
+  container-type: inline-size;
+}
+
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+dt,
+span {
+  color: var(--color-text-muted);
+}
+
+dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A time is not broken into two lines. */
+span {
+  display: inline-block;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Too narrow for a row: every label stands next to what it names. */
+@container (max-width: 40rem) {
+  dl {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+    gap: var(--space-3);
+  }
+}
+
+/* Large text on a phone: there is no room next to the labels either. */
+@container (max-width: 15rem) {
+  dl > div {
+    display: block;
+  }
+}

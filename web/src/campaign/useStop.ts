@@ -1,14 +1,11 @@
-import { ref, shallowRef } from 'vue'
+import { ref } from 'vue'
 
 import { stopCampaign } from '../api/campaigns.ts'
 import { errorMessage } from '../api/errorMessage.ts'
-import type { Person } from './campaign.ts'
+import type { Campaign } from './campaign.ts'
 
 /** Stops one approved campaign. After an error it is safe to try again. */
-export function useStop(campaignID: string, alreadyStopped: boolean) {
-  const stopped = ref(alreadyStopped)
-  /** Known after stopping it here. */
-  const stoppedBy = shallowRef<Person | null>(null)
+export function useStop(campaignID: string, onStopped: (campaign: Campaign) => void) {
   const stopping = ref(false)
   const error = ref('')
 
@@ -16,8 +13,7 @@ export function useStop(campaignID: string, alreadyStopped: boolean) {
     stopping.value = true
     error.value = ''
     try {
-      stoppedBy.value = (await stopCampaign(campaignID)).stopped_by
-      stopped.value = true
+      onStopped(await stopCampaign(campaignID))
     } catch (reason) {
       error.value = errorMessage(reason)
     } finally {
@@ -25,5 +21,5 @@ export function useStop(campaignID: string, alreadyStopped: boolean) {
     }
   }
 
-  return { stopped, stoppedBy, stopping, error, stop }
+  return { stopping, error, stop }
 }

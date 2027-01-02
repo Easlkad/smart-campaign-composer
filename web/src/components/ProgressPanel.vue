@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 import type { Campaign } from '../campaign/campaign.ts'
-import { describePeople } from '../campaign/describePeople.ts'
 import { useVariantCounts } from '../content/useVariantCounts.ts'
 import { formatNumber } from '../format.ts'
 import { nameLanguage } from '../segment/languages.ts'
 import { useStop } from '../campaign/useStop.ts'
 import { askToStop, describeStatus } from '../progress/describeStatus.ts'
+import type { Progress } from '../progress/progress.ts'
 import { useProgress } from '../progress/useProgress.ts'
 import { describeVariants } from '../progress/describeVariants.ts'
 import ChannelProgress from './ChannelProgress.vue'
@@ -15,14 +15,15 @@ import VariantTable from './VariantTable.vue'
 
 /** The panel follows one campaign, so its parent sets the ID as the key. */
 const props = defineProps<{ campaign: Campaign }>()
+const emit = defineEmits<{ progress: [progress: Progress]; stopped: [campaign: Campaign] }>()
 
 const { progress, connectionLost } = useProgress(props.campaign.id)
-const { stopped: stoppedHere, stoppedBy, stopping, error, stop } = useStop(props.campaign.id, props.campaign.stopped_at !== null)
+watch(progress, (latest) => latest && emit('progress', latest))
+const { stopping, error, stop } = useStop(props.campaign.id, (campaign) => emit('stopped', campaign))
 // Somebody else may stop the campaign too, which only the numbers tell.
-const stopped = computed(() => stoppedHere.value || progress.value?.stopped === true)
+const stopped = computed(() => props.campaign.stopped_at !== null || progress.value?.stopped === true)
 const { counts } = useVariantCounts(() => props.campaign)
 const variantRows = computed(() => describeVariants(progress.value, counts.value))
-const people = computed(() => describePeople({ ...props.campaign, stopped_by: props.campaign.stopped_by ?? stoppedBy.value }))
 const status = computed(() => describeStatus(props.campaign, progress.value, stopped.value))
 
 function confirmStop() {
@@ -42,7 +43,6 @@ function confirmStop() {
         Kendi dilinde metni olmayanlar ({{ campaign.fallbacks_accepted.map(nameLanguage).join(', ') }}) ana dildeki metni alır.
       </template>
     </p>
-    <p v-if="people" class="people">{{ people }}</p>
     <p v-if="connectionLost" class="notice notice-warning">
       Bağlantı koptu, yeniden bağlanılıyor. Gönderim bundan etkilenmez, sayılar eski olabilir.
     </p>

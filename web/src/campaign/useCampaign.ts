@@ -165,6 +165,13 @@ export function useCampaign() {
     }
   }
 
+  /** Takes over what another part of the page has done with the campaign. */
+  function replace(campaign: Campaign) {
+    if (campaign.id === saved.value?.id) {
+      saved.value = campaign
+    }
+  }
+
   /** A new decision makes the refusal of the last one meaningless. */
   function changeDecision() {
     if (upToDate.value) {
@@ -179,7 +186,7 @@ export function useCampaign() {
     void save()
   })
 
-  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, saveNow, request, approve, changeDecision, retry, clear }
+  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, saveNow, request, approve, replace, changeDecision, retry, clear }
 }
 
 function isOutdated(reason: unknown): boolean {

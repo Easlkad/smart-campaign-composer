@@ -15,17 +15,18 @@ test('a failed stop can be repeated', async () => {
     }
     return Response.json({ stopped_by: { username: 'ayse', name: 'Ayşe' } })
   })
-  const { stopped, stoppedBy, stopping, error, stop } = useStop('7', false)
+  const stoppers: (string | undefined)[] = []
+  const { stopping, error, stop } = useStop('7', (campaign) => stoppers.push(campaign.stopped_by?.name))
 
   await stop()
-  assert.equal(stopped.value, false)
+  assert.deepEqual(stoppers, [])
   assert.notEqual(error.value, '')
 
   online = true
   const answer = stop()
   assert.equal(stopping.value, true)
   await answer
-  assert.deepEqual([stopped.value, stopping.value, error.value], [true, false, ''])
-  assert.equal(stoppedBy.value?.name, 'Ayşe')
+  assert.deepEqual([stopping.value, error.value], [false, ''])
+  assert.deepEqual(stoppers, ['Ayşe'])
   assert.deepEqual(requests, ['POST /api/campaigns/7/stop', 'POST /api/campaigns/7/stop'])
 })
