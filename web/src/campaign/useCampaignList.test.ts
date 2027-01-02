@@ -11,7 +11,7 @@ let answer: CampaignSummary[] | undefined
 const scope = { stop: () => {} }
 
 function summary(waiting: number): CampaignSummary {
-  return { id: '1', brief: 'x', created_at: '', created_by: null, approved_at: '2026-01-01', scheduled_at: null, stopped_at: null, declined: '', started: true, messages: 3, waiting, sent: 3 - waiting }
+  return { id: '1', brief: 'x', created_at: '', created_by: null, approval_requested_at: null, approval_requested_by: null, approved_at: '2026-01-01', scheduled_at: null, stopped_at: null, declined: '', started: true, messages: 3, waiting, sent: 3 - waiting }
 }
 
 function openList() {
@@ -42,7 +42,7 @@ afterEach(() => {
   mock.restoreAll()
 })
 
-test('the list follows a campaign until it is sent', async () => {
+test('the list follows a campaign until it is sent, and then looks for news rarely', async () => {
   answer = [summary(2)]
   const list = openList()
   await settle()
@@ -51,9 +51,12 @@ test('the list follows a campaign until it is sent', async () => {
   await settle()
   assert.equal(list.campaigns.value?.[0]?.waiting, 0)
 
-  mock.timers.tick(60_000)
+  mock.timers.tick(59_999)
   await settle()
   assert.equal(requests, 2)
+  mock.timers.tick(1)
+  await settle()
+  assert.equal(requests, 3)
 })
 
 test('a scheduled campaign is asked for rarely, until its start is near', async () => {

@@ -27,11 +27,12 @@ defineProps<{ title: string; campaigns: CampaignSummary[] }>()
           <td>
             <CampaignStateLabel :state="stateOf(campaign)" />
             <p v-if="stateOf(campaign) === 'scheduled'" class="start">{{ formatDateTime(campaign.scheduled_at!) }}</p>
+            <p v-else-if="stateOf(campaign) === 'requested'" class="start">{{ formatDateTime(campaign.approval_requested_at!) }}</p>
           </td>
           <td class="created"><span class="heading">Oluşturulma: </span>{{ formatDateTime(campaign.created_at) }}<span v-if="campaign.created_by" class="creator">{{ campaign.created_by.name }}</span></td>
           <td class="number">
             <template v-if="stateOf(campaign) === 'declined'">Gönderilmeyecek</template>
-            <template v-else-if="stateOf(campaign) === 'draft'">Henüz yok</template>
+            <template v-else-if="stateOf(campaign) === 'draft' || stateOf(campaign) === 'requested'">Henüz yok</template>
             <template v-else-if="stateOf(campaign) === 'scheduled'"><b>{{ formatNumber(campaign.messages) }}</b> planlandı</template>
             <template v-else><b>{{ formatNumber(campaign.sent) }}</b> / {{ formatNumber(campaign.messages) }}<span class="heading"> gönderildi</span></template>
           </td>
