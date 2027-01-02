@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { describeProblem } from './describeProblem.ts'
+import { describeProblem, describeWarning } from './describeProblem.ts'
 
 test('the value becomes part of the explanation', () => {
   assert.match(describeProblem({ path: 'sms', code: 'too_long', value: '12' }), /^12 karakter fazla/)
@@ -13,4 +13,6 @@ test('the value becomes part of the explanation', () => {
 
 test('an unknown code is still reported', () => {
   assert.equal(describeProblem({ path: 'sms', code: 'new_code' }), 'Bu metin gönderilemez.')
+  assert.equal(describeWarning({ path: 'email_subject', code: 'new_code' }), 'Göndermeden önce bu alanı gözden geçirin.')
+  assert.match(describeWarning({ path: 'sms', code: 'invented_discount', value: '40' }), /%40/)
 })

@@ -9,9 +9,10 @@ export interface Rewrite {
 /**
  * Chooses what a click on the button for all texts writes again: what needs
  * it, or else everything. What the marketer has edited is never among them.
+ * Nor is a text that nobody in the audience would get.
  */
-export function planRewrite(states: TextState[]): Rewrite {
-  const replaceable = states.filter((state) => !state.edited)
+export function planRewrite(states: TextState[], neededLanguages: string[]): Rewrite {
+  const replaceable = states.filter((state) => !state.edited && neededLanguages.includes(state.language))
   const needed = replaceable.filter((state) => state.phase === 'empty' || state.outdated)
   const chosen = needed.length > 0 ? needed : replaceable
   // Text B has to differ from text A, so it is never older.

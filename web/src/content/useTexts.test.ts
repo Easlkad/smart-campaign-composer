@@ -104,7 +104,7 @@ test('a refused text B takes every text with it and names the saved campaign', a
   const texts = scope.run(() => useTexts(() => '7'))!
   await texts.writeAll(task, ['tr', 'en'])
   server.declining.add('en B')
-  await texts.addVariant('benefit')
+  await texts.addVariant('benefit', ['tr', 'en'])
   assert.deepEqual(texts.states.value, [])
   assert.match(texts.refusal.value, /reddetti/)
   assert.deepEqual([...server.campaigns], ['7'])
@@ -199,7 +199,7 @@ async function startTest(angle: Angle = 'urgency') {
   const texts = newTexts()
   await texts.writeAll(task, ['tr', 'en'])
   server.requests = []
-  await texts.addVariant(angle)
+  await texts.addVariant(angle, ['tr', 'en'])
   return texts
 }
 
@@ -241,15 +241,24 @@ test('removing text B removes it in every language', async () => {
 test('writing everything again keeps the A/B test and waits for text A', async () => {
   const texts = await startTest('curiosity')
   server.requests = []
-  await texts.rewriteAll()
+  await texts.rewriteAll(['tr', 'en'])
   assert.equal(server.requests.filter((request) => request.endsWith('as B')).length, 2)
   assert.equal(smsOf(texts).at(-1), 'en b: curiosity against text in en')
+})
+
+test('the model is not asked for a text that nobody would get', async () => {
+  const texts = await startTest('curiosity')
+  server.requests = []
+  await texts.rewriteAll(['tr'])
+  await texts.addVariant('benefit', ['tr'])
+  assert.deepEqual(server.requests.filter((request) => request.includes('compose en')), [])
+  assert.equal(texts.states.value.find(({ language, variant }) => language === 'en' && variant === 'a')?.phase, 'editing', 'the old text stays')
 })
 
 test('a new language needs both texts', async () => {
   const texts = newTexts()
   await texts.writeAll(task, ['tr'])
-  await texts.addVariant('benefit')
+  await texts.addVariant('benefit', ['tr', 'en'])
   await texts.changeRule(everyone, ['tr', 'en'])
   await texts.write('en', 'b')
   assert.equal(smsOf(texts).length, 2, 'there is no text A to differ from yet')
@@ -268,7 +277,7 @@ test('writing everything again leaves edited texts alone', async () => {
   await texts.writeAll(task, ['tr', 'en'])
   texts.edit('sms', 'edited')
   server.requests = []
-  await texts.rewriteAll()
+  await texts.rewriteAll(['tr', 'en'])
   assert.deepEqual(server.requests, ['/api/content/compose en of tr'])
   assert.deepEqual(smsOf(texts), ['tr a: edited', 'en a: text in en'])
 
@@ -335,7 +344,7 @@ test('a removed instruction reaches no later request, not even for a language th
   assert.deepEqual(texts.copyTexts().map(({ sms }) => sms), ['saved'], 'the text stays as it is')
   await texts.changeLanguages(['tr', 'en'], ['tr', 'en'])
   await texts.write('en', 'a')
-  await texts.addVariant('urgency')
+  await texts.addVariant('urgency', ['tr', 'en'])
   assert.equal(server.bodies.length > 5, true)
   server.bodies.forEach(({ instructions }) => assert.deepEqual(instructions, [formal]))
 })

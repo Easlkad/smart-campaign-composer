@@ -32,6 +32,10 @@ const props = defineProps<{
   angle: Angle | ''
   /** Undefined until they are loaded. */
   trustedSites?: string[]
+  /** The one language that cannot be taken away. */
+  mainLanguage: string
+  /** The languages that somebody in the audience gets a text in. */
+  neededLanguages: string[]
   /** A proposal is open in here, and everything around it has to wait. */
   paused: boolean
 }>()
@@ -56,6 +60,11 @@ const needsOriginal = computed(
   () =>
     props.current.variant === 'b' &&
     !props.states.some(({ language, variant, phase }) => language === props.current.language && variant === 'a' && phase === 'editing'),
+)
+/** Nobody gets this text, so the model is not asked for it. */
+const unread = computed(() => !props.neededLanguages.includes(props.current.language))
+const finishedLanguages = computed(() =>
+  props.states.filter((state) => state.phase === 'editing' && props.neededLanguages.includes(state.language)).length,
 )
 const title = computed(() => `${nameLanguage(props.current.language)} ${props.current.variant === 'b' ? 'B metni' : 'metin'}`)
 
@@ -106,11 +115,15 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
     </div>
     <div v-if="current.phase === 'empty'" class="missing">
       <p :inert="paused">{{ title }} henüz yok.</p>
-      <p v-if="needsOriginal">Önce aynı dildeki A metnini yazdırın. B metni ondan sonra kendiliğinden yazılır.</p>
+      <p v-if="unread && !locked">
+        Bu kitlede bu metni alacak, izni olan kimse yok, bu yüzden yazdırılmaz.
+        {{ current.language === mainLanguage ? 'Onaya göndermek için B’yi kaldırın.' : 'Onaya göndermek için bu dili “Mesaj dilleri”nden çıkarın.' }}
+      </p>
+      <p v-else-if="needsOriginal">Önce aynı dildeki A metnini yazdırın. B metni ondan sonra kendiliğinden yazılır.</p>
       <button v-else-if="!locked" type="button" :inert="paused" :disabled="writing || !mayWrite" @click="emit('write', current.language, current.variant)">
         {{ nameLanguage(current.language) }} {{ current.variant === 'b' ? 'B metnini' : 'metni' }} yaz
       </button>
-      <slot name="missing" />
+      <slot v-if="!unread" name="missing" />
     </div>
     <template v-else>
       <template v-for="field in fields" :key="field.name">
@@ -134,11 +147,12 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
             </template>
           </p>
         </ContentField>
-        <slot v-if="field.ends" name="suggest" :channel="field.ends" />
+        <slot v-if="field.ends && !unread" name="suggest" :channel="field.ends" />
       </template>
 
       <div class="group" :inert="paused">
-        <button v-if="!locked" class="secondary rewrite" type="button" :disabled="writing || !mayWrite" @click="emit('write', current.language, current.variant)">
+        <p v-if="unread && !locked" class="hint">Bu kitlede bu metni alacak, izni olan kimse yok. Metin saklanır, ama yapay zekâya yeniden yazdırılmaz.</p>
+        <button v-else-if="!locked" class="secondary rewrite" type="button" :disabled="writing || !mayWrite" @click="emit('write', current.language, current.variant)">
           Bu metni yeniden yaz
         </button>
         <p class="hint">
@@ -154,8 +168,8 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
     <VariantPicker
       v-if="angle === '' && !locked"
       :inert="paused"
-      :disabled="writing || !mayWrite || !states.some((state) => state.phase === 'editing')"
-      :languageCount="states.length"
+      :disabled="writing || !mayWrite || finishedLanguages === 0"
+      :languageCount="finishedLanguages"
       @add="(chosen) => emit('addVariant', chosen)"
     />
   </section>

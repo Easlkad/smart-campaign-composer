@@ -20,6 +20,7 @@ const messages: Record<string, string> = {
   missing_variant: 'B metni bazı dillerde eksik. Eksik metni yazdırın veya B’yi kaldırın.',
   outdated_texts: 'Yeniden kontrol edilmesi gereken metin var. Kontrol edip uygun olduğunu belirtin veya yeniden yazdırın.',
   invalid_language: 'Brief’in dili anlaşılamadı. Hedef kitleyi yeniden bulun.',
+  no_readers: 'Bu kitlede bu metni alacak, SMS veya email izni olan kimse yok. Bu yüzden yazdırılmadı.',
   no_recipients: 'Bu kitlede SMS veya email izni olan kimse yok.',
   gaps_not_accepted: 'Onaylamadan önce brief’in karşılanamayan kısımlarını kabul etmelisiniz.',
   everyone_not_accepted: 'Bu kampanya bütün müşterilere gidecek. Onaylamadan önce bunu kabul etmelisiniz.',

@@ -71,8 +71,8 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
   }
 
   /** Writes everything again that planRewrite allows. */
-  async function rewriteAll(): Promise<void> {
-    const chosen = planRewrite(states.value).texts
+  async function rewriteAll(needed: string[]): Promise<void> {
+    const chosen = planRewrite(states.value, needed).texts
     const isChosen = (language: string, variant: Variant) =>
       chosen.some((state) => state.language === language && state.variant === variant)
     await Promise.all(
@@ -120,12 +120,12 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
   }
 
   /** Starts an A/B test. */
-  async function addVariant(chosen: Angle): Promise<void> {
+  async function addVariant(chosen: Angle, needed: string[]): Promise<void> {
     angle.value = chosen
     forgetVariant()
     plan(plannedLanguages())
     select({ variant: 'b' })
-    await Promise.all(plannedLanguages().map((language) => write(language, 'b')))
+    await Promise.all(needed.map((language) => write(language, 'b')))
   }
 
   /** Ends the A/B test and throws text B away in every language. */

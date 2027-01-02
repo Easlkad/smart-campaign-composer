@@ -1,5 +1,5 @@
 import { fieldLabels } from '../content/content.ts'
-import { describeProblem } from '../content/describeProblem.ts'
+import { describeProblem, describeWarning } from '../content/describeProblem.ts'
 import { nameText } from '../content/nameText.ts'
 import { formatNumber } from '../format.ts'
 import { nameLanguage } from '../segment/languages.ts'
@@ -12,6 +12,8 @@ const reasons: Record<string, string> = {
   out_of_scope: 'Seçtiğiniz metinlerin dışında kalıyor.',
   not_editable: 'Bu, talimatla yapılamaz. Sayfadaki düğmeleri kullanın.',
   instruction: 'Bu kampanyayla ilgili değil.',
+  no_change: 'Hedef kitle zaten böyle.',
+  not_understood: 'Yapay zekâ bu kısmı anlamadı. Başka kelimelerle yeniden isteyin.',
 }
 
 export function describeReason(reason: string): string {
@@ -42,10 +44,11 @@ export function describeSmsSizes({ checks, draft, scope }: EditProposal): { text
 /** What the marketer has to look at in the new texts. */
 export function listRemarks({ checks, draft }: EditProposal): { text: string; serious: boolean }[] {
   return checks.flatMap(({ language, variant, draft: { problems, warnings } }) =>
-    [...problems, ...warnings].map((problem) => ({
-      text: `${nameText(language, variant, draft.angle_b !== '')}, ${fieldLabels[problem.path]}: ${describeProblem(problem)}`,
-      serious: problems.includes(problem),
-    })),
+    [...problems, ...warnings].map((problem) => {
+      const serious = problems.includes(problem)
+      const description = serious ? describeProblem(problem) : describeWarning(problem)
+      return { text: `${nameText(language, variant, draft.angle_b !== '')}, ${fieldLabels[problem.path]}: ${description}`, serious }
+    }),
   )
 }
 

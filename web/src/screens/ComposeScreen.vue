@@ -84,12 +84,14 @@ const refusal = computed(() =>
 const question = useReadings(() => (locked.value ? undefined : proposal.value?.rule))
 /** A refusal has to be recorded, so texts are added only to a campaign that is saved. */
 const mayWrite = computed(() => saved.value !== undefined || finished.value.length === 0)
-const rewrite = computed(() => planRewrite(states.value))
+/** The languages that somebody in the audience gets a text in. Nothing is written in another one. */
+const neededLanguages = computed(() => (proposal.value ? planLanguages(proposal.value.audience, proposal.value.language) : []))
+const rewrite = computed(() => planRewrite(states.value, neededLanguages.value))
 const writeLabel = computed(() => {
   const count = rewrite.value.texts.length
   if (states.value.length === 0) return 'Kitle doğru, mesajları yaz'
   if (rewrite.value.onlyNeeded) return `Eski ve eksik metinleri yaz (${count})`
-  return count === states.value.length ? 'Mesajları baştan yaz' : `Düzenlenmemiş metinleri yeniden yaz (${count})`
+  return count === states.value.filter((state) => neededLanguages.value.includes(state.language)).length ? 'Mesajları baştan yaz' : `Düzenlenmemiş metinleri yeniden yaz (${count})`
 })
 const obstacle = computed(() => (proposal.value && !approved.value ? findObstacle(proposal.value) : undefined))
 const briefChanged = computed(
@@ -118,7 +120,7 @@ const readiness = computed(() =>
 const arrived = shallowRef<LanguageAudience[]>([])
 
 const textCount = computed(() => {
-  const languages = proposal.value ? planLanguages(proposal.value.audience, proposal.value.language).length : 0
+  const languages = neededLanguages.value.length
   return angle.value === '' ? languages : 2 * languages
 })
 
@@ -323,7 +325,7 @@ function composeSegment() {
 
 function writeTexts() {
   if (states.value.length > 0) {
-    saveAfter(texts.rewriteAll())
+    saveAfter(texts.rewriteAll(neededLanguages.value))
   } else if (proposal.value) {
     const { rule, language, languages, audience } = proposal.value
     const task = { brief: segment.brief.value, rule, main_language: language, languages, instructions: saved.value?.instructions ?? [] }
@@ -415,7 +417,7 @@ function confirmText() {
 }
 
 function addVariant(chosen: Angle) {
-  saveAfter(texts.addVariant(chosen))
+  saveAfter(texts.addVariant(chosen, neededLanguages.value))
 }
 
 function removeVariant() {
@@ -554,6 +556,8 @@ function mayDiscardEdits(): boolean {
             @write="writeText"
             @addVariant="addVariant"
             @removeVariant="removeVariant"
+            :mainLanguage="proposal?.language ?? ''"
+            :neededLanguages="neededLanguages"
             :paused="openInEditor"
           >
             <template v-if="saved && !locked" #suggest="{ channel }">
