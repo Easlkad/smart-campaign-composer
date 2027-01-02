@@ -38,6 +38,9 @@ type Draft struct {
 	// Languages are the ones to write to customers in, the main one first. Who
 	// speaks another one gets the main language.
 	Languages []string `json:"languages"`
+	// Instructions are wishes that later texts have to follow too, the oldest
+	// first.
+	Instructions []compose.Instruction `json:"instructions"`
 }
 
 // Origin is where a campaign came from.

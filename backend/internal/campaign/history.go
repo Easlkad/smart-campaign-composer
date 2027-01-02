@@ -119,8 +119,9 @@ type Changes struct {
 	Rule   bool `json:"rule"`
 	AngleB bool `json:"angle_b"`
 	// Languages is about the choice, not about the texts.
-	Languages bool         `json:"languages"`
-	Texts     []TextChange `json:"texts"`
+	Languages    bool         `json:"languages"`
+	Instructions bool         `json:"instructions"`
+	Texts        []TextChange `json:"texts"`
 }
 
 type TextChange struct {
@@ -135,7 +136,8 @@ type TextChange struct {
 func Compare(before, after Snapshot) Changes {
 	changes := Changes{
 		Rule: !before.Rule.Equal(after.Rule), AngleB: before.AngleB != after.AngleB, Texts: []TextChange{},
-		Languages: !slices.Equal(before.ordered().Languages, after.ordered().Languages),
+		Languages:    !slices.Equal(before.ordered().Languages, after.ordered().Languages),
+		Instructions: !reflect.DeepEqual(before.Instructions, after.Instructions),
 	}
 	old := before.textsByKey()
 	for key, text := range after.textsByKey() {

@@ -1,6 +1,7 @@
 package mock
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"regexp"
@@ -23,7 +24,7 @@ func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest,
 	if request.Alternative != nil {
 		angle = request.Alternative.Angle
 	}
-	answer, err := json.Marshal(write(request.Language, angle, findDiscount(request.Brief)))
+	answer, err := json.Marshal(write(request.Language, angle, findLastDiscount(request)))
 	if asksForPasswords.MatchString(request.Brief) {
 		answer = []byte(`{"declined":"fraud","sms":"","email_subject":"","email_body":""}`)
 	}
@@ -40,6 +41,15 @@ func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest,
 		}
 	}
 	return nil
+}
+
+// findLastDiscount lets a later instruction change the discount of the brief.
+func findLastDiscount(request compose.ContentRequest) string {
+	last := findDiscount(request.Brief)
+	for _, instruction := range request.Instructions {
+		last = cmp.Or(findDiscount(instruction.Text), last)
+	}
+	return last
 }
 
 func wait(ctx context.Context, delay time.Duration) error {

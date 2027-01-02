@@ -26,6 +26,8 @@ type ContentRequest struct {
 	Language string
 	// Alternative is set for text B of an A/B test.
 	Alternative *Alternative
+	// Instructions are the ones for this text, the oldest first.
+	Instructions []WrittenInstruction
 }
 
 // Alternative asks for a text that differs from another one by its angle.
@@ -81,9 +83,21 @@ type Task struct {
 	Rule  segment.Rule
 	content.Readers
 	Alternative *Alternative
+	// Variant and Instructions belong to the campaign.
+	Variant      content.Variant
+	Instructions []Instruction
 	// WrittenFor is the rule that a text to check was written for, or nil when
 	// that is Rule.
 	WrittenFor *segment.Rule
+}
+
+// promises is everything that the marketer has said about this text.
+func (t Task) promises() string {
+	said := []string{t.Brief}
+	for _, instruction := range selectInstructions(t.Instructions, t.Language, t.Variant) {
+		said = append(said, instruction.Text)
+	}
+	return strings.Join(said, "\n")
 }
 
 // Preview is the content as one customer would receive it.
@@ -147,6 +161,9 @@ func (c *ContentComposer) Compose(
 	if err := task.Alternative.check(); err != nil {
 		return ContentDraft{}, err
 	}
+	if err := checkInstructions(task.Instructions); err != nil {
+		return ContentDraft{}, err
+	}
 	samples, err := c.findSamples(ctx, task)
 	if err != nil {
 		return ContentDraft{}, err
@@ -158,7 +175,10 @@ func (c *ContentComposer) Compose(
 		return ContentDraft{}, err
 	}
 
-	request := ContentRequest{Brief: brief, Rule: task.Rule, Language: task.Language, Alternative: task.Alternative}
+	request := ContentRequest{
+		Brief: brief, Rule: task.Rule, Language: task.Language, Alternative: task.Alternative,
+		Instructions: selectInstructions(task.Instructions, task.Language, task.Variant),
+	}
 	answer := &partialAnswer{longest: longest}
 	err = c.model.WriteContent(ctx, request, func(piece string) error {
 		for _, progress := range answer.add(piece) {
@@ -175,7 +195,7 @@ func (c *ContentComposer) Compose(
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	return c.review(ctx, task, brief, written, samples)
+	return c.review(ctx, task, written, samples)
 }
 
 // Check reviews a text that the marketer has edited.
@@ -184,7 +204,7 @@ func (c *ContentComposer) Check(ctx context.Context, task Task, edited content.C
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	draft, err := c.review(ctx, task, task.Brief, edited, samples)
+	draft, err := c.review(ctx, task, edited, samples)
 	if err != nil {
 		return ContentDraft{}, err
 	}
@@ -230,18 +250,19 @@ func decodeContent(answer []byte) (content.Content, error) {
 }
 
 func (c *ContentComposer) review(
-	ctx context.Context, task Task, brief string, written content.Content, samples []content.Recipient,
+	ctx context.Context, task Task, written content.Content, samples []content.Recipient,
 ) (ContentDraft, error) {
 	longest, err := LongestValuesFor(ctx, c.store, task.Rule, written)
 	if err != nil {
 		return ContentDraft{}, err
 	}
+	promised := task.promises()
 	draft := ContentDraft{
 		Content:  written,
 		Sizes:    map[string]FieldSize{},
 		SMSSize:  measureSMS(written.SMS, samples, longest),
 		Problems: []validation.Problem{},
-		Warnings: append(findInventedDiscounts(brief, written), findInventedLinks(brief, written, c.trusted)...),
+		Warnings: append(findInventedDiscounts(promised, written), findInventedLinks(promised, written, c.trusted)...),
 		Previews: preview(written, samples),
 	}
 	for _, field := range written.Fields() {

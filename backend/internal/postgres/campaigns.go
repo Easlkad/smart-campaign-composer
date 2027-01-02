@@ -38,7 +38,7 @@ var campaignColumns = `
 		SELECT coalesce(jsonb_agg(to_jsonb(text) ORDER BY text.language <> campaigns.language, text.language, text.variant), '[]')
 		FROM (SELECT language, variant, sms, email_subject, email_body, written_for, edited, recheck FROM campaign_contents WHERE campaign_id = campaigns.id) text
 	),
-	angle_b, languages, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined,
+	angle_b, languages, instructions, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined,
 	CASE WHEN approved_at IS NOT NULL AND ` + hasStarted + ` THEN coalesce(scheduled_at, approved_at) END,
 	CASE WHEN ` + hasStarted + ` THEN final_at END,
 	` + personColumn("campaigns", "created_by") + `, ` +
@@ -181,7 +181,7 @@ func (c *Campaigns) Update(ctx context.Context, id string, by account.UserID, ed
 	// row stays locked while the texts change, so an approval sees all or none.
 	// Postgres checks them again after it has waited for a request.
 	query := `
-		UPDATE campaigns SET rule = $3, unsupported = $4, angle_b = $5, languages = $7, version = version + 1
+		UPDATE campaigns SET rule = $3, unsupported = $4, angle_b = $5, languages = $7, instructions = $8, version = version + 1
 		WHERE id = $1 AND version = $2 AND approved_at IS NULL AND ` + requestedAt("campaigns") + ` IS NOT DISTINCT FROM $6
 		RETURNING coalesce(old.approval_requested_version = old.version, false) AND declined = ''`
 
@@ -189,7 +189,7 @@ func (c *Campaigns) Update(ctx context.Context, id string, by account.UserID, ed
 	err = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
 		after := edit.After
 		var endedRequest bool
-		err := tx.QueryRow(ctx, query, campaignID, edit.Before.Version, after.Rule, after.Unsupported, after.AngleB, edit.KnownRequest.At, after.Languages).Scan(&endedRequest)
+		err := tx.QueryRow(ctx, query, campaignID, edit.Before.Version, after.Rule, after.Unsupported, after.AngleB, edit.KnownRequest.At, after.Languages, after.Instructions).Scan(&endedRequest)
 		if err != nil {
 			return err
 		}
@@ -329,10 +329,10 @@ func markApproved(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, by acc
 func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
 	err := row.Scan(&c.ID, &c.Brief, &c.Language, &c.Unsupported, &c.Rule, &c.Texts,
-		&c.AngleB, &c.Languages, &c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt, &c.Declined,
+		&c.AngleB, &c.Languages, &c.Instructions, &c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt, &c.Declined,
 		&c.SendingStartedAt, &c.SendingFinishedAt,
 		&c.CreatedBy, &c.ApprovedBy, &c.StoppedBy, &c.RequestedAt, &c.RequestedBy)
-	c.FillLanguages(c.Language)
+	c.FillMissing(c.Language)
 	return c, err
 }
 

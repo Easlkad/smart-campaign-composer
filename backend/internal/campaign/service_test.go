@@ -29,7 +29,7 @@ func (s *fakeStore) Create(_ context.Context, _ account.UserID, origin Origin, d
 
 // Get fills in the languages like the real store.
 func (s *fakeStore) Get(context.Context, string) (Campaign, error) {
-	s.saved.FillLanguages(s.saved.Language)
+	s.saved.FillMissing(s.saved.Language)
 	return s.saved, nil
 }
 
@@ -43,7 +43,7 @@ func (*fakeStore) History(context.Context, string, HistoryRequest, int) (History
 
 func (s *fakeStore) Revision(_ context.Context, _ string, version int) (Revision, error) {
 	if old, ok := s.revisions[version]; ok {
-		old.FillLanguages(s.saved.Language)
+		old.FillMissing(s.saved.Language)
 		return Revision{Version: version, Snapshot: old}, nil
 	}
 	return Revision{}, ErrRevisionNotFound

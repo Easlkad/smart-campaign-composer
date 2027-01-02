@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/delivery"
 	"smart-campaign-composer/internal/seed"
@@ -164,16 +166,20 @@ func TestTheChosenLanguagesAreKept(t *testing.T) {
 	}
 	edit := campaign.Edit{Before: created, After: created.Snapshot()}
 	edit.After.Languages = []string{"tr"}
+	edit.After.Instructions = []compose.Instruction{{Text: "Kısalt", Scope: &compose.Scope{Channels: []compose.Channel{compose.SMS}}}}
 	edited, err := campaigns.Update(t.Context(), created.ID, testUser, edit)
 	if err != nil || !slices.Equal(edited.Languages, []string{"tr"}) {
 		t.Fatalf("edited to %q, error %v", edited.Languages, err)
+	}
+	if !reflect.DeepEqual(edited.Instructions, edit.After.Instructions) {
+		t.Errorf("edited to %+v", edited.Instructions)
 	}
 	revision, err := campaigns.Revision(t.Context(), created.ID, 1)
 	if err != nil || !slices.Equal(revision.Languages, draft.Languages) {
 		t.Errorf("version 1 has %q, error %v", revision.Languages, err)
 	}
 	history, err := campaigns.History(t.Context(), created.ID, campaign.HistoryRequest{}, 10)
-	if err != nil || !history.Events[0].Changes.Languages {
+	if err != nil || !history.Events[0].Changes.Languages || !history.Events[0].Changes.Instructions {
 		t.Errorf("got %+v, error %v", history.Events, err)
 	}
 }
@@ -184,7 +190,7 @@ func TestACampaignFromBeforeTheChoiceKeepsItsLanguages(t *testing.T) {
 	campaigns := NewCampaigns(pool)
 	created := createCampaign(t, campaigns, everyone)
 	execute(t, pool, `UPDATE campaigns SET languages = NULL, language = 'de'`)
-	changeHistory(t, pool, `UPDATE campaign_events SET draft = draft - 'languages'`)
+	changeHistory(t, pool, `UPDATE campaign_events SET draft = draft - 'languages' - 'instructions'`)
 
 	want := []string{"de", "tr", "en"}
 	got, err := campaigns.Get(t.Context(), created.ID)
@@ -200,7 +206,7 @@ func TestACampaignFromBeforeTheChoiceKeepsItsLanguages(t *testing.T) {
 		t.Fatal(err)
 	}
 	history, err := campaigns.History(t.Context(), created.ID, campaign.HistoryRequest{}, 10)
-	if err != nil || history.Events[0].Changes.Languages {
+	if err != nil || history.Events[0].Changes.Languages || history.Events[0].Changes.Instructions {
 		t.Errorf("the history shows other languages: %+v, error %v", history.Events[0].Changes, err)
 	}
 }

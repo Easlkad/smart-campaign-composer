@@ -159,8 +159,8 @@ func (c *Campaigns) History(ctx context.Context, id string, request campaign.His
 		err := row.Scan(&event.Number, &event.GroupStart, &event.Kind, &event.Version, &event.Saves, &event.BeganAt, &event.At, &event.Details,
 			&event.By, &after, &event.PreviousVersion, &previous, &first, &mainLanguage)
 		if after != nil && previous != nil {
-			previous.FillLanguages(mainLanguage)
-			after.FillLanguages(mainLanguage)
+			previous.FillMissing(mainLanguage)
+			after.FillMissing(mainLanguage)
 			event.Changes = new(campaign.Compare(*previous, *after))
 		}
 		firsts = append(firsts, first)
@@ -199,7 +199,7 @@ func (c *Campaigns) Revision(ctx context.Context, id string, version int) (campa
 	if err != nil {
 		return campaign.Revision{}, fmt.Errorf("read revision: %w", err)
 	}
-	revision.FillLanguages(mainLanguage)
+	revision.FillMissing(mainLanguage)
 	return revision, nil
 }
 

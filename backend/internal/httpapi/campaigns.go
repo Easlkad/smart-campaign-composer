@@ -10,6 +10,7 @@ import (
 
 	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
@@ -46,6 +47,8 @@ type draftRequest struct {
 	// Languages may be missing. A new campaign then gets all that are offered,
 	// and a saved one keeps its own.
 	Languages []string `json:"languages"`
+	// Instructions may be missing, which keeps them. Others can only be removed.
+	Instructions []compose.Instruction `json:"instructions"`
 }
 
 func (r draftRequest) draft() (campaign.Draft, error) {
@@ -56,7 +59,7 @@ func (r draftRequest) draft() (campaign.Draft, error) {
 		// Without an A/B test nobody has to know about variants.
 		r.Texts[i].Variant = cmp.Or(text.Variant, content.A)
 	}
-	return campaign.Draft{Rule: *r.Rule, Texts: r.Texts, AngleB: r.AngleB, Languages: r.Languages}, nil
+	return campaign.Draft{Rule: *r.Rule, Texts: r.Texts, AngleB: r.AngleB, Languages: r.Languages, Instructions: r.Instructions}, nil
 }
 
 type createCampaignRequest struct {

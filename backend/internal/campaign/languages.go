@@ -9,10 +9,13 @@ import (
 	"smart-campaign-composer/internal/validation"
 )
 
-// FillLanguages is for what was saved before marketers could choose.
-func (d *Draft) FillLanguages(mainLanguage string) {
+// FillMissing completes what an older release has saved.
+func (d *Draft) FillMissing(mainLanguage string) {
 	if d.Languages == nil {
 		d.Languages = content.LanguagesBeforeChoice(mainLanguage)
+	}
+	if d.Instructions == nil {
+		d.Instructions = []compose.Instruction{}
 	}
 }
 

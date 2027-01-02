@@ -18,7 +18,7 @@ const unknownID = "00000000-0000-0000-0000-000000000000"
 
 var everyone = campaign.Draft{
 	Rule:  segment.Rule{Conditions: []segment.Condition{}},
-	Texts: []campaign.Text{turkishText}, Languages: []string{"tr", "en"},
+	Texts: []campaign.Text{turkishText}, Languages: []string{"tr", "en"}, Instructions: []compose.Instruction{},
 }
 
 var (

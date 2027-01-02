@@ -39,8 +39,8 @@ func TestRestoringChecksTheOldDraftAgain(t *testing.T) {
 		"a city that is gone":  {now, Snapshot{Draft: Draft{Rule: inCity("Atlantis"), Texts: validTexts}}, 7, 3, isInvalid, 0},
 		"a language not known": {now, Snapshot{Draft: Draft{Texts: []Text{{Language: "xx", Variant: content.A}}}}, 7, 3, is(ErrInvalidContent), 0},
 	} {
-		tt.saved.FillLanguages("tr")
-		tt.old.FillLanguages("tr")
+		tt.saved.FillMissing("tr")
+		tt.old.FillMissing("tr")
 		store := &fakeStore{saved: tt.saved, revisions: map[int]Snapshot{3: tt.old}}
 		_, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).Restore(t.Context(), "id", "ada", Restoration{Version: tt.version, From: tt.from, Request: KnownRequest{At: &seen}})
 		if !tt.check(err) || store.changes != tt.changes {

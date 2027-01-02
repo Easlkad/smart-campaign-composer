@@ -17,18 +17,27 @@ var contentPrompt string
 //go:embed variant_prompt.md
 var variantPrompt string
 
+// instructionsPrompt is added only when there are some, for the same reason.
+//
+//go:embed instructions_prompt.md
+var instructionsPrompt string
+
 type contentInput struct {
 	Brief    string       `json:"brief"`
 	Audience segment.Rule `json:"audience"`
 	Language string       `json:"language"`
 	*compose.Alternative
+	Instructions []compose.WrittenInstruction `json:"instructions,omitempty"`
 }
 
 func (m *Model) WriteContent(ctx context.Context, request compose.ContentRequest, onPiece func(string) error) error {
-	input := contentInput{Brief: request.Brief, Audience: request.Rule, Language: request.Language, Alternative: request.Alternative}
+	input := contentInput{Brief: request.Brief, Audience: request.Rule, Language: request.Language, Alternative: request.Alternative, Instructions: request.Instructions}
 	prompt := contentPrompt
 	if request.Alternative != nil {
 		prompt += variantPrompt
+	}
+	if len(request.Instructions) > 0 {
+		prompt += instructionsPrompt
 	}
 	return m.streamJSON(ctx, prompt, input, contentSchema(), onPiece)
 }

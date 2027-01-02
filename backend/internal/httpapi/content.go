@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -41,6 +42,9 @@ type composeContentRequest struct {
 	Languages []string `json:"languages"`
 	// Alternative asks for text B of an A/B test.
 	Alternative *compose.Alternative `json:"alternative"`
+	// Variant is a when it is missing. It selects the instructions.
+	Variant      content.Variant       `json:"variant"`
+	Instructions []compose.Instruction `json:"instructions"`
 	// CampaignID is empty as long as the campaign has not been saved.
 	CampaignID string `json:"campaign_id"`
 }
@@ -52,7 +56,7 @@ func (r composeContentRequest) task() (compose.Task, error) {
 	return compose.Task{
 		Brief: r.Brief, Rule: *r.Rule,
 		Readers:     content.Readers{Language: r.Language, MainLanguage: r.MainLanguage, Languages: r.Languages},
-		Alternative: r.Alternative,
+		Alternative: r.Alternative, Variant: cmp.Or(r.Variant, content.A), Instructions: r.Instructions,
 	}, nil
 }
 

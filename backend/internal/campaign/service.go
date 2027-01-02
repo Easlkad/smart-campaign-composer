@@ -87,6 +87,9 @@ func (s *Service) Create(ctx context.Context, by account.UserID, origin Origin, 
 	if draft.Languages, err = s.chooseLanguages(origin.Language, draft.Languages, nil); err != nil {
 		return Campaign{}, err
 	}
+	if draft.Instructions, err = keepInstructions(draft.Instructions, nil); err != nil {
+		return Campaign{}, err
+	}
 	if err := checkTexts(draft); err != nil {
 		return Campaign{}, err
 	}
@@ -134,6 +137,9 @@ func (s *Service) Update(ctx context.Context, id string, by account.UserID, vers
 		return Campaign{}, err
 	}
 	if draft.Languages, err = s.chooseLanguages(saved.Language, draft.Languages, saved.Languages); err != nil {
+		return Campaign{}, err
+	}
+	if draft.Instructions, err = keepInstructions(draft.Instructions, saved.Instructions); err != nil {
 		return Campaign{}, err
 	}
 	if err := checkTexts(draft); err != nil {
