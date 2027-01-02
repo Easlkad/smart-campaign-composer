@@ -11,9 +11,11 @@ export interface CampaignFilters {
   createdFrom: string
   createdTo: string
   order: 'newest' | 'oldest'
+  /** Shows the plain list also when nothing is filtered. */
+  all: boolean
 }
 
-export const noFilters: Readonly<CampaignFilters> = { text: '', states: [], creator: '', createdFrom: '', createdTo: '', order: 'newest' }
+export const noFilters: Readonly<CampaignFilters> = { text: '', states: [], creator: '', createdFrom: '', createdTo: '', order: 'newest', all: false }
 
 /** The same limit as in the backend. */
 export const maxTextLength = 200
@@ -32,11 +34,40 @@ export function readFilters(search: string): CampaignFilters {
     createdFrom: reversed ? '' : createdFrom,
     createdTo: reversed ? '' : createdTo,
     order: parameters.get('sort') === 'oldest' ? 'oldest' : 'newest',
+    all: parameters.get('view') === 'all',
   }
 }
 
-/** The same names serve the address of the page and the api, see docs/api/campaign-list.md. */
+/** The address of the first page. */
 export function writeFilters(filters: CampaignFilters): string {
+  const parameters = toParameters(filters)
+  if (filters.all) parameters.set('view', 'all')
+  return parameters.toString()
+}
+
+/** The address of another page with the same filters. */
+export function turnPage(search: string, cursor: string): string {
+  const parameters = new URLSearchParams(writeFilters(readFilters(search)))
+  parameters.set('cursor', cursor)
+  return parameters.toString()
+}
+
+export function isFiltered(filters: CampaignFilters): boolean {
+  return toParameters(filters).size > 0
+}
+
+/** What the api is asked for, or undefined for the campaigns in their groups. */
+export function readQuery(search: string): string | undefined {
+  const filters = readFilters(search)
+  if (!filters.all && !isFiltered(filters)) return undefined
+  const parameters = toParameters(filters)
+  const cursor = new URLSearchParams(search).get('cursor')
+  if (cursor) parameters.set('cursor', cursor)
+  return parameters.toString()
+}
+
+/** The address uses the same names as the api, see docs/api/campaign-list.md. */
+function toParameters(filters: CampaignFilters): URLSearchParams {
   const parameters = new URLSearchParams()
   if (filters.text) parameters.set('q', filters.text)
   for (const state of filters.states) parameters.append('status', state)
@@ -44,7 +75,7 @@ export function writeFilters(filters: CampaignFilters): string {
   if (filters.createdFrom) parameters.set('created_from', filters.createdFrom)
   if (filters.createdTo) parameters.set('created_to', filters.createdTo)
   if (filters.order !== noFilters.order) parameters.set('sort', filters.order)
-  return parameters.toString()
+  return parameters
 }
 
 /** Days in this form are in the same order as their texts. */

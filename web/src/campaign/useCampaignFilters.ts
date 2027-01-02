@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
-import { noFilters, readFilters, writeFilters, type CampaignFilters } from './filters.ts'
+import { isFiltered, noFilters, readFilters, writeFilters, type CampaignFilters } from './filters.ts'
 
 const typingPauseMs = 300
 
@@ -53,6 +53,6 @@ export function useCampaignFilters(search: () => string, history: History) {
   }, { flush: 'sync' })
   onScopeDispose(() => clearTimeout(timer))
 
-  const active = computed(() => writeFilters(filters.value) !== '')
+  const active = computed(() => isFiltered(filters.value))
   return { filters, text, active, type, applyText, change, clear }
 }

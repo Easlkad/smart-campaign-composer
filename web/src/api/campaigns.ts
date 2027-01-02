@@ -12,8 +12,22 @@ export function getCampaign(id: string): Promise<Campaign> {
 }
 
 /** The newest campaigns first. */
-export async function listCampaigns(): Promise<CampaignSummary[]> {
-  return (await getJSON<{ campaigns: CampaignSummary[] }>('/campaigns')).campaigns
+export async function listCampaigns(signal: AbortSignal): Promise<CampaignSummary[]> {
+  return (await getJSON<{ campaigns: CampaignSummary[] }>('/campaigns', signal)).campaigns
+}
+
+/** One page of everything that the query finds, see docs/api/campaign-list.md. */
+export interface CampaignPage {
+  campaigns: CampaignSummary[]
+  /** On all pages. */
+  total: number
+  /** Null where there is nothing more. */
+  previous_cursor: string | null
+  next_cursor: string | null
+}
+
+export function searchCampaigns(query: string, signal: AbortSignal): Promise<CampaignPage> {
+  return getJSON(`/campaigns/search?${query}`, signal)
 }
 
 /** Everybody who has created a campaign, by name. */
