@@ -56,6 +56,18 @@ export function errorMessage(error: unknown): string {
   return known ?? 'Beklenmeyen bir hata oluştu. Yeniden deneyin.'
 }
 
+/** The same codes mean something else for a version that was saved long ago. */
+export function restoreErrorMessage(error: unknown): string {
+  switch (error instanceof ApiError && error.code) {
+    case 'invalid_rule':
+      return 'Bu sürümün hedef kitlesi artık geçerli değil. Örneğin bir şehir veya kategori kaldırılmış olabilir.'
+    case 'invalid_content':
+      return 'Bu sürümün metinleri bugünkü kurallara uymuyor.'
+    default:
+      return errorMessage(error)
+  }
+}
+
 function describe({ code, details }: ApiError): string | undefined {
   const parts = Array.isArray(details) ? details : []
   switch (code) {

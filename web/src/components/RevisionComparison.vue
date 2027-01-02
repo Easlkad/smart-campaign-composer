@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { nextTick, useTemplateRef } from 'vue'
+import { nextTick, ref, useTemplateRef } from 'vue'
 
 import { formatMoment } from '../format.ts'
 import type { Difference } from '../history/compareRevisions.ts'
+import type { Restoring } from '../history/restore.ts'
 import { useComparison, type LoadRevision } from '../history/useRevisions.ts'
+import RestoreQuestion from './RestoreQuestion.vue'
 
-const props = defineProps<{ before: number; after: number; currentVersion: number; load: LoadRevision }>()
+const props = defineProps<{ before: number; after: number; currentVersion: number; load: LoadRevision; restore?: Restoring }>()
 
 const { revisions, comparison, error, retry } = useComparison(props.load, () => [props.before, props.after])
 
@@ -18,6 +20,16 @@ async function tryAgain() {
 }
 
 const kinds: Record<Difference['kind'], string> = { changed: 'Değişti', added: 'Eklendi', removed: 'Kaldırıldı' }
+
+/** The version that a person wants back. */
+const chosen = ref<number>()
+
+async function cancel() {
+  const version = chosen.value
+  chosen.value = undefined
+  await nextTick()
+  area.value?.querySelector<HTMLElement>(`[data-version='${version}']`)?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -29,11 +41,24 @@ const kinds: Record<Difference['kind'], string> = { changed: 'Değişti', added:
     <p v-else-if="!revisions || !comparison" role="status">Sürümler yükleniyor…</p>
     <template v-else>
       <div class="versions">
-        <p v-for="(revision, index) in revisions" :key="index">
-          <strong>{{ index === 0 ? 'Önce' : 'Sonra' }}</strong>{{ ' ' }}
-          <span class="version">Sürüm {{ revision.version }} · {{ formatMoment(revision.at) }}{{ revision.version === currentVersion ? ' · şu anki' : '' }}</span>
-        </p>
+        <div v-for="(revision, index) in revisions" :key="index" class="head">
+          <p>
+            <strong>{{ index === 0 ? 'Önce' : 'Sonra' }}</strong>{{ ' ' }}
+            <span class="version">Sürüm {{ revision.version }} · {{ formatMoment(revision.at) }}{{ revision.version === currentVersion ? ' · şu anki' : '' }}</span>
+          </p>
+          <button
+            v-if="restore && revision.version !== currentVersion"
+            class="return"
+            type="button"
+            :data-version="revision.version"
+            :aria-label="`Bu hale dön: sürüm ${revision.version}`"
+            @click="chosen = revision.version"
+          >
+            Bu hale dön
+          </button>
+        </div>
       </div>
+      <RestoreQuestion v-if="restore && chosen !== undefined" :key="chosen" :version="chosen" :restore="restore" @cancel="cancel" />
       <section v-for="{ name, kind, before: old, after: now } in comparison.differences" :key="name" class="difference">
         <h3>
           {{ name }} <span class="kind">{{ kinds[kind] }}</span>

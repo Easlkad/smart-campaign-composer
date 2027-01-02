@@ -5,10 +5,18 @@ import { computed, ref, type Component } from 'vue'
 import { formatMoments } from '../format.ts'
 import { describeEvent } from '../history/describeEvent.ts'
 import type { EventKind, HistoryEvent } from '../history/history.ts'
+import type { Restoring } from '../history/restore.ts'
 import type { LoadRevision } from '../history/useRevisions.ts'
 import RevisionComparison from './RevisionComparison.vue'
 
-const props = defineProps<{ event: HistoryEvent; testing: boolean; currentVersion: number; loadRevision: LoadRevision }>()
+const props = defineProps<{
+  event: HistoryEvent
+  testing: boolean
+  currentVersion: number
+  loadRevision: LoadRevision
+  /** Undefined when the campaign cannot change anymore. */
+  restore?: Restoring
+}>()
 
 const open = ref(false)
 
@@ -51,6 +59,7 @@ const description = computed(() => describeEvent(props.event, props.testing))
       :after="event.version"
       :currentVersion="currentVersion"
       :load="loadRevision"
+      :restore="restore"
     />
   </li>
 </template>

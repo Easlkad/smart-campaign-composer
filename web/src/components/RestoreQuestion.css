@@ -1,0 +1,20 @@
+.question {
+  display: grid;
+  gap: 12px;
+  margin-bottom: var(--space-3);
+  background: var(--color-background);
+}
+
+strong {
+  font-weight: 600;
+}
+
+.problem {
+  color: var(--color-danger-text);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

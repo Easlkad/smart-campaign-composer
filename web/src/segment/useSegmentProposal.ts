@@ -26,8 +26,23 @@ export function useSegmentProposal() {
     return show(savedBrief, async () => ({ language, rule, unsupported, audience: await countAudience(rule, language) }))
   }
 
+  /** Shows another rule of the same campaign. The old one stays until the new audience is counted. */
+  async function replace({ language, rule, unsupported }: Origin & Draft) {
+    try {
+      proposal.value = { language, rule, unsupported, audience: await countAudience(rule, language) }
+      stopEditing()
+    } catch (reason) {
+      clearProposal()
+      error.value = errorMessage(reason)
+    }
+  }
+
   function clear() {
     brief.value = ''
+    clearProposal()
+  }
+
+  function clearProposal() {
     proposal.value = undefined
     error.value = ''
     stopEditing()
@@ -83,7 +98,7 @@ export function useSegmentProposal() {
   }
 
   return {
-    brief, proposal, loading, error, compose, restore, clear,
+    brief, proposal, loading, error, compose, restore, replace, clear,
     editing, applying, editError, startEditing, stopEditing, applyRule,
   }
 }

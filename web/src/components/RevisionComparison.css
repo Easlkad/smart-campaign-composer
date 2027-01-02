@@ -30,6 +30,28 @@
   grid-column: 2;
 }
 
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+
+.return {
+  min-height: 2.75rem;
+  margin-block: -10px;
+  padding: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: var(--text-small);
+}
+
+.return:hover:not(:disabled) {
+  background: none;
+  color: var(--color-primary-hover);
+}
+
 strong,
 h3 {
   font-weight: 600;

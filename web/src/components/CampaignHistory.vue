@@ -2,12 +2,13 @@
 import { nextTick, ref, useTemplateRef } from 'vue'
 
 import type { Campaign } from '../campaign/campaign.ts'
+import type { Restoring } from '../history/restore.ts'
 import { keyOf, useHistory } from '../history/useHistory.ts'
 import { createRevisions } from '../history/useRevisions.ts'
 import HistoryLine from './HistoryLine.vue'
 
 /** The list follows one campaign, so its parent sets the ID as the key. */
-const props = defineProps<{ campaign: Campaign }>()
+const props = defineProps<{ campaign: Campaign; restore?: Restoring }>()
 
 const everySave = ref(false)
 const { shown, error, loading, loadOlder, retry } = useHistory(props.campaign.id, () => !everySave.value, () => props.campaign)
@@ -44,6 +45,7 @@ async function press(load: () => Promise<void>) {
         :testing="campaign.angle_b !== ''"
         :currentVersion="campaign.version"
         :loadRevision="loadRevision"
+        :restore="restore"
       />
     </ol>
     <p v-else-if="loading" class="bottom" role="status">Geçmiş yükleniyor…</p>

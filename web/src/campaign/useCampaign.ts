@@ -1,11 +1,13 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
-import { approveCampaign, createCampaign, getCampaign, requestApproval, updateCampaign } from '../api/campaigns.ts'
-import { errorMessage } from '../api/errorMessage.ts'
+import { approveCampaign, createCampaign, getCampaign, requestApproval, restoreCampaign, updateCampaign } from '../api/campaigns.ts'
+import { errorMessage, restoreErrorMessage } from '../api/errorMessage.ts'
 import { ApiError } from '../api/http.ts'
+import type { RestoreResult } from '../history/restore.ts'
 import type { Campaign, Decision, Draft, Origin } from './campaign.ts'
 
 const saveDelayMs = 500
+const notSaved = 'Son değişiklikleriniz kaydedilemediği için eski sürüme dönülmedi. Önce kaydetme sorununu çözün.'
 const undecided: Decision = { gapsAccepted: false, everyoneAccepted: false, groupsAccepted: false, fallbacksAccepted: [], scheduledAt: null }
 
 /** What can be tried again after it has failed, besides saving. */
@@ -165,6 +167,57 @@ export function useCampaign() {
     }
   }
 
+  /**
+   * Learns what others have done. Only a new version would be noticed by the
+   * next save, but not that somebody has asked for an approval.
+   */
+  async function refresh(): Promise<string> {
+    if (!(await saveNow())) return whyNotSaved()
+    const before = saved.value
+    if (before === undefined) return ''
+    try {
+      const now = await getCampaign(before.id)
+      if (saved.value !== before || busy.value || unsaved.value) return '' // An edit on this page was faster.
+      if (now.version === before.version && now.approved_at === before.approved_at) {
+        saved.value = now
+        return ''
+      }
+      // Taking it over would let the next save overwrite what somebody else has done.
+      return stopSaving(new ApiError(now.approved_at === null ? 'version_conflict' : 'already_approved'))
+    } catch (reason) {
+      return errorMessage(reason)
+    }
+  }
+
+  /** Returns to an old version. The last edit is saved before, so that it stays in the history. */
+  async function restore(from: number): Promise<RestoreResult> {
+    if (!(await saveNow())) return { error: whyNotSaved(), changed: false }
+    const before = saved.value
+    if (before === undefined || !upToDate.value) return { error: error.value || notSaved, changed: false }
+    let refused = ''
+    const done = await run(async () => {
+      try {
+        return await restoreCampaign(before.id, before.version, from)
+      } catch (reason) {
+        if (isOutdated(reason)) throw reason
+        // The campaign is as it was, so only the question has to say so.
+        refused = restoreErrorMessage(reason)
+        return before
+      }
+    })
+    return { error: done ? refused : error.value, changed: done && saved.value?.version !== before.version }
+  }
+
+  function whyNotSaved(): string {
+    return outdated.value ? error.value : notSaved
+  }
+
+  function stopSaving(reason: unknown): string {
+    outdated.value = true
+    error.value = errorMessage(reason)
+    return error.value
+  }
+
   /** Takes over what another part of the page has done with the campaign. */
   function replace(campaign: Campaign) {
     if (campaign.id === saved.value?.id) {
@@ -186,7 +239,7 @@ export function useCampaign() {
     void save()
   })
 
-  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, saveNow, request, approve, replace, changeDecision, retry, clear }
+  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, saveNow, request, approve, refresh, restore, replace, changeDecision, retry, clear }
 }
 
 function isOutdated(reason: unknown): boolean {

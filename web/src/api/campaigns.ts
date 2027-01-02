@@ -74,6 +74,11 @@ export function listHistory(id: string, grouped: boolean, cursor: string | undef
   return getJSON(`${campaignPath(id)}/history?${query}`, signal)
 }
 
+/** Saves an old version once more, as the newest one. It ends a request for approval. */
+export function restoreCampaign(id: string, version: number, from: number): Promise<Campaign> {
+  return postJSON(`${campaignPath(id)}/restore`, { version, from_version: from })
+}
+
 export function getRevision(id: string, version: number): Promise<Revision> {
   return getJSON(`${campaignPath(id)}/revisions/${version}`)
 }
