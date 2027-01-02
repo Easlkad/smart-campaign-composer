@@ -48,6 +48,19 @@ curl -N -b session.txt http://localhost:18081/content/compose \
 - Portlar `.env` ile değiştirilebilir.
 - Seed tarihleri ilk kurulum anına göredir. Veritabanı uzun süre beklediyse "son 30 gün" kitleleri küçülür; `docker compose down -v` sıfırlar.
 
+### Yeni sürüme geçmek
+Veritabanı, yeni API açılmadan önce yükseltilir. Eski API o sırada çalışıyorsa yaptığı işlemler kampanya geçmişine yazılmaz, eski worker'ların bitirdiği kampanyaların bitiş zamanı da eksik kalır. Bu yüzden önce ikisi durdurulur:
+
+```bash
+docker compose exec -T postgres pg_dump -U campaign -Fc campaign > yedek.dump
+docker compose stop api worker
+docker compose up -d --build
+```
+
+- **Kesinti:** Yeni API açılana kadar arayüz çalışmaz. Gönderim durur, yeni worker'lar kuyrukta kaldığı yerden devam eder. 300 bin kampanyada yükseltme 60 saniye sürdü.
+- **Yarıda kalırsa:** Yeni API ve worker açılmaz. Son komut tekrar çalıştırılınca kaldığı yerden devam eder; o arada eski sürümü başlatmayın.
+- **Geri almak geçmişi siler:** Geçmişi ekleyen migration geri alınırsa tablo da kaldırılır. Bu yüzden yedek alınmadan geri alınmamalıdır.
+
 ## Mimari
 
 ```mermaid
@@ -95,6 +108,8 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 **Giriş ve yetki:** Pazarlamacı yazar ve onaya gönderir, yalnızca onaylayıcı onaylar; durdurmayı ikisi de yapabilir. Onaylayıcı kendi kampanyasını doğrudan, başkasınınkini ancak onaya gönderilmişse onaylar. Oluşturan, onaya gönderen, onaylayan ve durduran kişi kampanyada görünür. Oturum 1 saat kullanılmazsa, her durumda 12 saat sonra biter; aynı kişi yeniden girerse sayfadaki kaydedilmemiş iş durur. Uçlar ve hatalar: [docs/api/auth.md](docs/api/auth.md), kararlar: [#48, #50, #51](DECISIONS.md).
 
 **Kampanya listesi:** Açılışta kampanyalar durumlarına göre gruplanır. Brief'te arama, durum, oluşturan ve tarih filtreleri ile "Bütün kampanyalar" sayfalı düz bir liste açar. Seçimler adreste durur, bu yüzden geri tuşu, yenileme ve paylaşılan link aynı listeyi açar. Uçlar: [docs/api/campaign-list.md](docs/api/campaign-list.md), kararlar: [#53, #54](DECISIONS.md).
+
+**Kampanya geçmişi:** Her kayıt, kimin ne zaman yaptığıyla birlikte saklanır ve değiştirilemez. Onay, zamanlama, iptal ve durdurma da oradadır. Kampanyanın üstündeki özet kimin oluşturduğunu, onayladığını ve durdurduğunu gösterir; "Geçmiş" bütün olayları açar. Oradan iki sürüm karşılaştırılır, taslak eski bir sürüme döndürülür veya onaylanan hali okunur. Uçlar: [docs/api/campaign-history.md](docs/api/campaign-history.md), kararlar: [#55, #56](DECISIONS.md).
 
 - **Kullanıcı eklemek:** `docker compose run --rm --build user add ayse approver Ayşe Yılmaz` parolayı bir kez gösterir. Tekrarlamak yeni parola verir ve açık oturumları kapatır. Kapatmak: `user disable ayse`.
 - **Demo dışında:** `.env` içinde `DEMO_USERS=false` demo hesaplarını kapatır, HTTPS arkasında `SECURE_COOKIES=true` gerekir.
@@ -172,6 +187,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Zamanlanmış kampanyanın alıcıları onayda belirlenir. Başlama saatine kadar kitleye yeni girenler mesaj almaz.
 - Durdurulan kampanya yeniden başlatılamaz. Aynı kitleye yeni kampanya açılırsa, mesajı almış olanlara tekrar gider.
 - Gruplu kampanya listesi en yeni 50 kaydı ve en uzun süredir onay bekleyen 50 kaydı gösterir; kalanlar arama veya "Bütün kampanyalar" ile bulunur. Sıralama yalnızca oluşturma tarihine göredir ve 1.000'den fazla sonuçta kesin toplam yazılmaz ([#53](DECISIONS.md)).
+- Geçmiş açıkken başkasının yaptığı değişiklik kendiliğinden görünmez; sayfa yenilenince, bir düzenleme kaydedilince veya eski sürüme dönülmek istenince fark edilir. Durdurma ve bitiş ise canlı gelir ([#56](DECISIONS.md)).
 - Arayüz klavye, büyük yazı ve yüksek karşıtlıkla denendi, ama gerçek bir ekran okuyucuyla (NVDA, VoiceOver gibi) denenmedi ([#54](DECISIONS.md)).
 - Yeni sürüme geçerken önce eski worker'lar kapatılmalıdır: eski bir worker, biten bir kampanya sonradan değişirse listede saklanan sayıyı silmez ([#47](DECISIONS.md)).
 - Yazarken gösterilen metin uzunluğu bütün müşterilere göre hesaplanır, kitle için biraz fazla olabilir. Onayı yalnızca kitlenin kendi uzunluğu engeller ([#46](DECISIONS.md)).

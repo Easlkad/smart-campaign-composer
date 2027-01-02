@@ -12,7 +12,6 @@ import (
 	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/compose"
-	"smart-campaign-composer/internal/segment"
 )
 
 // personColumn is NULL when nobody is known.
@@ -22,8 +21,15 @@ func personColumn(campaigns, column string) string {
 
 // requestColumns are NULL when the request was for an older version.
 func requestColumns(campaigns string) string {
-	current := `CASE WHEN ` + campaigns + `.approval_requested_version = ` + campaigns + `.version THEN `
-	return current + campaigns + `.approval_requested_at END, ` + current + personColumn(campaigns, "approval_requested_by") + ` END`
+	return requestedAt(campaigns) + `, ` + ifRequested(campaigns) + personColumn(campaigns, "approval_requested_by") + ` END`
+}
+
+func requestedAt(campaigns string) string {
+	return ifRequested(campaigns) + campaigns + `.approval_requested_at END`
+}
+
+func ifRequested(campaigns string) string {
+	return `CASE WHEN ` + campaigns + `.approval_requested_version = ` + campaigns + `.version THEN `
 }
 
 var campaignColumns = `
@@ -33,6 +39,8 @@ var campaignColumns = `
 		FROM (SELECT language, variant, sms, email_subject, email_body, written_for, edited, recheck FROM campaign_contents WHERE campaign_id = campaigns.id) text
 	),
 	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined,
+	CASE WHEN approved_at IS NOT NULL AND ` + hasStarted + ` THEN coalesce(scheduled_at, approved_at) END,
+	CASE WHEN ` + hasStarted + ` THEN final_at END,
 	` + personColumn("campaigns", "created_by") + `, ` +
 	personColumn("campaigns", "approved_by") + `, ` + personColumn("campaigns", "stopped_by") + `, ` +
 	requestColumns("campaigns")
@@ -64,8 +72,10 @@ func (c *Campaigns) Create(ctx context.Context, by account.UserID, origin campai
 		if err != nil {
 			return err
 		}
-		created, err = writeTexts(ctx, tx, campaignID, draft.Texts)
-		return err
+		if created, err = writeTexts(ctx, tx, campaignID, draft.Texts); err != nil {
+			return err
+		}
+		return recordEvent(ctx, tx, campaignID, newEvent{kind: campaign.EventCreated, version: created.Version, by: by, draft: new(created.Snapshot())})
 	})
 	if err != nil {
 		return campaign.Campaign{}, fmt.Errorf("create campaign: %w", err)
@@ -161,7 +171,7 @@ func (c *Campaigns) countMessages(ctx context.Context, campaignID pgtype.UUID) (
 	return count, nil
 }
 
-func (c *Campaigns) Update(ctx context.Context, id string, version int, draft campaign.Draft, unsupported []segment.Gap) (campaign.Campaign, error) {
+func (c *Campaigns) Update(ctx context.Context, id string, by account.UserID, edit campaign.Edit) (campaign.Campaign, error) {
 	campaignID, err := parseID(id)
 	if err != nil {
 		return campaign.Campaign{}, err
@@ -169,21 +179,27 @@ func (c *Campaigns) Update(ctx context.Context, id string, version int, draft ca
 
 	// The conditions make reading, comparing and writing a single step. The
 	// row stays locked while the texts change, so an approval sees all or none.
-	const query = `
+	// Postgres checks them again after it has waited for a request.
+	query := `
 		UPDATE campaigns SET rule = $3, unsupported = $4, angle_b = $5, version = version + 1
-		WHERE id = $1 AND version = $2 AND approved_at IS NULL
-		RETURNING id`
+		WHERE id = $1 AND version = $2 AND approved_at IS NULL AND ` + requestedAt("campaigns") + ` IS NOT DISTINCT FROM $6
+		RETURNING coalesce(old.approval_requested_version = old.version, false) AND declined = ''`
 
 	var updated campaign.Campaign
 	err = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, query, campaignID, version, draft.Rule, unsupported, draft.AngleB).Scan(&campaignID); err != nil {
+		after := edit.After
+		var endedRequest bool
+		err := tx.QueryRow(ctx, query, campaignID, edit.Before.Version, after.Rule, after.Unsupported, after.AngleB, edit.KnownRequest.At).Scan(&endedRequest)
+		if err != nil {
 			return err
 		}
-		updated, err = writeTexts(ctx, tx, campaignID, draft.Texts)
-		return err
+		if updated, err = writeTexts(ctx, tx, campaignID, after.Texts); err != nil {
+			return err
+		}
+		return recordEdit(ctx, tx, campaignID, by, edit, updated, endedRequest)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return campaign.Campaign{}, c.explainMissedUpdate(ctx, id)
+		return campaign.Campaign{}, c.explainMissedUpdate(ctx, id, edit)
 	}
 	if err != nil {
 		return campaign.Campaign{}, fmt.Errorf("update campaign: %w", err)
@@ -206,7 +222,7 @@ func writeTexts(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, texts []
 	return scanCampaign(tx.QueryRow(ctx, getCampaignQuery, campaignID))
 }
 
-func (c *Campaigns) explainMissedUpdate(ctx context.Context, id string) error {
+func (c *Campaigns) explainMissedUpdate(ctx context.Context, id string, edit campaign.Edit) error {
 	current, err := c.Get(ctx, id)
 	if err != nil {
 		return err
@@ -214,17 +230,23 @@ func (c *Campaigns) explainMissedUpdate(ctx context.Context, id string) error {
 	if current.ApprovedAt != nil {
 		return campaign.ErrAlreadyApproved
 	}
-	return campaign.ErrVersionConflict
+	if current.Version != edit.Before.Version {
+		return campaign.ErrVersionConflict
+	}
+	return campaign.ErrRequestChanged
 }
 
 // Decline may meet an approval. Whichever locks the row first wins.
-func (c *Campaigns) Decline(ctx context.Context, id string, reason compose.DeclineReason) error {
+func (c *Campaigns) Decline(ctx context.Context, id string, by account.UserID, reason compose.DeclineReason) error {
 	campaignID, err := parseID(id)
 	if err != nil {
 		return err
 	}
 	const query = `UPDATE campaigns SET declined = $2 WHERE id = $1 AND approved_at IS NULL AND declined = ''`
-	if _, err := c.pool.Exec(ctx, query, campaignID, reason); err != nil {
+	err = c.changeOnce(ctx, campaignID, query, []any{reason}, func(version int, _ bool) newEvent {
+		return newEvent{kind: campaign.EventDeclined, version: version, by: by, details: map[string]compose.DeclineReason{"reason": reason}}
+	})
+	if err != nil {
 		return fmt.Errorf("decline campaign: %w", err)
 	}
 	return nil
@@ -241,7 +263,10 @@ func (c *Campaigns) RequestApproval(ctx context.Context, id string, by account.U
 		UPDATE campaigns SET approval_requested_at = now(), approval_requested_by = $3, approval_requested_version = version
 		WHERE id = $1 AND version = $2 AND approved_at IS NULL AND declined = ''
 			AND approval_requested_version IS DISTINCT FROM version`
-	if _, err := c.pool.Exec(ctx, query, campaignID, version, by); err != nil {
+	err = c.changeOnce(ctx, campaignID, query, []any{version, by}, func(version int, _ bool) newEvent {
+		return newEvent{kind: campaign.EventApprovalRequested, version: version, by: by}
+	})
+	if err != nil {
 		return campaign.Campaign{}, fmt.Errorf("request approval: %w", err)
 	}
 	current, err := c.Get(ctx, id)
@@ -269,6 +294,9 @@ func (c *Campaigns) Approve(ctx context.Context, id string, by account.UserID, a
 			return nil // Somebody else was faster. The campaign is read below.
 		}
 		if err != nil {
+			return err
+		}
+		if err := recordApproval(ctx, tx, campaignID, by, approval); err != nil {
 			return err
 		}
 		return saveRecipients(ctx, tx, approved)
@@ -302,6 +330,7 @@ func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
 	err := row.Scan(&c.ID, &c.Brief, &c.Language, &c.Unsupported, &c.Rule, &c.Texts,
 		&c.AngleB, &c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt, &c.Declined,
+		&c.SendingStartedAt, &c.SendingFinishedAt,
 		&c.CreatedBy, &c.ApprovedBy, &c.StoppedBy, &c.RequestedAt, &c.RequestedBy)
 	return c, err
 }

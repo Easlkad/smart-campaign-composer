@@ -27,8 +27,9 @@ type Store interface {
 	// customers whom the rule selects now, afterwards those with a message.
 	CountVariants(ctx context.Context, campaign Campaign) (VariantCounts, error)
 	// Update fails with ErrVersionConflict or ErrAlreadyApproved when the
-	// campaign is no longer the draft that the caller has read.
-	Update(ctx context.Context, id string, version int, draft Draft, unsupported []segment.Gap) (Campaign, error)
+	// campaign is no longer the draft that the caller has read, and with
+	// ErrRequestChanged when it would end a request that nobody has seen.
+	Update(ctx context.Context, id string, by account.UserID, edit Edit) (Campaign, error)
 	// RequestApproval asks for the approval of this version. Asking again
 	// changes nothing and returns the campaign with the first request.
 	RequestApproval(ctx context.Context, id string, by account.UserID, version int) (Campaign, error)
@@ -38,10 +39,14 @@ type Store interface {
 	Approve(ctx context.Context, id string, by account.UserID, approval Approval) (Campaign, error)
 	// Decline closes a draft for good. It changes nothing when the campaign is
 	// approved or was declined before.
-	Decline(ctx context.Context, id string, reason compose.DeclineReason) error
+	Decline(ctx context.Context, id string, by account.UserID, reason compose.DeclineReason) error
 	// Stop ends an approved campaign for good, also before its first message.
 	// Stopping it again changes nothing. A draft fails with ErrNotApproved.
 	Stop(ctx context.Context, id string, by account.UserID) (Campaign, error)
+	// History returns the newest events first. Every change above adds its own.
+	History(ctx context.Context, id string, request HistoryRequest, pageLength int) (History, error)
+	// Revision fails with ErrRevisionNotFound for a version that was not kept.
+	Revision(ctx context.Context, id string, version int) (Revision, error)
 }
 
 // Audience knows the customers.
@@ -114,8 +119,9 @@ func (s *Service) Search(ctx context.Context, search Search) (Page, error) {
 
 func (s *Service) Creators(ctx context.Context) ([]Person, error) { return s.store.Creators(ctx) }
 
-// Update ends a request for approval, unless the draft is the same as before.
-func (s *Service) Update(ctx context.Context, id string, version int, draft Draft) (Campaign, error) {
+// Update ends the known request for approval, unless the draft is the same as
+// before.
+func (s *Service) Update(ctx context.Context, id string, by account.UserID, version int, known KnownRequest, draft Draft) (Campaign, error) {
 	if err := s.checkRule(ctx, draft.Rule); err != nil {
 		return Campaign{}, err
 	}
@@ -134,8 +140,51 @@ func (s *Service) Update(ctx context.Context, id string, version int, draft Draf
 	if !reflect.DeepEqual(draft.Rule, saved.Rule) {
 		unsupported = segment.UncheckGaps(unsupported)
 	}
+	if saved.ApprovedAt != nil {
+		return Campaign{}, ErrAlreadyApproved
+	}
+	if saved.Version != version {
+		return Campaign{}, ErrVersionConflict
+	}
 	// The store refuses the update when the campaign has changed since Get.
-	return s.store.Update(ctx, id, version, draft, unsupported)
+	return s.store.Update(ctx, id, by, Edit{Before: saved, After: Snapshot{Draft: draft, Unsupported: unsupported}, KnownRequest: known})
+}
+
+// Restore makes a new version of an old one. What is valid may have changed
+// since, so the old draft is checked like a new one.
+func (s *Service) Restore(ctx context.Context, id string, by account.UserID, restoration Restoration) (Campaign, error) {
+	saved, err := s.store.Get(ctx, id)
+	if err != nil {
+		return Campaign{}, err
+	}
+	if saved.ApprovedAt != nil {
+		return Campaign{}, ErrAlreadyApproved
+	}
+	if saved.Version != restoration.Version {
+		return Campaign{}, ErrVersionConflict
+	}
+	old, err := s.store.Revision(ctx, id, restoration.From)
+	if err != nil {
+		return Campaign{}, err
+	}
+	if err := s.checkRule(ctx, old.Rule); err != nil {
+		return Campaign{}, err
+	}
+	if err := checkTexts(saved.Language, old.Draft); err != nil {
+		return Campaign{}, err
+	}
+	if old.Draft.sameAs(saved.Draft) {
+		return saved, nil
+	}
+	return s.store.Update(ctx, id, by, Edit{Before: saved, After: old.Snapshot, RestoredFrom: restoration.From, KnownRequest: restoration.Request})
+}
+
+func (s *Service) History(ctx context.Context, id string, request HistoryRequest) (History, error) {
+	return s.store.History(ctx, id, request, pageLength)
+}
+
+func (s *Service) Revision(ctx context.Context, id string, version int) (Revision, error) {
+	return s.store.Revision(ctx, id, version)
 }
 
 // RequestApproval refuses what nobody could approve. What the rule misses is
@@ -236,8 +285,8 @@ func (s *Service) checkContent(ctx context.Context, saved Campaign) error {
 
 // Decline remembers that the model has refused a text, whatever becomes of the
 // page that asked for it.
-func (s *Service) Decline(ctx context.Context, id string, reason compose.DeclineReason) error {
-	return s.store.Decline(ctx, id, reason)
+func (s *Service) Decline(ctx context.Context, id string, by account.UserID, reason compose.DeclineReason) error {
+	return s.store.Decline(ctx, id, by, reason)
 }
 
 // Stop needs no version: an approved campaign does not change anymore.

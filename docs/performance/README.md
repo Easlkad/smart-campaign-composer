@@ -187,6 +187,24 @@ Paylaşımla en çok 6 bağlantı kullanıldı. Yük altında 8 müşteri gerçe
 - İlk iki satırda okunan kampanya sayısı, üçüncüde süren kampanyaların mesaj sayısı süreyi belirler; büyüdükçe uzamaları beklenir. 300 binden fazla kampanyayla ölçülmedi.
 - Süreler tek kullanıcıyladır. Aynı anda çok kişinin araması ölçülmedi.
 
+## Kampanya geçmişi
+300 bin kampanya ve 3,3 milyon olay. API üzerinden; okumalar 5 isteğin, kayıtlar art arda 101 kaydın ortancasıdır: [campaign-history.sh](campaign-history.sh), [çıktı](campaign-history.txt).
+
+| | Süre |
+|---|---|
+| Taslak kaydetmek, 580 bin olay varken | 4,1 ms (%95'i 5,9 ms altında) |
+| Taslak kaydetmek, 3,3 milyon olay varken | 6,0 ms (%95'i 10,6 ms altında) |
+| 20.000 kez kaydedilmiş kampanyanın son 25 grubu (1.250 kayıt) | 3,2 ms |
+| Aynı kampanyanın son 25 kaydı | 2,6 ms |
+| 15.000 kayıt geriden devam (cursor) | 2,5 ms |
+| Tek bir sürüm | 1,5 ms |
+| Eski sürüme dönüş (tek istek) | 7,0 ms |
+
+- **Migration:** 300 bin kampanyada iki migration birlikte 60 saniye sürdü. Bu sırada sürekli kampanya kaydedildi ve değiştirildi; en uzun kayıt 29 ms, bir önceki denemede 10 ms. Geçmişi eksik kampanya çıkmadı.
+- **Yer:** 3,3 milyon olay 3,3 GB, index'leri 0,4 GB. Buradaki metinler iki dilde ve olay başına yaklaşık 1 KB; gerçek metinlerin uzunluğu bunu değiştirir.
+- Okuma süresi kampanyanın toplam kayıt sayısına değil, sayfadaki grupların büyüklüğüne bağlıdır. 1.000'erlik gruplarla ayrı bir test var.
+- **Ölçülmeyen:** Aynı API üzerinden geçmiş olmadan kaydetmenin süresi ve aynı anda çok kişinin kaydetmesi.
+
 ## Onayın süresi
 Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi [approval.txt](approval.txt) dosyasının sonundadır. 1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
 

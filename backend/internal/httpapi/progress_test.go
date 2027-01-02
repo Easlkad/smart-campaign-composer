@@ -29,7 +29,12 @@ func (p *fakeProgress) Progress(context.Context, string) (campaign.Progress, err
 	if p.calls >= p.finishAt && p.err != nil {
 		return campaign.Progress{}, p.err
 	}
-	return campaign.Progress{Started: p.calls >= p.startAt, Finished: p.calls >= p.finishAt}, nil
+	progress := campaign.Progress{Started: p.calls >= p.startAt, Finished: p.calls >= p.finishAt}
+	if progress.Finished {
+		at := time.Date(2027, 1, 3, 7, 20, 0, 0, time.UTC)
+		progress.Stopped, progress.StoppedAt, progress.StoppedBy, progress.FinishedAt = true, &at, &campaign.Person{Username: "ada", Name: "Ada"}, &at
+	}
+	return progress, nil
 }
 
 func streamProgress(ctx context.Context, reader ProgressReader, stopping <-chan struct{}) *httptest.ResponseRecorder {
@@ -54,8 +59,11 @@ func TestProgressIsStreamedUntilTheEnd(t *testing.T) {
 		if passed := time.Since(startedAt); passed != 2*time.Second {
 			t.Errorf("took %s, want one event per second", passed)
 		}
-		if !strings.Contains(recorder.Body.String(), `"finished":true`) {
-			t.Error("the last event does not say that the campaign has finished")
+		events := strings.Split(strings.TrimSpace(recorder.Body.String()), "\n\n")
+		const running = `"finished":false,"stopped":false,"stopped_at":null,"stopped_by":null,"finished_at":null}`
+		const ended = `"finished":true,"stopped":true,"stopped_at":"2027-01-03T07:20:00Z","stopped_by":{"username":"ada","name":"Ada"},"finished_at":"2027-01-03T07:20:00Z"}`
+		if !strings.HasSuffix(events[0], running) || !strings.HasSuffix(events[len(events)-1], ended) {
+			t.Errorf("got the events %q", events)
 		}
 	})
 }

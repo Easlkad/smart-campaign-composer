@@ -28,7 +28,14 @@ func TestAnEditEndsTheRequest(t *testing.T) {
 		t.Errorf("the second request moved the time to %v, error %v", again.RequestedAt, err)
 	}
 
-	edited, err := campaigns.Update(t.Context(), created.ID, 1, inAdana, []segment.Gap{})
+	unaware := campaign.Edit{Before: created, After: campaign.Snapshot{Draft: inAdana, Unsupported: []segment.Gap{}}}
+	if _, err := campaigns.Update(t.Context(), created.ID, testUser, unaware); !errors.Is(err, campaign.ErrRequestChanged) {
+		t.Errorf("an edit by somebody who has not seen the request: got error %v", err)
+	}
+	if kept := requestOf(t, campaigns, created.ID); kept.At == nil || !kept.At.Equal(*first.RequestedAt) {
+		t.Errorf("the refused edit has changed the request to %v", kept.At)
+	}
+	edited, err := updateCampaign(t, campaigns, created.ID, 1, inAdana, []segment.Gap{})
 	if err != nil || edited.RequestedAt != nil || edited.RequestedBy != nil {
 		t.Errorf("after the edit: got request %+v, error %v", edited.ApprovalRequest, err)
 	}
@@ -67,11 +74,11 @@ func TestTheListKeepsOldRequests(t *testing.T) {
 		}
 	}
 	expect("the newest and the oldest request", ids[3], ids[0])
-	if _, err := campaigns.Update(t.Context(), ids[0], 1, inAdana, []segment.Gap{}); err != nil {
+	if _, err := updateCampaign(t, campaigns, ids[0], 1, inAdana, []segment.Gap{}); err != nil {
 		t.Fatal(err)
 	}
 	expect("the first was edited", ids[3], ids[1])
-	if err := campaigns.Decline(t.Context(), ids[1], "fraud"); err != nil {
+	if err := campaigns.Decline(t.Context(), ids[1], testUser, "fraud"); err != nil {
 		t.Fatal(err)
 	}
 	expect("the second was declined", ids[3], ids[2])
@@ -79,12 +86,14 @@ func TestTheListKeepsOldRequests(t *testing.T) {
 	expect("the third was approved", ids[3])
 }
 
-// Whatever comes first, nobody finds a request for texts they did not see.
+// Whatever comes first, nobody finds a request for texts they did not see, and
+// no request disappears that the editor did not see.
 func TestARequestMeetsAnEdit(t *testing.T) {
 	pool := newTestPool(t)
 	campaigns := NewCampaigns(pool)
 	for range 30 {
 		id := createCampaign(t, campaigns, everyone).ID
+		var refused bool
 		var group sync.WaitGroup
 		group.Go(func() {
 			if _, err := campaigns.RequestApproval(t.Context(), id, testUser, 1); err != nil && !errors.Is(err, campaign.ErrVersionConflict) {
@@ -92,13 +101,15 @@ func TestARequestMeetsAnEdit(t *testing.T) {
 			}
 		})
 		group.Go(func() {
-			if _, err := campaigns.Update(t.Context(), id, 1, inAdana, []segment.Gap{}); err != nil {
+			_, err := updateCampaign(t, campaigns, id, 1, inAdana, []segment.Gap{})
+			if refused = errors.Is(err, campaign.ErrRequestChanged); err != nil && !refused {
 				t.Error(err)
 			}
 		})
 		group.Wait()
-		if got, err := campaigns.Get(t.Context(), id); err != nil || got.Version != 2 || got.RequestedAt != nil {
-			t.Fatalf("got version %d, request %v, error %v", got.Version, got.RequestedAt, err)
+		got, err := campaigns.Get(t.Context(), id)
+		if edited := got.Version == 2; err != nil || edited == refused || edited != (got.RequestedAt == nil) {
+			t.Fatalf("refused %t: got version %d, request %v, error %v", refused, got.Version, got.RequestedAt, err)
 		}
 	}
 }
