@@ -9,6 +9,7 @@ export COMPOSE_PROJECT_NAME=sccapproval ANTHROPIC_API_KEY=
 export API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base+3))
 sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
 docker compose up -d --build --wait api >/tmp/approval-up.log 2>&1; echo "up exit $?"
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 api=http://127.0.0.1:$API_PORT
 sql "WITH added AS (INSERT INTO customers (first_name,last_name,email,phone,city) SELECT 'Ad','Soyad','big'||n||'@example.com','big'||n,'Rize' FROM generate_series(1,500000) n RETURNING id)
   INSERT INTO channel_consents (customer_id,channel,granted) SELECT id, channel, true FROM added, (VALUES ('sms'),('email')) c(channel)"

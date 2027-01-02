@@ -2,13 +2,14 @@ import { onScopeDispose, ref, shallowRef } from 'vue'
 
 import { listCampaigns } from '../api/campaigns.ts'
 import { errorMessage } from '../api/errorMessage.ts'
+import { ApiError, onRequestsResumed } from '../api/http.ts'
 import { stateOf, type CampaignSummary } from './summary.ts'
 
 const refreshDelayMs = 5000
-/** Scheduled campaigns are looked at again this often, until their start is near. */
+/** How often the list is looked at while nothing is sent, because somebody may ask for an approval. */
 const longestDelayMs = 60_000
 
-/** Keeps the list up to date as long as some campaign has waiting messages. */
+/** Keeps the list up to date, often while messages are sent and rarely otherwise. */
 export function useCampaignList() {
   const campaigns = shallowRef<CampaignSummary[]>()
   const error = ref('')
@@ -22,10 +23,12 @@ export function useCampaignList() {
       error.value = ''
     } catch (reason) {
       error.value = errorMessage(reason)
+      if (reason instanceof ApiError && reason.code === 'not_signed_in') {
+        return // It goes on when somebody has signed in.
+      }
     }
-    const delay = findDelay(campaigns.value ?? [])
-    if (!left && delay !== undefined) {
-      timer = setTimeout(refresh, delay)
+    if (!left) {
+      timer = setTimeout(refresh, findDelay(campaigns.value ?? []))
     }
   }
 
@@ -38,7 +41,9 @@ export function useCampaignList() {
     }
   }
 
+  const stopResuming = onRequestsResumed(load)
   onScopeDispose(() => {
+    stopResuming()
     left = true
     clearTimeout(timer)
   })
@@ -47,9 +52,9 @@ export function useCampaignList() {
   return { campaigns, error, load }
 }
 
-function findDelay(campaigns: CampaignSummary[]): number | undefined {
+function findDelay(campaigns: CampaignSummary[]): number {
   const waiting = campaigns.filter((campaign) => campaign.waiting > 0)
-  if (waiting.length === 0) return undefined
+  if (waiting.length === 0) return longestDelayMs
   if (waiting.some((campaign) => stateOf(campaign) !== 'scheduled')) return refreshDelayMs
   const nextStart = Math.min(...waiting.map((campaign) => Date.parse(campaign.scheduled_at!)))
   return Math.min(Math.max(nextStart - Date.now(), refreshDelayMs), longestDelayMs)

@@ -10,6 +10,7 @@ export WEB_PORT=$base API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGR
 export ANTHROPIC_API_KEY=; [ "$name" = provider ] && export ANTHROPIC_API_KEY=not-a-real-key
 api=http://127.0.0.1:$API_PORT; prom=http://127.0.0.1:$PROMETHEUS_PORT
 docker compose up -d --build --wait >"/tmp/$COMPOSE_PROJECT_NAME.log" 2>&1; echo "up exit $?"
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 
 began=$(date +%s); at() { echo "$(( $(date +%s)-began ))s: $*"; }
 sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }

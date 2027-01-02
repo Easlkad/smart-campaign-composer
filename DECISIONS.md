@@ -159,7 +159,7 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Alternatif:** ID'yi tarayıcının üretip kampanyayı yalnızca onayda kaydetmek de çift tıklamayı çözerdi ve daha az kod isterdi. Ama taslak sayfa yenilenince kaybolur, iki sekmede hazırlanan aynı kampanya iki kez gidebilirdi.
 
-**Bedeli:** Sürüm çakışmasını arayüzün anlatması gerekir. Onaylanmayan taslaklar veritabanında birikir. Kullanıcı girişi olmadığı için onaylayan kişi kaydedilmez.
+**Bedeli:** Sürüm çakışmasını arayüzün anlatması gerekir. Onaylanmayan taslaklar veritabanında birikir. Onaylayan kişi #48 ile kaydedilmeye başladı.
 
 **Çok büyük kampanya:** Onay yalnızca alıcı listesini yazar, mesajları worker'lar hazırlar (#39).
 
@@ -353,7 +353,7 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 
 **Neden ortak:** Korunan şey bütçe. Kullanıcı girişi olmadığı için kişi başı sınır IP'ye dayanırdı; IP hem kolay değişir hem de aynı ofisi tek kişi sayar.
 
-**Bedeli:** Bir kişi herkesin payını bitirebilir. Kullanıcı girişi gelirse kişi başı sınır eklenmeli.
+**Bedeli:** Bir kişi herkesin payını bitirebilir. Artık giriş olduğu için (#48) kişi başı sınır eklenebilir; henüz yok.
 
 **Redis kapalıysa** Claude çağrılmaz. Sayılamayan harcamaya izin vermektense beklemek doğru.
 
@@ -371,7 +371,7 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 
 **Liste:** En yeni 50 kampanya, durumu ve gönderilen mesaj sayısı. Gönderilen kampanya varken 5 saniyede bir yenilenir, sonra durur. Kampanya ekranındaki gibi SSE kullanmadık: listede saniyelik kesinlik gerekmez.
 
-**Sınır:** Süren kampanyaların sayıları her istekte mesajlardan sayılır; 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19). Bitenlerin sayıları sonradan saklanmaya başladı (#47). Sayfalama ve arama yok. Kullanıcı girişi olmadığı için herkes bütün kampanyaları görür.
+**Sınır:** Süren kampanyaların sayıları her istekte mesajlardan sayılır; 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19). Bitenlerin sayıları sonradan saklanmaya başladı (#47). Sayfalama ve arama yok. Giriş yapan herkes bütün kampanyaları görür (#48).
 
 **Örnek brief'ler:** Boş brief kutusunun altında 4 örnek durur. Tıklamak yalnızca metni yazar; göndermek Claude çağrısı harcadığı için kullanıcıya kalır. Örnekler backend'dedir ve `/info` ile gelir. Böylece bir test, her birinin mock ile beklenen kuralı verdiğini denetler. Arayüzde dursalardı mock'un kalıpları değişince sessizce bozulabilirlerdi.
 
@@ -648,7 +648,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Liste boşsa hiçbir linke izin verilmez. Yanlış yazılmış bir listeyle API açılmaz.
 
 **Alternatifler:**
-- Listeyi ekrandan yönetmek: kullanıcı girişi olmadığı için herkes kendi sitesini ekleyebilirdi.
+- Listeyi ekrandan yönetmek: bu karar verildiğinde giriş yoktu, herkes kendi sitesini ekleyebilirdi.
 - Uyarıp onay istemek: alışkanlıkla geçilir, hatanın bedeli ise yüksektir.
 - Linki Claude'a hiç yazdırmayıp ayrı bir alandan eklemek: daha kesin, ama metnin içindeki yerini ve dilini pazarlamacıya bırakır; elle yazılan linki yine denetlemek gerekirdi.
 - Linki açıp bakmak: sunucudan istenen adrese istek atmak ayrı bir güvenlik açığıdır (SSRF).
@@ -757,7 +757,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Tekrar silmek hiçbir şeyi değiştirmez, ilk silme tarihi kalır. Aynı anda gelen isteklerden yalnızca biri siler.
 - Migration geri alınıp yeniden uygulanırsa silinenler yine silinmiş sayılır; yalnızca tarihleri yenilenir.
 
-**Nasıl yapılır?** `docker compose run --rm --build delete-customer <müşteri-id>`. HTTP ucu bilerek yok: uygulamada giriş olmadığı için adrese ulaşan herkes müşteri silebilirdi.
+**Nasıl yapılır?** `docker compose run --rm --build delete-customer <müşteri-id>`. HTTP ucu bilerek yok: bu karar verildiğinde uygulamada giriş yoktu, adrese ulaşan herkes müşteri silebilirdi. Silmek için ayrı bir rol de hâlâ yok.
 
 **Alternatifler:**
 - `ON DELETE SET NULL`: satır gerçekten gider, ama A/B testindeki kişi sayıları sonradan azalır, yabancı anahtar gevşer ve hazırlığı yaklaşık %6 yavaşlatan bir indeks gerekir.
@@ -954,6 +954,45 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 
 **Kanıt:** [süreler](docs/performance/README.md#kampanya-listesi), [tutarlılık](docs/delivery/README.md#biten-kampanyanın-sayıları).
 
+## 48. Giriş ve yetki: kendi oturumumuz, iki rol
+
+**Sorun:** Adrese ulaşan herkes kampanya onaylayabiliyordu ve onaylayan kaydedilmiyordu. "İnsan onayı" adımı bir kişiye bağlı değildi.
+
+**Karar 1, oturum bizde:** Tarayıcıda rastgele bir anahtar taşıyan çerez, Postgres'te onun özeti durur. Her istekte kullanıcı ve rol veritabanından okunur; çıkış, kapatma ve rol değişikliği hemen geçerlidir.
+
+**Karar 2, iki sabit rol:** Pazarlamacı yazar ve düzenler, onaylayıcı ayrıca onaylar. Durdurmayı ikisi de yapar: yanlış bir gönderimde onaylayıcı beklenmemeli.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| nginx'te ortak parola | API portu açıkta kalır, kimin onayladığı güvenilir biçimde bilinmez |
+| JWT | Çalınan anahtar süresi bitene kadar iptal edilemez; canlı panel header gönderemediği için yine çerez gerekir |
+| Google veya Keycloak (OIDC) | Gerçek bir şirkette doğrusu budur. Burada dış hesap veya ek servis ister |
+| Oturumu Redis'te tutmak | Redis'imiz kalıcı değil; yeniden başlayınca herkes çıkış yapmış olurdu |
+| Son düzenleyen onaylayamasın | Daha güvenli, ama tek başına deneyen biri iki hesap arasında geçmek zorunda kalır. Sonradan eklenebilir |
+
+**Korumalar** (yeni kütüphane yok, hepsi Go'nun standart kütüphanesi):
+- **Varsayılan kapalı:** Korumasız uçlar tek listede açıkça yazılıdır. Yeni eklenen bir uç, hiçbir şey yazılmazsa giriş ister.
+- **Çerez:** `HttpOnly`, `SameSite=Strict`; HTTPS'te ayrıca `Secure` ve `__Host-` adı. Kodun varsayılanı güvenli olandır, yalnızca `compose.yaml` localhost için kapatır.
+- **CSRF:** `http.CrossOriginProtection`. `SameSite` tek başına yetmez: tarayıcı, localhost'taki bütün programları aynı site sayar.
+- **Parola:** PBKDF2-SHA256, 600 bin tur. Aynı anda en fazla 2 parola kontrol edilir, yoksa giriş seli işlemciyi bitirirdi. Bilinmeyen kullanıcıda da aynı iş yapılır; cevap ve süre aynıdır.
+- **Deneme sınırı:** Kullanıcı adı başına 5 dakikada 5 deneme. Deneme, paroladan önce sayılır; aynı anda 20 deneme de 5 hak kullanır. Sayaç Postgres'tedir, çünkü Redis kapalıyken ya sınır kalkar ya kimse giremezdi.
+- **Zaman sınırları:** Oturum 1 saat kullanılmazsa veya 12 saat sonra biter. Listenin kendiliğinden yenilenmesi ve canlı panel kullanım sayılmaz, yoksa açık unutulan bir sekme hiç çıkış yapmazdı. Hangi uçların böyle olduğunu backend bilir; tarayıcının bildirmesine güvenmek, unutulan her yeni zamanlayıcıda sessizce bozulurdu. Açık panel oturum bitince en geç 30 saniyede kapanır. Gövdesi 10 saniyede gelmeyen istek kesilir.
+- **SSRF:** API, kullanıcıdan gelen hiçbir adrese istek atmaz; mesajlardaki linkler de açılmaz (#37). Müşteri verisi giden tek adres olan `PROVIDER_URL` açılışta doğrulanır. Provider başka bir adrese yönlendirirse izlenmez; bu, yanlış anahtar gibi ayar hatası sayılır ve mesaj kaybolmaz.
+- **Log:** Başarısız girişte kullanıcı adı yazılmaz, çünkü bazen oraya parola yazılır.
+
+**Demo hesapları:** Parolaları README'de olduğu için yalnızca istendiğinde oluşur. Kodun varsayılanı kapalıdır, demo ortamı olan `compose.yaml` açar. `DEMO_USERS=false` ile yeniden başlatmak var olanları kapatır ve oturumlarını bitirir. `demo-` ile başlayan ad başka kimseye verilemez.
+
+**Bedeli ve sınırlar:**
+- Kullanıcı adını bilen biri, sürekli yanlış deneyerek o kişinin girişini engelleyebilir. Açık oturumlar etkilenmez. IP başına sınır yok: istekler nginx'in arkasından geldiği için güvenilir bir IP bilmiyoruz. Tek parolayı çok sayıda kullanıcıda denemek de bu yüzden sınırlanmaz.
+- Her istek bir veritabanı sorgusu daha yapar.
+- Parola değiştirme ekranı yok; yönetici komutu yeni parola verir.
+
+**Geri alma:** Kullanıcılar ve kampanyadaki üç sütun bilerek yerinde kalır, çünkü kimin onayladığı başka yerden öğrenilemez. Oturumlar silinir, herkes yeniden giriş yapar.
+
+**Kanıt:** [deneme](docs/security/auth.sh), [çıktı](docs/security/auth.txt).
+
 ## 49. Arayüz tasarımı: iki sütunlu çalışma alanı
 
 **Sorun:** Önizleme ve onay, düzenleme alanının altında kalıyordu; metni değiştiren kişi sonucunu görmek için sayfayı kaydırıyordu. Uygulamanın markası, başlık çubuğu ve koyu teması yoktu.
@@ -989,3 +1028,63 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 **Sınırlar:**
 - Önizlemedeki gönderen adı temsilidir; gerçek telefon ve posta kutusu farklı gösterebilir.
 - `light-dark()` 2024'ten eski tarayıcılarda yoktur; orada renkler uygulanmaz.
+
+## 50. Onaya gönderme: talep, kampanyanın bir sürümüne aittir
+
+**Sorun:** Onaylanmamış her kampanya "taslak"tı. Onaylayıcı hangisinin bittiğini göremiyor, başkasının yarım işini de onaylayabiliyordu.
+
+**Karar:** Kampanya açıkça onaya gönderilir; kimin, ne zaman gönderdiği saklanır. Kural, metin veya A/B yaklaşımı değişince talep geçersizleşir. Onaylayıcı başkasının kampanyasını ancak onaya gönderilmişse, kendi oluşturduğunu ise doğrudan onaylar.
+
+**Nasıl:** Talep, kampanyanın o anki sürüm numarasıyla birlikte yazılır ve yalnızca numaralar eşitken geçerlidir. Her düzenleme sürümü zaten artırdığı için talebi ayrıca silmek gerekmez; bir düzenleme yolu bunu unutamaz, aynı anda gelen talep ve düzenleme de yanlış metni onaya taşıyamaz.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Onaylanmamış her kampanyayı "bekliyor" saymak | Yarım taslaklar da onaylayıcının önüne düşer |
+| Hazır olanı backend'in hesaplaması | Her liste yenilemesinde kitle hesabı ister; "hazır" olmak "onaylansın" demek değildir |
+| Gerekçeyle geri gönderme | Daha çok ekran ve durum. Bu kararın üstüne sonradan eklenebilir |
+
+**Ayrıntılar:**
+- Hiçbir şeyi değiştirmeyen kayıt artık sürümü artırmaz, yoksa ekranın kendiliğinden kaydetmesi talebi düşürürdü.
+- Gönderirken metinler onaydaki gibi denetlenir. Eksik koşulu, herkese gönderimi, VEYA gruplarını ve eksik dilleri kabul etmek onaylayıcının işidir; o yüzden bu adımda sorulmaz.
+- Liste, en yeni 50 kampanyaya en uzun süredir bekleyen 50 talebi ekler. Yoksa eski bir talep listeden düşer ve kimse görmezdi.
+
+**Bedeli:** Talebi düzenlemeden geri çekmenin yolu yok. Onaylayıcıya bildirim gitmez, listeye bakması gerekir.
+
+**Geri alma:** Sütunlar yerinde kalır. Eski sürüm talep aramadan onaylar; orada yapılan düzenleme de sürümü artırdığı için sonradan eski talep geçerli sayılmaz.
+
+**Kanıt:** [deneme](docs/security/auth.sh), [çıktı](docs/security/auth.txt).
+
+## 51. Giriş ve onay ekranları: yarım iş korunur, hiçbir karar kendiliğinden tekrarlanmaz
+
+**Sorun:** Oturum bir saat kullanılmayınca biter (#48). O sırada sayfada kaydedilmemiş metin olabilir, ekranda kampanya bilgileri açık kalır ve uygulama başka sekmelerde de açıktır. Talep de ilk değişiklikte düşer (#50), ama kayıt kendiliğinden yapıldığı için bunu söyleyen bir düğme yoktur.
+
+**Karar 1, oturum bitince sayfa örtülür:** Giriş ekranı aynı adreste açılır. Arkadaki sayfa silinmez, ama görünmez ve klavyeyle ulaşılamaz. Aynı kişi girerse kaldığı yerden sürer. Başka biri girerse sayfa baştan yüklenir, öncekinin yazdıkları kalmaz.
+
+**Karar 2, kesilen işlemi kullanıcı yineler:** Girişten sonra yalnızca liste ve canlı panel kendiliğinden yenilenir. Kaydetme, onaya gönderme, onaylama, durdurma ve metin yazdırma bekler; ekran işlemin yapılmadığını söyler.
+
+**Karar 3, talebin düşeceği önceden yazar:** Sayfanın başında talebi kimin, ne zaman gönderdiği durur. Metin alanlarının üstündeki uyarı, sayfa kaydırılınca da görünür kalır. Talep düşünce aynı yerde cümlesi değişir, böylece yazılan alan yerinden oynamaz.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Ayrı giriş adresine yönlendirmek | Sayfa kapanır, kaydedilmemiş metin kaybolur |
+| Yarım işi `localStorage`'da saklamak | Kampanya metni, çıkıştan sonra da ortak bilgisayarda kalır |
+| İstekleri girişten sonra kendiliğinden yinelemek | Kişi, aradan zaman geçtikten sonra görmeden onay vermiş olur |
+| İlk değişiklikte "talep düşsün mü?" diye sormak | Yazmayı böler; okunmadan kapatılan bir pencere daha |
+| Bekleyen kampanyayı düzenlemeye kapatmak | Talebi geri çekme adımı gerekir, backend'de yok |
+
+**Ayrıntılar:**
+- **Süre:** Sayfa, oturumun biteceği anda backend'e bir kez sorar. Başka sekmede çalışılmışsa süre uzamıştır ve sayfa açık kalır. Bu soru oturumu uzatmaz.
+- **Sekmeler:** Giriş ve çıkış öbür sekmelere `BroadcastChannel` ile duyurulur.
+- **Yetki:** Ekran role değil `can_approve` alanına bakar. Onaylayamayan kişi aynı özeti görür, ama karar kutuları ve gönderim zamanı yerine "Onaya gönder" düğmesi vardır. Kuralı uygulayan yine backend'dir.
+- **Liste:** "Onay bekleyenler" ayrı gruptur ve en uzun bekleyen en üsttedir. #49'daki "Bekleyenler" grubunun adı "Taslaklar ve zamanlananlar" oldu. Açık duran liste yeni talepler için dakikada bir, gönderim sürerken 5 saniyede bir yenilenir; gizli sekmede yenilenmez.
+- **nginx:** Tarayıcının `Host` başlığı API'ye olduğu gibi gider, CSRF kontrolü buna bakar. Sayfa başka bir sitenin çerçevesinde açılmaz.
+
+**Sınırlar:**
+- Oturum bitmişken sekme kapatılır veya sayfa yenilenirse kaydedilmemiş metin uyarısız kaybolur. Uygulama içinde başka sayfaya geçerken sorulur.
+- Örtü, bilgiyi ekrandan gizler. Tarayıcının geliştirici araçlarını açan biri sayfanın belleğini görebilir.
+- Yapay zekanın yazdığı bir metne ilk kez dokunmak, harf geri silinse bile talebi düşürür: "elle düzenlendi" işareti de kaydedilir ve backend bunu değişiklik sayar.
+- Oturum sunucuda erken kapatılırsa (örneğin kullanıcı kapatılırsa) açık canlı panel bunu yarım dakika kadar sonra fark eder.

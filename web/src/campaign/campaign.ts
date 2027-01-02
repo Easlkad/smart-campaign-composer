@@ -4,6 +4,11 @@ import type { Text } from '../content/content.ts'
 import type { Angle } from '../content/variants.ts'
 import type { Gap, Rule } from '../segment/rule.ts'
 
+export interface Person {
+  username: string
+  name: string
+}
+
 /** Where a campaign came from. It never changes. */
 export interface Origin {
   brief: string
@@ -20,7 +25,7 @@ export interface Draft {
   angle_b: Angle | ''
 }
 
-/** What the marketer decides at the approval. */
+/** What is decided at the approval. */
 export interface Decision {
   gapsAccepted: boolean
   /** Whether a rule without conditions is meant. */
@@ -45,4 +50,11 @@ export interface Campaign extends Origin, Draft {
   gaps_accepted: boolean
   fallbacks_accepted: string[]
   messages: { sms: number; email: number }
+  /** Null means that it has not happened, or happened before there were users. */
+  created_by: Person | null
+  /** Both are null without a request, and again after an edit. They stay after the approval. */
+  approval_requested_at: string | null
+  approval_requested_by: Person | null
+  approved_by: Person | null
+  stopped_by: Person | null
 }

@@ -8,8 +8,13 @@
   color: var(--color-danger-text);
 }
 
-.queued {
+.queued,
+.people {
   color: var(--color-text-muted);
+}
+
+.people {
+  font-size: var(--text-small);
 }
 
 /* The focus comes here after the approval, not by the keyboard. */

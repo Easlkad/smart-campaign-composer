@@ -35,6 +35,21 @@ func TestAnswersAreExplained(t *testing.T) {
 	}
 }
 
+// An answer must not choose where the data of a customer goes.
+func TestARedirectIsNotFollowed(t *testing.T) {
+	for _, status := range []int{http.StatusMovedPermanently, http.StatusSeeOther, http.StatusTemporaryRedirect} {
+		var followed atomic.Int32
+		other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { followed.Add(1) }))
+		server := httptest.NewServer(http.RedirectHandler(other.URL, status))
+		got := NewClient(server.URL).Send(t.Context(), letter)
+		server.Close()
+		other.Close()
+		if followed.Load() != 0 || got.Kind != delivery.Unauthorized {
+			t.Errorf("status %d: followed %d times, got kind %d", status, followed.Load(), got.Kind)
+		}
+	}
+}
+
 func TestAProviderThatIsDownHasNotProcessedTheMessage(t *testing.T) {
 	server := httptest.NewServer(http.NotFoundHandler())
 	server.Close()

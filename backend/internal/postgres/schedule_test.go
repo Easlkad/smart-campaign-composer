@@ -21,7 +21,7 @@ func scheduleFor(t *testing.T, pool *pgxpool.Pool, at time.Time, conditions ...s
 	campaigns := NewCampaigns(pool)
 	draft := campaign.Draft{Rule: segment.Rule{Conditions: conditions}, Texts: everyone.Texts}
 	id := createCampaign(t, campaigns, draft).ID
-	approved, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1, GapsAccepted: true, ScheduledAt: &at})
+	approved, err := campaigns.Approve(t.Context(), id, testUser, campaign.Approval{Version: 1, GapsAccepted: true, ScheduledAt: &at})
 	if err != nil || approved.ScheduledAt == nil || !approved.ScheduledAt.Equal(at.Truncate(time.Microsecond)) {
 		t.Fatalf("got %+v, error %v", approved, err)
 	}
@@ -92,7 +92,7 @@ func TestSimultaneousApprovalsForDifferentTimes(t *testing.T) {
 	for i := range requests {
 		at := time.Now().Add(time.Duration(i+1) * time.Hour)
 		group.Go(func() {
-			_, errs[i] = campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1, ScheduledAt: &at})
+			_, errs[i] = campaigns.Approve(t.Context(), id, testUser, campaign.Approval{Version: 1, ScheduledAt: &at})
 		})
 	}
 	group.Wait()

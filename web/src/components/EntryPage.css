@@ -1,0 +1,13 @@
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 360px);
+  align-content: start;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 100vh;
+  padding: clamp(var(--space-4), 16vh, 150px) var(--space-3) var(--space-5);
+}
+
+h1 {
+  margin-top: var(--space-4);
+}

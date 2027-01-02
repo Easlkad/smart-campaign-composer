@@ -20,6 +20,7 @@ waits_for() { for _ in $(seq "$1"); do [ "$(sql "$2")" = t ] && return; sleep 0.
 panel() { curl -sN -m 3.5 "$api/campaigns/$1/progress" | grep '^data' | sed 's/,"failed.*"email":/ email /; s/,"failed.*//; s/^data: //; s/^/  panel /'; }
 
 docker compose up -d --build --wait api mock-provider worker >/tmp/prep-up.log 2>&1; echo "up exit $?"
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 sql "WITH added AS (INSERT INTO customers (first_name, last_name, email, phone, city, language) SELECT 'Ad', 'Soyad', 'big' || n || '@example.com', 'big' || n, 'Rize', 'tr' FROM generate_series(1, 250000) n RETURNING id)
   INSERT INTO channel_consents (customer_id, channel, granted) SELECT id, channel, true FROM added, (VALUES ('sms'), ('email')) c(channel)" >/dev/null
 sql "VACUUM ANALYZE" >/dev/null

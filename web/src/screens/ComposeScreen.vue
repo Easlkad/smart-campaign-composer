@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { describeRefusal } from '../api/errorMessage.ts'
 import { getInfo, type Info } from '../api/info.ts'
+import { findApprovalStep, isRequested } from '../campaign/approvalStep.ts'
 import type { Draft } from '../campaign/campaign.ts'
 import { findReadiness } from '../campaign/readiness.ts'
 import { useCampaign } from '../campaign/useCampaign.ts'
@@ -25,11 +26,13 @@ import { needsCheck } from '../content/textDraft.ts'
 import type { Angle, Variant } from '../content/variants.ts'
 import { useTexts } from '../content/useTexts.ts'
 import { guardLeaving, replaceRoute } from '../navigation/navigation.ts'
+import { formatDateTime } from '../format.ts'
 import { planLanguages } from '../segment/languages.ts'
 import { findObstacle } from '../segment/obstacle.ts'
 import { groupsOf, type Reading, type Rule } from '../segment/rule.ts'
 import { useReadings } from '../segment/useReadings.ts'
 import { useSegmentProposal } from '../segment/useSegmentProposal.ts'
+import { session } from '../session/session.ts'
 
 const props = defineProps<{
   title: string
@@ -44,6 +47,16 @@ const { proposal } = segment
 const { states, current, writing, finished, angle } = texts
 const { saved, approved } = campaign
 
+const canApprove = computed(() => session.user.value?.can_approve === true)
+const step = computed(() => findApprovalStep(session.user.value, saved.value))
+const requested = computed(() => saved.value !== undefined && isRequested(saved.value))
+/** An edit on this page has taken the request back. */
+const requestLost = ref(false)
+/** It changes its words instead of going away, or the fields would jump below the cursor. */
+const requestWarning = computed(() => {
+  if (requested.value) return 'Onay bekliyor. Metni değiştirirseniz onay talebi düşer.'
+  return requestLost.value ? 'Onay talebi düştü. Hazır olunca yeniden onaya gönderin.' : ''
+})
 const brief = ref('')
 const info = shallowRef<Info>()
 /** The model has refused one of the texts, so this campaign ends here. */
@@ -79,7 +92,8 @@ const readiness = computed(() =>
     upToDate: campaign.upToDate.value,
     failed: campaign.error.value !== '' || finished.value.some((state) => state.error !== '' && state.review === undefined),
     editing: segment.editing.value,
-    unclearOr: question.unanswered.value,
+    // The answer is a part of the approval, so nobody else can give it for good.
+    unclearOr: step.value === 'approve' && question.unanswered.value,
     briefChanged: briefChanged.value,
   }),
 )
@@ -104,7 +118,7 @@ watch(() => saved.value?.id, (id) => {
   }
 })
 
-guardLeaving(() => !hasUnfinishedWork() || window.confirm('Bu sayfada yarım kalan iş kaybolacak. Devam edilsin mi?'))
+guardLeaving(() => !hasUnfinishedWork() || window.confirm('Bu sayfada yarım kalan iş kaybolacak. Devam edilsin mi?'), finishSaving)
 
 function languagesOf(variant: 'a' | 'b'): string[] {
   return finished.value.filter((state) => state.variant === variant).map((state) => state.language)
@@ -123,6 +137,24 @@ function hasUnfinishedWork(): boolean {
   const saveFailed = campaign.unsaved.value !== undefined && campaign.error.value !== ''
   return neverSaved || saveFailed || briefChanged.value || segment.editing.value || writing.value
 }
+
+async function finishSaving(): Promise<boolean> {
+  const acceptedLoss = hasUnfinishedWork() // The guard has asked before.
+  return (await campaign.saveNow()) || acceptedLoss
+}
+
+// Every edit is saved by itself, so nobody has pressed a button that would say so.
+watch(saved, async (now, before) => {
+  if (now === undefined || now.id !== before?.id) {
+    requestLost.value = false
+  } else if (isRequested(now) && !isRequested(before)) {
+    requestLost.value = false
+    await nextTick()
+    document.getElementById('approval-title')?.focus({ preventScroll: true }) // The button is gone.
+  } else if (isRequested(before) && !isRequested(now) && now.approved_at === null) {
+    requestLost.value = true
+  }
+})
 
 // The approval takes its panel away, and what counts from now on is at the top.
 watch(saved, async (now, before) => {
@@ -257,7 +289,8 @@ function retry() {
   if (states.value.length === 0 && props.id !== undefined) {
     openCampaign(props.id)
   } else {
-    campaign.retry({ mayApprove: !briefChanged.value })
+    texts.checkAgain()
+    campaign.retry(briefChanged.value || step.value === 'wait' ? undefined : step.value)
   }
 }
 
@@ -270,9 +303,9 @@ function mayDiscardEdits(): boolean {
   <main>
     <PageHeader :title="title">
       <div v-if="proposal" class="actions">
-        <CampaignStateLabel v-if="!approved" :state="declined ? 'declined' : 'draft'" />
+        <CampaignStateLabel v-if="!approved" :state="declined ? 'declined' : requested ? 'requested' : 'draft'" />
         <span v-if="saveStatus" class="save-status">{{ saveStatus }}</span>
-        <button v-if="canDecide" class="secondary" type="button" @click="showPanel('approval-title')">Onaya geç</button>
+        <button v-if="canDecide" class="secondary" type="button" @click="showPanel('approval-title')">{{ step === 'wait' ? 'Onay özeti' : 'Onaya geç' }}</button>
       </div>
     </PageHeader>
     <AudienceNumbers v-if="proposal" :audience="proposal.audience" prominent />
@@ -280,6 +313,14 @@ function mayDiscardEdits(): boolean {
       <div :class="{ split: current }">
         <div class="part">
           <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" />
+
+          <p v-if="requested && saved" class="notice notice-info">
+            <strong>{{ saved.approval_requested_by?.name ?? 'Bir kullanıcı' }}</strong> bu kampanyayı onaya gönderdi ({{ formatDateTime(saved.approval_requested_at!) }}).
+            Hedef kitleyi veya metinleri değiştirirseniz talep düşer ve yeniden göndermek gerekir.
+          </p>
+          <p v-else-if="requestLost" class="notice notice-warning" role="status">
+            Kampanya değiştiği için onay talebi düştü. Hazır olunca yeniden onaya gönderin.
+          </p>
 
           <p v-if="id === undefined" class="intro">Kime ne söylemek istediğinizi yazın, hedef kitleyi birlikte kontrol edelim.</p>
 
@@ -301,6 +342,7 @@ function mayDiscardEdits(): boolean {
               :editing="segment.editing.value"
               :applying="segment.applying.value"
               :editError="segment.editError.value"
+              :requested="requested"
               @edit="segment.startEditing"
               @apply="applyRule"
               @cancel="segment.stopEditing"
@@ -338,6 +380,7 @@ function mayDiscardEdits(): boolean {
             :writing="writing"
             :mayWrite="mayWrite"
             :locked="locked"
+            :requestWarning="requestWarning"
             @edit="editContent"
             :angle="angle"
             :trustedSites="info?.trusted_sites"
@@ -371,6 +414,8 @@ function mayDiscardEdits(): boolean {
           />
           <ApprovalPanel
             v-if="proposal && canDecide"
+            :step="step"
+            :canApprove="canApprove"
             :audience="proposal.audience"
             :rule="proposal.rule"
             :mainLanguage="proposal.language"
@@ -382,6 +427,7 @@ function mayDiscardEdits(): boolean {
             :readiness="readiness"
             :groupsAccepted="question.accepted.value"
             @approve="campaign.approve"
+            @request="campaign.request"
             @change="campaign.changeDecision"
           />
         </div>

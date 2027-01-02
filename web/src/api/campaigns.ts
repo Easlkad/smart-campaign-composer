@@ -20,6 +20,11 @@ export function updateCampaign(id: string, version: number, draft: Draft): Promi
   return putJSON(campaignPath(id), { version, ...draft })
 }
 
+/** Asks for an approval of this version. Asking twice is safe and keeps the first request. */
+export function requestApproval(id: string, version: number): Promise<Campaign> {
+  return postJSON(`${campaignPath(id)}/request-approval`, { version })
+}
+
 /** Approving the same version for the same time twice is safe and queues the messages once. */
 export function approveCampaign(id: string, version: number, decision: Decision): Promise<Campaign> {
   return postJSON(`${campaignPath(id)}/approve`, {

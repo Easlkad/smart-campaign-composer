@@ -46,7 +46,11 @@ export function createDismissals(storage: () => Pick<Storage, 'getItem' | 'setIt
     remember(dismissed.value.filter((id) => !shown.includes(id)))
   }
 
-  return { present, hidden, isDismissed, dismiss, restoreHidden }
+  function forgetAll() {
+    remember([])
+  }
+
+  return { present, hidden, isDismissed, dismiss, restoreHidden, forgetAll }
 }
 
 export const dismissals = createDismissals(() => window.localStorage)

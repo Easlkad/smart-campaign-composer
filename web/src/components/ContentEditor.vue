@@ -28,6 +28,8 @@ const props = defineProps<{
   /** A new text needs a saved campaign, where a refusal can be recorded. */
   mayWrite: boolean
   locked: boolean
+  /** What an edit does or has done to the request for approval, empty without one. */
+  requestWarning: string
   /** The angle of text B, empty without an A/B test. */
   angle: Angle | ''
   /** Undefined until they are loaded. */
@@ -68,11 +70,14 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
 </script>
 
 <template>
-  <section class="editor" aria-labelledby="content-title" :aria-busy="writing">
+  <section class="editor" :class="{ warned: requestWarning }" aria-labelledby="content-title" :aria-busy="writing">
     <header>
       <h2 id="content-title">Mesajlar</h2>
       <p class="status" role="status">{{ status }}</p>
     </header>
+
+    <!-- It stays in sight, because the first key already changes the campaign. -->
+    <p v-if="requestWarning" class="notice notice-warning request">{{ requestWarning }}</p>
 
     <VariantTabs
       v-if="angle !== ''"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban, CircleCheck, CircleDashed, CirclePause, CircleStop, CircleX, Clock, Send } from '@lucide/vue'
+import { Ban, CircleCheck, CircleDashed, CirclePause, CircleStop, CircleX, Clock, Send, UserCheck } from '@lucide/vue'
 import type { Component } from 'vue'
 
 import type { CampaignState } from '../campaign/summary.ts'
@@ -8,6 +8,7 @@ defineProps<{ state: CampaignState }>()
 
 const looks: Record<CampaignState, { label: string; icon: Component }> = {
   draft: { label: 'Taslak', icon: CircleDashed },
+  requested: { label: 'Onay bekliyor', icon: UserCheck },
   declined: { label: 'Reddedildi', icon: Ban },
   scheduled: { label: 'Zamanlandı', icon: Clock },
   cancelled: { label: 'İptal edildi', icon: CircleX },

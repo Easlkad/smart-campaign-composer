@@ -1,3 +1,5 @@
+const { post } = require('./api');
+
 const briefs = [
  ["EN", "Remind customers in Istanbul who added something to their cart in the last 30 days but didn't buy. 30% off."],
  ["ES", "Envía un recordatorio a los clientes de Estambul que añadieron productos al carrito en los últimos 30 días pero no compraron."],
@@ -9,7 +11,7 @@ const briefs = [
 ];
 (async () => {
   const out = await Promise.all(briefs.map(async ([l, brief]) => {
-    const r = await fetch('http://127.0.0.1:18081/segments/compose', { method: 'POST', body: JSON.stringify({ brief }) });
+    const r = await post('/segments/compose', { brief });
     return [l, r.status, await r.json()];
   }));
   for (const [l, s, b] of out) console.log(`[${l}] ${s}\n  ${briefs.find(b => b[0] === l)[1]}\n  ${JSON.stringify(b.rule?.conditions ?? b)}\n  unsupported ${JSON.stringify(b.unsupported)} total ${b.audience?.total}`);

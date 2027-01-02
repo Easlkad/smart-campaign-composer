@@ -1,4 +1,5 @@
 import type { Progress } from '../progress/progress.ts'
+import { isSignedOut } from './session.ts'
 
 const retryDelayMs = 3000
 /** Spreads the panels over 1.5 to 4.5 seconds, so a restarted api is not met by all at once. */
@@ -13,6 +14,7 @@ export interface ProgressWatcher {
 export function watchProgress(campaignID: string, watcher: ProgressWatcher): () => void {
   let source: EventSource
   let retryTimer: ReturnType<typeof setTimeout> | undefined
+  let stopped = false
 
   function connect() {
     source = new EventSource(`/api/campaigns/${encodeURIComponent(campaignID)}/progress`)
@@ -25,15 +27,25 @@ export function watchProgress(campaignID: string, watcher: ProgressWatcher): () 
       watcher.onProgress(progress)
     })
     source.onerror = () => {
-      watcher.onConnectionLost()
+      const refused = source.readyState === EventSource.CLOSED
       // The browser would reconnect by itself, but always after the same time.
       source.close()
-      clearTimeout(retryTimer)
-      retryTimer = setTimeout(connect, withJitter(retryDelayMs))
+      void reconnect(refused)
     }
   }
 
+  async function reconnect(refused: boolean) {
+    // An EventSource does not tell why it was refused.
+    const signedOut = refused && (await isSignedOut())
+    if (stopped || signedOut) {
+      return
+    }
+    watcher.onConnectionLost()
+    retryTimer = setTimeout(connect, withJitter(retryDelayMs))
+  }
+
   function stop() {
+    stopped = true
     clearTimeout(retryTimer)
     source.close()
   }

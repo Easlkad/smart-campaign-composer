@@ -34,9 +34,9 @@ func TestAMissingTextMustBeAccepted(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts}}}
+			store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts}}}
 			_, err := NewService(store, fakeAudience{languages: tt.spoken}, nil).
-				Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
+				Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
 
 			var got []string
 			if missing, ok := errors.AsType[*MissingTextsError](err); ok {
@@ -73,9 +73,9 @@ func TestTextBMustExistInEveryLanguage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts, AngleB: tt.angle}}}
+			store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts, AngleB: tt.angle}}}
 			_, err := NewService(store, fakeAudience{languages: []string{"tr", "en"}}, nil).
-				Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
+				Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
 
 			var got []string
 			if missing, ok := errors.AsType[*MissingVariantError](err); ok {
@@ -141,14 +141,14 @@ func TestATextForAnotherAudienceMustBeChecked(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: everyone, Texts: text(tt.saved)}}}
+			store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: everyone, Texts: text(tt.saved)}}}
 			service := NewService(store, fakeAudience{}, nil)
 			for _, edit := range tt.edits {
 				if _, err := service.Update(t.Context(), "id", 1, edit); err != nil {
 					t.Fatalf("update: %v", err)
 				}
 			}
-			_, err := service.Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true})
+			_, err := service.Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true})
 
 			var got []string
 			if outdated, ok := errors.AsType[*OutdatedTextsError](err); ok {

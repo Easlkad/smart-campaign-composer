@@ -7,6 +7,7 @@ export COMPOSE_PROJECT_NAME=scce2e$mode PROVIDER_IDEMPOTENT=$mode ANTHROPIC_API_
 export WEB_PORT=$base API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base+3))
 sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
 docker compose up -d --build --wait >/tmp/e2e-$mode-up.log 2>&1; echo "[$mode] up exit $?"
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 api=http://127.0.0.1:$API_PORT; prov=http://127.0.0.1:$MOCK_PROVIDER_PORT
 id=$(curl -s $api/campaigns -d '{"brief":"herkes","unsupported":[],"rule":{"conditions":[]},"language":"tr","texts":[{"language":"tr","sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"},{"language":"en","sms":"Selam {{first_name}}","email_subject":"Konu","email_body":"Metin"}]}' | sed 's/.*"id":"\([^"]*\)".*/\1/')
 curl -s $api/campaigns/$id/approve -d '{"version":1,"everyone_accepted":true}' | grep -o '"messages":{[^}]*}' || { echo "approval failed"; exit 1; }

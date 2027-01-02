@@ -34,7 +34,10 @@ services:
     build:
       context: backend
       target: seed
-    environment: *database-env
+    environment:
+      <<: *database-env
+      # This file starts a demo. Anywhere else the passwords would be known to everybody.
+      DEMO_USERS: ${DEMO_USERS:-true}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -51,6 +54,8 @@ services:
       LLM_CALLS_PER_HOUR: ${LLM_CALLS_PER_HOUR:-}
       # Without a colon, an empty value stays empty and forbids every link.
       TRUSTED_SITES: ${TRUSTED_SITES-magaza.example}
+      # There is no HTTPS on localhost.
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
     ports:
       - "127.0.0.1:${API_PORT:-18081}:8080"
     depends_on:
@@ -191,6 +196,17 @@ services:
     environment:
       <<: *database-env
       REDIS_ADDR: redis:6379
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Adds or disables somebody: docker compose run --rm --build user add <username> <marketer|approver> <name>
+  user:
+    profiles: [user]
+    build:
+      context: backend
+      target: user
+    environment: *database-env
     depends_on:
       migrate:
         condition: service_completed_successfully

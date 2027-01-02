@@ -3,6 +3,7 @@ package campaign
 import (
 	"time"
 
+	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/compose"
 )
 
@@ -38,6 +39,26 @@ func (a Approval) checkSchedule(now time.Time) error {
 		return ErrInvalidSchedule
 	}
 	return nil
+}
+
+// mayBeApprovedBy protects half-finished work of others. Who approves their own
+// campaign does not have to ask themselves.
+func (c Campaign) mayBeApprovedBy(approver account.User) bool {
+	return c.RequestedAt != nil || c.CreatedBy != nil && c.CreatedBy.Username == approver.Username
+}
+
+// ConfirmRequest tells whether this version waits for an approval.
+func (c Campaign) ConfirmRequest(version int) error {
+	switch {
+	case c.ApprovedAt != nil:
+		return ErrAlreadyApproved
+	case c.Declined != "":
+		return &compose.DeclinedError{Reason: c.Declined}
+	case c.Version != version || c.RequestedAt == nil:
+		return ErrVersionConflict
+	default:
+		return nil
+	}
 }
 
 // ConfirmApproval tells whether an approved campaign is what this approval

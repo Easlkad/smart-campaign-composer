@@ -3,6 +3,7 @@ package campaign
 import (
 	"cmp"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -98,6 +99,20 @@ func (d *Draft) rememberOrigins(saved Draft) {
 			d.Texts[i].WrittenFor = origins[textKey{text.Language, text.Variant}]
 		}
 	}
+}
+
+// sameAs ignores the order of the texts.
+func (d Draft) sameAs(other Draft) bool { return reflect.DeepEqual(d.ordered(), other.ordered()) }
+
+func (d Draft) ordered() Draft {
+	d.Texts = slices.Clone(d.Texts)
+	for i, text := range d.Texts {
+		d.Texts[i].WrittenFor = cmp.Or(text.WrittenFor, &d.Rule)
+	}
+	slices.SortFunc(d.Texts, func(a, b Text) int {
+		return cmp.Or(cmp.Compare(a.Language, b.Language), cmp.Compare(a.Variant, b.Variant))
+	})
+	return d
 }
 
 func (c Campaign) findOutdatedTexts() []string {

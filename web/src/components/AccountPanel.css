@@ -1,0 +1,105 @@
+.opener {
+  display: none;
+}
+
+/* A popover is hidden and floats by default. Here it is a part of the menu. */
+.panel {
+  position: static;
+  display: grid;
+  gap: var(--space-3);
+  width: auto;
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  overflow: visible;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: none;
+  color: inherit;
+}
+
+.user {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding-left: var(--space-2);
+}
+
+.name {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.role {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.leave {
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  background: none;
+  color: var(--color-primary);
+  font-size: var(--text-small);
+}
+
+.leave:hover:not(:disabled) {
+  background: var(--color-border);
+  color: var(--color-primary-hover);
+}
+
+.leave:disabled {
+  color: var(--color-text-muted);
+}
+
+.error {
+  padding: 0 var(--space-2);
+  color: var(--color-danger-text);
+  font-size: var(--text-small);
+}
+
+/* The same width as in AppSidebar.css. */
+@media (max-width: 900px) {
+  .opener {
+    display: block;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border: 1px solid var(--color-control-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-small);
+  }
+
+  .opener:hover {
+    background: var(--color-border);
+  }
+
+  .panel {
+    position: absolute;
+    inset: 56px var(--space-3) auto auto;
+    width: 256px;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  }
+
+  .panel:not(:popover-open) {
+    display: none;
+  }
+
+  .user {
+    padding-left: 0;
+  }
+
+  .leave {
+    min-height: 40px;
+  }
+
+  .error {
+    padding: 0;
+  }
+}
