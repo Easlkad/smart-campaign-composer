@@ -41,7 +41,7 @@ func TestReadingsAreCountedOnlyForAValidOr(t *testing.T) {
 		invalid  bool
 	}{
 		{"no or", segment.Rule{Conditions: []segment.Condition{city("Ankara")}}, 0, 0, false},
-		{"or", segment.Rule{Conditions: []segment.Condition{city("Ankara")}, AnyOf: []segment.Group{member, member}}, 2, 1, false},
+		{"or", segment.Rule{Conditions: []segment.Condition{city("Ankara")}, AnyOf: []segment.Group{member, member}}, 3, 1, false},
 		{"unknown city", segment.Rule{Conditions: []segment.Condition{city("Atlantis")}, AnyOf: []segment.Group{member, member}}, 0, 0, true},
 	}
 	for _, tt := range tests {

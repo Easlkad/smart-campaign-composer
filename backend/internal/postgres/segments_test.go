@@ -163,7 +163,7 @@ func TestReadingsCountTheSameCustomersAsTheirRules(t *testing.T) {
 	readings := rule.Readings(overlaps)
 
 	// Ada is the new member, Bora and Derya have bought something.
-	for i, want := range [][]int{{1, 1}, {3, 1, 2}} {
+	for i, want := range [][]int{{1, 1}, {1, 2}, {3, 1, 2}} {
 		if got := readings[i].Groups; !slices.Equal(got, want) {
 			t.Errorf("reading %d: got groups %v, want %v", i, got, want)
 		}

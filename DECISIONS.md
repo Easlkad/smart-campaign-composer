@@ -616,11 +616,14 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 
 **Karar:** Kuralda "veya" varsa pazarlamacı, mesaj yazdırmadan ve onaylamadan önce kuralın doğru anlaşıldığını belirtir. Backend bu kabul olmadan `422 groups_not_accepted` döner. Her grubun yanında kaç kişiyi seçtiği yazar.
 
-**İki okuma:** Ortak koşul da varsa kural iki türlü anlaşılabilir ve ikisi kişi sayısıyla yan yana sorulur:
+**Okumalar:** Ortak koşul da varsa kural üç türlü anlaşılabilir ve hepsi kişi sayısıyla yan yana sorulur ([sözleşme](docs/api/readings-and-warnings.md)):
 - "İzmir'de yaşayanlardan, siparişi **veya** üyeliği uyanlar"
+- "İzmir'de yaşayıp siparişi uyanlar **veya** üyeliği uyanlar" (sonradan eklendi)
 - "İzmir'de yaşayanlar **veya** siparişi uyanlar **veya** üyeliği uyanlar"
 
-İkincisi seçilirse kural elle düzenlenmiş gibi değişir: yazılmış metinler ve karşılanamayan kısımlar yeniden kontrol ister. Geri dönülebilir.
+Her okuma bir öncekini kapsar. Yanlış seçimi zorlaştırmak için brief ve her okumada kaç kişinin dışarıda kaldığı da gösterilir.
+
+Başka bir okuma seçilirse kural elle düzenlenmiş gibi değişir: yazılmış metinler ve karşılanamayan kısımlar yeniden kontrol ister. Geri dönülebilir.
 
 **Neden:** Son ölçümdeki 3 sessiz yanlışın üçü de bu biçimdeydi; "veya"lı 80 kuralın 29'unda ortak koşul vardı ([ölçüm](docs/claude-api/rule-shapes.md)). Cümlenin hangi anlama geldiğini yalnızca yazan bilir.
 
@@ -628,13 +631,15 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Yalnızca onay kutusu: okunmadan işaretlenebilir, farkı göstermez.
 - Brief'teki "veya" ile kuralı karşılaştırmak: kayıtlı 276 cevapta 25 kez uyardı, hiçbiri gerçek hata değildi ve asıl 3 yanlışı kaçırdı ([çıktı](docs/claude-api/68-or-word-check.txt)). Çoğu "3 veya daha fazla" ve "indirim veya kargo" gibi cümlelerdi.
 - Claude'a belirsizliği sordurmak: 4 denemenin hiçbirinde uyarmadı.
+- Claude'a ikinci kez sorup karşılaştırmak: iki kat çağrı, ve aynı belirsiz brief'i 3 denemede 3 kez aynı yanlışla okudu.
 
-**Sayım:** Bütün koşullar tek sorguda bir kez hesaplanır ve iki okumanın sayıları ondan çıkar. 500 bin müşteride 0,5-2,3 saniye ([ölçüm](docs/performance/README.md)). Hedef kitle bunu beklemeden görünür. Sayılar hesaplanamazsa onaylanamaz; "Yeniden dene" vardır.
+**Sayım:** Bütün koşullar tek sorguda bir kez hesaplanır ve bütün okumaların sayıları ondan çıkar. 500 bin müşteride 0,5-2,3 saniye ([ölçüm](docs/performance/README.md)). Hedef kitle bunu beklemeden görünür. Sayılar hesaplanamazsa onaylanamaz; "Yeniden dene" vardır.
 
 **Bedeli ve sınırlar:**
 - "Veya"lı her kampanyada bir tık fazladan.
 - Kabul kampanyayla saklanmaz; sayfa yenilenirse yeniden sorulur. Onaylı ve gruplu bir kampanya zaten ancak bu kabulle oluşabilir.
-- Birden fazla ortak koşulda başka okumalar da olabilir ("Ankara'da yaşayıp sepeti dolu olan veya yeni üye"); bunlar sorulmaz, "Düzenle" ile kurulur.
+- Ortak koşullar birlikte taşınır. Yalnızca birinin ilk gruba ait olduğu okuma sorulmaz, "Düzenle" ile kurulur.
+- Claude kuralı baştan "(Ankara ve sepet) veya yeni üye" diye yazarsa ortak koşul yoktur ve "Ankara'da yaşayanlardan..." okuması sorulmaz.
 - "Veya"yı Claude tamamen kaybedip "ve" yazarsa soru çıkmaz. Ölçümde böyle bir cevap yoktu. Yanlış okumayı seçen pazarlamacıyı da durduramayız.
 
 ## 37. Mesajlarda yalnızca güvenilen sitelere link

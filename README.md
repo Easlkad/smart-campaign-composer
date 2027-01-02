@@ -109,6 +109,8 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **Kampanya listesi:** Açılışta kampanyalar durumlarına göre gruplanır. Brief'te arama, durum, oluşturan ve tarih filtreleri ile "Bütün kampanyalar" sayfalı düz bir liste açar. Seçimler adreste durur, bu yüzden geri tuşu, yenileme ve paylaşılan link aynı listeyi açar. Uçlar: [docs/api/campaign-list.md](docs/api/campaign-list.md), kararlar: [#53, #54](DECISIONS.md).
 
+**"Veya" ve A/B uyarısı:** Belirsiz bir "veya" için bütün okumalar kişi sayısıyla sorulur. B'nin email konusu A'ya çok benziyorsa engellemeyen bir uyarı çıkar. Sözleşme: [docs/api/readings-and-warnings.md](docs/api/readings-and-warnings.md), karar: [#36](DECISIONS.md).
+
 **Kampanya geçmişi:** Her kayıt, kimin ne zaman yaptığıyla birlikte saklanır ve değiştirilemez. Onay, zamanlama, iptal ve durdurma da oradadır. Taslak eski bir sürüme döndürülebilir. Şimdilik yalnızca API'de vardır. Uçlar: [docs/api/campaign-history.md](docs/api/campaign-history.md), karar: [#55](DECISIONS.md).
 
 - **Kullanıcı eklemek:** `docker compose run --rm --build user add ayse approver Ayşe Yılmaz` parolayı bir kez gösterir. Tekrarlamak yeni parola verir ve açık oturumları kapatır. Kapatmak: `user disable ayse`.
