@@ -44,8 +44,8 @@ function confirmStop() {
       Bağlantı koptu, yeniden bağlanılıyor. Gönderim bundan etkilenmez, sayılar eski olabilir.
     </p>
     <template v-if="progress?.started">
-      <ChannelProgress name="SMS" :channel="progress.sms" />
-      <ChannelProgress name="Email" :channel="progress.email" />
+      <ChannelProgress name="SMS" :channel="progress.sms" :stopped="stopped" />
+      <ChannelProgress name="Email" :channel="progress.email" :stopped="stopped" />
     </template>
     <VariantTable
       v-if="campaign.angle_b !== ''"
