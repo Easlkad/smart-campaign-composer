@@ -96,7 +96,7 @@ func (h contentHandler) compose(w http.ResponseWriter, r *http.Request) {
 	if err == nil || r.Context().Err() != nil {
 		return // Finished, or the marketer has closed the page.
 	}
-	h.reportError(ctx, stream, err)
+	stream.reportError(ctx, h.logger, err)
 }
 
 // recordDecline returns the error to report. The refusal counts even when the
@@ -135,15 +135,4 @@ func (h contentHandler) check(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, draft)
-}
-
-func (h contentHandler) reportError(ctx context.Context, stream *eventStream, err error) {
-	if !stream.started {
-		writeError(ctx, stream.writer, h.logger, err)
-		return
-	}
-	status, body := describeError(err)
-	logFailure(ctx, h.logger, status, body, err)
-	// A failed write means that nobody is listening anymore.
-	_ = stream.send("error", body)
 }

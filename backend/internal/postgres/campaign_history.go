@@ -74,8 +74,11 @@ func recordEdit(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, by accou
 		}
 	}
 	event := newEvent{kind: campaign.EventEdited, version: updated.Version, by: by, draft: new(updated.Snapshot())}
-	if edit.RestoredFrom != 0 {
+	switch {
+	case edit.RestoredFrom != 0:
 		event.kind, event.details = campaign.EventRestored, map[string]int{"from_version": edit.RestoredFrom}
+	case edit.Instructed != nil:
+		event.kind, event.details = campaign.EventInstructed, edit.Instructed
 	}
 	return recordEvent(ctx, tx, campaignID, event)
 }
@@ -133,7 +136,7 @@ const historyQuery = `
 	CROSS JOIN LATERAL (SELECT at, version FROM campaign_events WHERE campaign_id = $1 AND number = line.first LIMIT 1) first
 	LEFT JOIN LATERAL (
 		SELECT version, draft FROM campaign_events
-		WHERE campaign_id = $1 AND version = first.version - 1 AND draft IS NOT NULL AND last.kind IN ('edited', 'restored') LIMIT 1
+		WHERE campaign_id = $1 AND version = first.version - 1 AND draft IS NOT NULL AND last.kind IN ('edited', 'restored', 'instructed') LIMIT 1
 	) previous ON true
 	ORDER BY last.number DESC`
 

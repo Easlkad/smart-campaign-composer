@@ -18,9 +18,11 @@ var ErrRevisionNotFound = errors.New("this version of the campaign does not exis
 type EventKind string
 
 const (
-	EventCreated           EventKind = "created"
-	EventEdited            EventKind = "edited"
-	EventRestored          EventKind = "restored"
+	EventCreated  EventKind = "created"
+	EventEdited   EventKind = "edited"
+	EventRestored EventKind = "restored"
+	// EventInstructed is an accepted proposal.
+	EventInstructed        EventKind = "instructed"
 	EventApprovalRequested EventKind = "approval_requested"
 	// EventRequestEnded comes before the edit that has ended the request.
 	EventRequestEnded EventKind = "request_ended"
@@ -58,6 +60,8 @@ type Edit struct {
 	After  Snapshot
 	// RestoredFrom is the version that the draft was taken from, or 0.
 	RestoredFrom int
+	// Instructed is nil unless the draft is an accepted proposal.
+	Instructed *Instructed
 	// KnownRequest is the only request for approval that the edit may end.
 	KnownRequest KnownRequest
 }

@@ -1268,3 +1268,27 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Sağdan sola yazılan diller denenmedi, şimdilik kapsam dışıdır.
 - Eval bir dilin doğru yazıldığını sık geçen kelimelerden anlar (`common_words.json`). Yeni dili ölçmek için oraya kelime, `content_cases.json`'a brief eklenir. Cümlelerin doğal olup olmadığını ölçmez.
 - Gerçek Claude ile altı dilde 141 denemenin 137'si eval'den geçti, hatalı dördü Türkçe ([rapor](docs/claude-api/README.md)).
+
+## 58. Doğal dille düzenleme: saklanan öneri, tamamının kabulü
+
+**Karar:** Talimat kampanyayı değiştirmez, bir öneri hazırlar. Kişi kural, metin ve kitle farkını görür; önerinin tamamını kabul eder veya bırakır ([sözleşme](docs/api/campaign-edits.md)).
+
+| Alternatif | Neden seçilmedi |
+|---|---|
+| Talimatı doğrudan uygulayıp geri alma sunmak | Yanlış kitle, fark edilene kadar kampanyada kalırdı |
+| Öneriyi tarayıcıda tutup kabulde geri göndermek | Gönderilen, gösterilenden farklı olabilir; kısmi kabul arayüzün dikkatine kalırdı |
+| Parça parça kabul | Reddedilen talimat sonraki üretimde geri gelebilirdi. İlk sürümde yok |
+| Öneriyi Redis'te tutmak | Kabul, kampanya ve geçmişle aynı veritabanından okunur; Redis'in verisi kaybolabilir sayılır |
+
+- **Önce plan, sonra metin:** Claude neyin değişeceğini söyler, backend kapsamı ve alıntıları denetler, yalnızca değişen alanlar yazdırılır. Diğerleri harfi harfine korunur.
+- **Öneriler `campaign_proposals` tablosunda bir saat durur.** Eskileri yeni öneri kaydedilirken silinir, ayrı bir temizlik işi yoktur.
+- **Kabul sıradan bir kayıttır:** Aynı sürüm ve onay talebi koruması geçerlidir, kurallar yeniden çalışır, geçmişe `instructed` yazılır. Aynı anda kabul edilen önerilerden yalnızca biri kaydedilir.
+- **Modelin "yaptım" demesi yetmez:** Metni değişmeyen istek yapılmamış sayılır ve saklanmaz.
+- **Metnin yaşı korunur:** Kısaltılan veya eski bir metinden çevrilen metin yeni kitleye uymuş sayılmaz, onaydan önce denetlenir.
+
+**Bedeli ve sınırlar:**
+- Bir öneri en az bir plan çağrısı ve değişen her metin için bir çağrıdır.
+- 500.000 müşteride kural değişikliği içeren öneri, mock ile 0,5-0,7 saniye sürdü. Kitle sayımı bunun içindedir; gerçek Claude'un süresi değildir.
+- Aynı büyüklükte eşzamanlı 20 sayımdan yalnızca 3'ü tamamlanıyordu: Docker, Postgres'e 64 MB paylaşımlı bellek veriyor. `shm_size: 1gb` ile 20'si de tamamlandı, en çok 209 MB kullanıldı.
+- Plan ve yeniden yazma prompt'ları henüz yalnızca mock ile denendi. Backend, metnin istenen tonda olup olmadığını ölçemez.
+- Önceki sürüme dönülürse `instructed` olayları geçmişte kalır, bekleyen öneriler silinir.

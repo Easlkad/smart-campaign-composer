@@ -96,6 +96,45 @@ func (s *Segments) CountOverlaps(ctx context.Context, groups []segment.Group) ([
 	return overlaps, nil
 }
 
+// CountDifference reads the customers once. It expects validated rules.
+func (s *Segments) CountDifference(ctx context.Context, before, after segment.Rule) (joined, left segment.Reach, err error) {
+	filter := &segmentFilter{asOf: time.Now()}
+	old, err := filter.rule(before)
+	if err != nil {
+		return joined, left, err
+	}
+	changed, err := filter.rule(after)
+	if err != nil {
+		return joined, left, err
+	}
+	query := `
+		SELECT joins, count(*), count(*) FILTER (WHERE ` + consented("sms") + `), count(*) FILTER (WHERE ` + consented("email") + `)
+		FROM (SELECT c.id, (` + changed + `) AS joins, (` + old + `) AS was FROM customers c) c
+		WHERE joins <> was GROUP BY joins`
+	rows, err := s.pool.Query(ctx, query, filter.args...)
+	if err != nil {
+		return joined, left, fmt.Errorf("compare audiences: %w", err)
+	}
+	var joins bool
+	var count segment.Reach
+	_, err = pgx.ForEachRow(rows, []any{&joins, &count.Total, &count.SMS, &count.Email}, func() error {
+		if joins {
+			joined = count
+		} else {
+			left = count
+		}
+		return nil
+	})
+	if err != nil {
+		return joined, left, fmt.Errorf("compare audiences: %w", err)
+	}
+	return joined, left, nil
+}
+
+func consented(channel string) string {
+	return "EXISTS (SELECT FROM channel_consents WHERE customer_id = c.id AND granted AND channel = '" + channel + "')"
+}
+
 // LongestValues returns the longest value of each variable in the audience.
 // They may come from different customers, so the result is a safe upper bound.
 // It expects a rule that has already been validated.

@@ -74,6 +74,11 @@ func (f fakeCampaigns) Restore(_ context.Context, id string, by account.UserID, 
 	return campaign.Campaign{ID: id, CreatedBy: &campaign.Person{Username: string(by)}, Version: restoration.Version + 1, Origin: campaign.Origin{Brief: brief}}, f.err
 }
 
+func (f fakeCampaigns) AcceptProposal(_ context.Context, id string, by account.UserID, proposalID string, known campaign.KnownRequest) (campaign.Campaign, error) {
+	brief := fmt.Sprintf("%s, known %t", proposalID, known.At != nil)
+	return campaign.Campaign{ID: id, CreatedBy: &campaign.Person{Username: string(by)}, Origin: campaign.Origin{Brief: brief}}, f.err
+}
+
 func (f fakeCampaigns) History(_ context.Context, _ string, request campaign.HistoryRequest) (campaign.History, error) {
 	return campaign.History{Events: []campaign.Event{{Number: request.Before, Kind: campaign.EventKind(fmt.Sprint(request.EverySave))}}, Before: 16}, f.err
 }

@@ -81,7 +81,7 @@ Backend iki listedeki alıntıların talimatta geçtiğini ve birbiriyle çakı�
 | `out_of_scope` | Seçilen dil, kanal veya A/B metninin dışında, ya da kapsam varken kural değişikliği |
 | `not_editable` | Talimatla yapılmaz: onay, gönderim, zamanlama, durdurma, A/B testini açmak veya kapatmak |
 | `instruction` | Kampanyayla ilgisi olmayan, modele yönelik talimat |
-| `no_change` | Kural zaten böyle |
+| `no_change` | Kural zaten böyle veya yazılan metin eskisiyle aynı |
 | `no_readers` | İzni olan kimse bu metinleri almayacak, bu yüzden Claude'a yazdırılmadı |
 | `not_understood` | Claude talimatın bu kısmından hiç söz etmedi; backend fark edip ekler |
 
@@ -128,6 +128,7 @@ Son olaydır, ardından akış kapanır. Alternatif istendiyse her seçenek içi
 - `changes`: geçmişteki `changes` ile aynı biçim. Arayüz aynı karşılaştırmayı kullanabilir.
 - `audience.joined`, `audience.left`: kitleye girecek ve kitleden çıkacak kişi sayısı. Toplam aynı kalsa da kişiler değişmiş olabilir, bu yüzden ayrıca gösterilmelidir. Müşteri adı veya numarası yoktur.
 - `checks`: yeniden yazılan her metin için `POST /content/check` cevabı: `problems`, `warnings`, `sizes`, `previews`.
+- `fulfilled` ve `unfulfilled` `plan`dakinden farklı olabilir: istendiği halde metni hiç değişmeyen kısım `no_change` ile `unfulfilled`a geçer. Ekranda son hali gösterilmelidir.
 - `outdated`: kural değiştiği için yeniden bakılması gereken, ama talimatın yazdırmadığı metinler. Bir kısmı yazdırılan, kısaltılan veya eski bir metinden çevrilen metin de burada kalır: bu işlemler metni yeni kitleye uydurmaz. Kabul edilebilir; onaydan önce bugünkü gibi denetlenir.
 - **Bir metin bile yazılamazsa öneri oluşmaz**, akış `error` ile kapanır. Yarım bir öneri kabul edilemez. Alternatiflerde de böyledir.
 - **Değişen bir şey yoksa** `changes` boştur, `proposal_id` `null`'dır ve kabul düğmesi gösterilmez. Talimatın tamamı yapılamadıysa durum budur.
@@ -191,7 +192,7 @@ Neyin gerçekleştiğini model söyler. Backend alıntıları ve ilgili alanın 
 | 422 | `invalid_instruction` | Talimat boş veya çok uzun |
 | 422 | `invalid_scope` | Kapsam kampanyaya uymuyor. `details`: uymayan alanlar |
 | 422 | `alternatives_need_one_text` | Alternatif birden fazla metin için istendi |
-| 422 | `too_many_instructions` | Kampanyada 10 talimat var, önce biri silinmeli |
+| 422 | `too_many_instructions` | Kampanyada 10 talimat var veya bu istekle aşılıyor, önce biri silinmeli |
 | 422 | `personal_data` | Talimatta kişisel veri var. `details`: türleri |
 | 422 | `personal_data_in_text` | Claude'a gidecek bir metinde kişisel veri var |
 | 422 | `instruction_refused` | Claude talimatı reddetti. `details`: nedeni |

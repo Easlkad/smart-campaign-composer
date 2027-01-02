@@ -27,6 +27,7 @@ type Dependencies struct {
 	Vocabulary compose.VocabularySource
 	Content    ContentComposer
 	Campaigns  CampaignService
+	Editor     CampaignEditor
 	Progress   ProgressReader
 	// Stopping is closed when the process is about to end.
 	Stopping <-chan struct{}
@@ -54,6 +55,7 @@ func listRoutes(deps Dependencies) []route {
 	segments := segmentHandler{composer: deps.Segments, audience: deps.Audience, vocabulary: deps.Vocabulary, logger: deps.Logger}
 	texts := contentHandler{composer: deps.Content, campaigns: deps.Campaigns, logger: deps.Logger}
 	campaigns := campaignHandler{service: deps.Campaigns, logger: deps.Logger}
+	edits := editHandler{editor: deps.Editor, logger: deps.Logger}
 	progress := progressHandler{reader: deps.Progress, stopping: deps.Stopping, logger: deps.Logger}
 
 	return []route{
@@ -80,6 +82,8 @@ func listRoutes(deps Dependencies) []route {
 		{"GET /campaigns/{id}/history", signedIn, campaigns.history},
 		{"GET /campaigns/{id}/revisions/{version}", signedIn, campaigns.revision},
 		{"POST /campaigns/{id}/restore", signedIn, campaigns.restore},
+		{"POST /campaigns/{id}/edits", signedIn, edits.propose},
+		{"POST /campaigns/{id}/edits/accept", signedIn, campaigns.acceptProposal},
 		{"POST /campaigns/{id}/request-approval", signedIn, campaigns.requestApproval},
 		{"POST /campaigns/{id}/approve", approvers, campaigns.approve},
 		{"POST /campaigns/{id}/stop", signedIn, campaigns.stop},

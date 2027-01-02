@@ -59,15 +59,20 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	segments := postgres.NewSegments(pool)
 	campaigns := postgres.NewCampaigns(pool)
+	facts := redisstate.NewContentFacts(shared, segments, logger)
+	texts := compose.NewContentComposer(model, facts, cfg.TrustedSites, cfg.Languages)
+	audience := compose.NewAudienceCounter(segments, cfg.Languages)
+	planner := compose.NewEditPlanner(model, facts, cfg.Languages)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Health:        map[string]health.Check{"postgres": pool.Ping},
 		Accounts:      accounts,
 		SecureCookies: cfg.SecureCookies,
 		Segments:      compose.NewSegmentComposer(model, segments),
-		Audience:      compose.NewAudienceCounter(segments, cfg.Languages),
+		Audience:      audience,
 		Vocabulary:    segments,
-		Content:       compose.NewContentComposer(model, redisstate.NewContentFacts(shared, segments, logger), cfg.TrustedSites, cfg.Languages),
+		Content:       texts,
 		Campaigns:     campaign.NewService(campaigns, segments, cfg.TrustedSites, cfg.Languages),
+		Editor:        campaign.NewEditor(campaigns, planner, compose.NewEditWriter(model, texts), audience),
 		Progress:      redisstate.NewProgressCache(shared, campaigns, logger),
 		Stopping:      ctx.Done(),
 		LLMName:       modelName,

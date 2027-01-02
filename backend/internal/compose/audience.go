@@ -15,6 +15,8 @@ type AudienceStore interface {
 	CountAudience(ctx context.Context, rule segment.Rule) (segment.Audience, error)
 	// CountOverlaps splits all customers by which of the groups they meet.
 	CountOverlaps(ctx context.Context, groups []segment.Group) ([]segment.Overlap, error)
+	// CountDifference counts whom only the second and only the first rule selects.
+	CountDifference(ctx context.Context, before, after segment.Rule) (joined, left segment.Reach, err error)
 }
 
 // AudienceCounter counts the customers that a rule selects.
@@ -59,6 +61,11 @@ func (c *AudienceCounter) Readings(ctx context.Context, rule segment.Rule) ([]se
 		return nil, err
 	}
 	return rule.Readings(overlaps), nil
+}
+
+// Compare counts who joins and who leaves an audience when its rule changes.
+func (c *AudienceCounter) Compare(ctx context.Context, before, after segment.Rule) (joined, left segment.Reach, err error) {
+	return c.store.CountDifference(ctx, before, after)
 }
 
 func (c *AudienceCounter) validate(ctx context.Context, rule segment.Rule) error {

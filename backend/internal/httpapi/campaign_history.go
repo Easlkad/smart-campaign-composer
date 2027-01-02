@@ -91,8 +91,9 @@ func (h campaignHandler) restore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	restoration := campaign.Restoration{Version: request.Version, From: request.FromVersion}
-	if err := json.Unmarshal(request.RequestedAt, &restoration.Request.At); err != nil {
-		writeInvalidJSON(w, errors.New("approval_requested_at is required, and null without a request"))
+	var err error
+	if restoration.Request, err = readKnownRequest(request.RequestedAt); err != nil {
+		writeInvalidJSON(w, err)
 		return
 	}
 	restored, err := h.service.Restore(r.Context(), r.PathValue("id"), currentUser(r).ID, restoration)

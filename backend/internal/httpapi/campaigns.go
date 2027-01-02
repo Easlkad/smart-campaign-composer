@@ -24,6 +24,7 @@ type CampaignService interface {
 	Creators(ctx context.Context) ([]campaign.Person, error)
 	Update(ctx context.Context, id string, by account.UserID, version int, known campaign.KnownRequest, draft campaign.Draft) (campaign.Campaign, error)
 	Restore(ctx context.Context, id string, by account.UserID, restoration campaign.Restoration) (campaign.Campaign, error)
+	AcceptProposal(ctx context.Context, id string, by account.UserID, proposalID string, known campaign.KnownRequest) (campaign.Campaign, error)
 	History(ctx context.Context, id string, request campaign.HistoryRequest) (campaign.History, error)
 	Revision(ctx context.Context, id string, version int) (campaign.Revision, error)
 	RequestApproval(ctx context.Context, id string, by account.UserID, version int) (campaign.Campaign, error)

@@ -30,6 +30,10 @@ func (s *countingStore) CountOverlaps(_ context.Context, groups []segment.Group)
 	return []segment.Overlap{{Meets: meets, Customers: 7}}, nil
 }
 
+func (*countingStore) CountDifference(context.Context, segment.Rule, segment.Rule) (joined, left segment.Reach, err error) {
+	return joined, left, nil
+}
+
 func TestReadingsAreCountedOnlyForAValidOr(t *testing.T) {
 	city := func(name string) segment.Condition { return segment.City{Cities: []string{name}} }
 	member := segment.Group{Conditions: []segment.Condition{segment.Membership{Days: segment.AtLeast(1)}}}

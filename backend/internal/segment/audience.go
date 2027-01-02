@@ -10,6 +10,13 @@ type Audience struct {
 	Languages []LanguageAudience `json:"languages"`
 }
 
+// Reach counts customers and how many of them each channel reaches.
+type Reach struct {
+	Total int `json:"total"`
+	SMS   int `json:"sms"`
+	Email int `json:"email"`
+}
+
 // LanguageAudience counts the customers who speak one language.
 type LanguageAudience struct {
 	// Language is empty for customers whose language nobody knows.

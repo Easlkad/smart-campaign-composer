@@ -16,6 +16,7 @@ import (
 
 // fakeStore holds one campaign and counts the changes.
 type fakeStore struct {
+	proposal  *StoredProposal
 	saved     Campaign
 	changes   int
 	revisions map[int]Snapshot
@@ -47,6 +48,13 @@ func (s *fakeStore) Revision(_ context.Context, _ string, version int) (Revision
 		return Revision{Version: version, Snapshot: old}, nil
 	}
 	return Revision{}, ErrRevisionNotFound
+}
+
+func (s *fakeStore) Proposal(context.Context, string, string) (StoredProposal, error) {
+	if s.proposal == nil {
+		return StoredProposal{}, ErrProposalNotFound
+	}
+	return *s.proposal, nil
 }
 
 func (*fakeStore) Stop(context.Context, string, account.UserID) (Campaign, error) {

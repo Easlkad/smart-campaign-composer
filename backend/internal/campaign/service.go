@@ -47,6 +47,9 @@ type Store interface {
 	History(ctx context.Context, id string, request HistoryRequest, pageLength int) (History, error)
 	// Revision fails with ErrRevisionNotFound for a version that was not kept.
 	Revision(ctx context.Context, id string, version int) (Revision, error)
+	// Proposal fails with ErrProposalNotFound for one that is too old or belongs
+	// to another campaign.
+	Proposal(ctx context.Context, campaignID, proposalID string) (StoredProposal, error)
 }
 
 // Audience knows the customers.
