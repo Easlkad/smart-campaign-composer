@@ -1,6 +1,9 @@
 package campaign
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 var ErrNotApproved = errors.New("the campaign is not approved yet")
 
@@ -17,6 +20,13 @@ type Progress struct {
 	Finished bool `json:"finished"`
 	// Stopped is true as soon as the marketer has stopped the campaign.
 	Stopped bool `json:"stopped"`
+	// StoppedAt and StoppedBy are nil unless Stopped is true. Nobody may be
+	// known for an old campaign.
+	StoppedAt *time.Time `json:"stopped_at"`
+	StoppedBy *Person    `json:"stopped_by"`
+	// FinishedAt is when the last message was closed. It is nil until Finished
+	// is true, and when sending never started.
+	FinishedAt *time.Time `json:"finished_at"`
 }
 
 type VariantProgress struct {

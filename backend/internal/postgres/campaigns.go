@@ -32,6 +32,8 @@ var campaignColumns = `
 		FROM (SELECT language, variant, sms, email_subject, email_body, written_for, edited, recheck FROM campaign_contents WHERE campaign_id = campaigns.id) text
 	),
 	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined,
+	CASE WHEN approved_at IS NOT NULL AND ` + hasStarted + ` THEN coalesce(scheduled_at, approved_at) END,
+	CASE WHEN ` + hasStarted + ` THEN final_at END,
 	` + personColumn("campaigns", "created_by") + `, ` +
 	personColumn("campaigns", "approved_by") + `, ` + personColumn("campaigns", "stopped_by") + `, ` +
 	requestColumns("campaigns")
@@ -316,6 +318,7 @@ func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
 	err := row.Scan(&c.ID, &c.Brief, &c.Language, &c.Unsupported, &c.Rule, &c.Texts,
 		&c.AngleB, &c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt, &c.Declined,
+		&c.SendingStartedAt, &c.SendingFinishedAt,
 		&c.CreatedBy, &c.ApprovedBy, &c.StoppedBy, &c.RequestedAt, &c.RequestedBy)
 	return c, err
 }

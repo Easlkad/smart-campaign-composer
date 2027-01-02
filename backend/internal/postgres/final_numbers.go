@@ -79,10 +79,10 @@ func (m *Messages) findUncounted(ctx context.Context) ([]pgtype.UUID, error) {
 func (m *Messages) saveFinalNumbers(ctx context.Context, campaignID pgtype.UUID) (bool, error) {
 	// It looks again whether the campaign is open, now that nobody can change it.
 	const save = `
-		UPDATE campaigns campaign SET final_messages = count.messages, final_sent = count.sent
+		UPDATE campaigns campaign SET final_messages = count.messages, final_sent = count.sent, final_at = count.last
 		FROM (
 			SELECT count(*) AS messages, count(*) FILTER (WHERE status = 'sent') AS sent,
-				count(*) FILTER (WHERE status IN ('pending', 'sending')) AS open
+				count(*) FILTER (WHERE status IN ('pending', 'sending')) AS open, max(finished_at) AS last
 			FROM messages WHERE campaign_id = $1
 		) AS count
 		WHERE id = $1 AND approved_at IS NOT NULL AND final_messages IS NULL AND count.open = 0
@@ -118,7 +118,7 @@ func forgetFinalNumbers(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID) 
 		return err
 	}
 	_, err := tx.Exec(ctx, `
-		UPDATE campaigns SET final_messages = NULL, final_sent = NULL
+		UPDATE campaigns SET final_messages = NULL, final_sent = NULL, final_at = NULL
 		WHERE id = $1 AND final_messages IS NOT NULL`, campaignID)
 	return err
 }
