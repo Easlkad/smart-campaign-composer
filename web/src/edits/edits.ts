@@ -6,10 +6,16 @@ import type { Variant } from '../content/variants.ts'
 import type { Changes } from '../history/history.ts'
 import type { Audience, Rule } from '../segment/rule.ts'
 
+/** The email is its subject and its text together. */
+export type Channel = 'sms' | 'email'
+
+/** Where on the page an instruction was given, which is also where its proposal opens. */
+export type EditPlace = 'campaign' | 'translation' | Channel
+
 /** Which texts an edit may touch. What is left out sets no limit. */
 export interface EditScope {
   languages?: string[]
-  channels?: ('sms' | 'email')[]
+  channels?: Channel[]
   variants?: Variant[]
 }
 

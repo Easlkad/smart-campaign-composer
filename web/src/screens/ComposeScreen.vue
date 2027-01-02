@@ -21,6 +21,7 @@ import MessageLanguages from '../components/MessageLanguages.vue'
 import MessagePreview from '../components/MessagePreview.vue'
 import PageHeader from '../components/PageHeader.vue'
 import ProgressPanel from '../components/ProgressPanel.vue'
+import QuickEdit from '../components/QuickEdit.vue'
 import ReadingQuestion from '../components/ReadingQuestion.vue'
 import SaveError from '../components/SaveError.vue'
 import SegmentSummary from '../components/SegmentSummary.vue'
@@ -30,7 +31,8 @@ import { planRewrite } from '../content/planRewrite.ts'
 import { needsCheck } from '../content/textDraft.ts'
 import type { Angle, Variant } from '../content/variants.ts'
 import { useTexts } from '../content/useTexts.ts'
-import type { EditRequest } from '../edits/edits.ts'
+import type { EditPlace, EditRequest } from '../edits/edits.ts'
+import { planTranslation } from '../edits/quickEdits.ts'
 import { useEditProposal } from '../edits/useEditProposal.ts'
 import type { Restoring } from '../history/restore.ts'
 import { guardLeaving, replaceRoute } from '../navigation/navigation.ts'
@@ -140,6 +142,14 @@ const editObstacle = computed(() => {
   if (segment.editing.value || segment.applying.value) return 'Öneri istemek için önce hedef kitledeki düzenlemenizi uygulayın veya vazgeçin.'
   return briefChanged.value ? 'Brief değişti. Öneri istemek için kitleyi yeniden bulun veya vazgeçin.' : ''
 })
+/** An open proposal stands among the texts, so only what is around it can be locked. */
+const openInEditor = computed(() => edit.open.value && edit.place.value !== 'campaign')
+const pageLocked = computed(() => (edit.open.value ? !openInEditor.value : replacing.value))
+const translation = computed(() => (current.value && proposal.value ? planTranslation(states.value, current.value.language, proposal.value.language) : undefined))
+/** What every place for instructions has to know. */
+const editState = computed(() => ({
+  edit, obstacle: editObstacle.value, requested: requested.value, accepting: replacing.value, outdated: campaign.outdated.value, accepted: acceptedVersion.value,
+}))
 /** The version that the last accepted proposal has become. */
 const acceptedVersion = ref<number>()
 const restore = computed<Restoring | undefined>(() =>
@@ -248,9 +258,9 @@ function restoreVersion(version: number): Promise<ReplaceResult> {
 }
 
 /** The only way to ask for a proposal, whether the instruction was typed or comes from a button. */
-function askForEdit(request: EditRequest) {
+function askForEdit(request: EditRequest, place: EditPlace = 'campaign') {
   acceptedVersion.value = undefined
-  return edit.ask(request, async () => (await campaign.refresh()) || saved.value!)
+  return edit.ask(request, async () => (await campaign.refresh()) || saved.value!, place)
 }
 
 async function acceptEdit(proposalId: string) {
@@ -260,6 +270,7 @@ async function acceptEdit(proposalId: string) {
     edit.error.value = result.error
     return
   }
+  if (edit.place.value === 'translation') edit.place.value = 'sms' // The text is there now, and the result is shown next to it.
   edit.close()
   acceptedVersion.value = saved.value?.version
   if (before && proposal.value) {
@@ -267,14 +278,24 @@ async function acceptEdit(proposalId: string) {
   }
 }
 
+/** What came of an instruction belongs to the text that it was given for. */
+function selectText(chosen: { language?: string; variant?: Variant }) {
+  texts.select(chosen)
+  edit.close()
+  acceptedVersion.value = undefined
+}
+
 async function replaceDraft(send: () => Promise<ReplaceResult>): Promise<ReplaceResult> {
   replacing.value = true
   try {
+    const shown = current.value && { language: current.value.language, variant: current.value.variant }
     const result = await send()
     if (result.changed && saved.value) {
       await segment.replace(saved.value)
       if (proposal.value === undefined) texts.clear() // They belong to the version of before.
-      await showTexts(saved.value)
+      const showing = showTexts(saved.value)
+      if (shown && states.value.some((state) => state.language === shown.language && state.variant === shown.variant)) texts.select(shown)
+      await showing
     }
     return result
   } finally {
@@ -433,92 +454,89 @@ function mayDiscardEdits(): boolean {
     <CampaignEdit
       v-if="saved && proposal && !locked"
       :key="saved.id"
-      :edit="edit"
       :current="saved"
-      :obstacle="editObstacle"
-      :requested="requested"
-      :accepting="replacing"
-      :outdated="campaign.outdated.value"
-      :accepted="acceptedVersion"
-      @ask="askForEdit"
+      v-bind="editState"
+      @ask="askForEdit($event)"
       @accept="acceptEdit"
       @reload="reload"
     />
-    <div class="frame" :inert="replacing || edit.open.value">
+    <div class="frame" :inert="pageLocked">
       <div :class="{ split: current }">
         <div class="part">
-          <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" @progress="progress = $event" @stopped="campaign.replace" />
+          <div class="above" :inert="openInEditor">
+            <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" @progress="progress = $event" @stopped="campaign.replace" />
 
-          <p v-if="requested && saved" class="notice notice-info">
-            <strong>{{ saved.approval_requested_by?.name ?? 'Bir kullanıcı' }}</strong> bu kampanyayı onaya gönderdi ({{ formatDateTime(saved.approval_requested_at!) }}).
-            Hedef kitleyi veya metinleri değiştirirseniz talep düşer ve yeniden göndermek gerekir.
-          </p>
-          <p v-else-if="requestLost" class="notice notice-warning" role="status">
-            Kampanya değiştiği için onay talebi düştü. Hazır olunca yeniden onaya gönderin.
-          </p>
+            <p v-if="requested && saved" class="notice notice-info">
+              <strong>{{ saved.approval_requested_by?.name ?? 'Bir kullanıcı' }}</strong> bu kampanyayı onaya gönderdi ({{ formatDateTime(saved.approval_requested_at!) }}).
+              Hedef kitleyi veya metinleri değiştirirseniz talep düşer ve yeniden göndermek gerekir.
+            </p>
+            <p v-else-if="requestLost" class="notice notice-warning" role="status">
+              Kampanya değiştiği için onay talebi düştü. Hazır olunca yeniden onaya gönderin.
+            </p>
 
-          <p v-if="id === undefined" class="intro">Kime ne söylemek istediğinizi yazın, hedef kitleyi birlikte kontrol edelim.</p>
+            <p v-if="id === undefined" class="intro">Kime ne söylemek istediğinizi yazın, hedef kitleyi birlikte kontrol edelim.</p>
 
-          <ClosableNotice v-if="info?.llm === 'mock' && !locked" id="mock" tone="info">
-            Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe ve İngilizce kalıp anlaşılıyor. Brief kutusunun altındaki örneklerle başlayabilirsiniz.
-          </ClosableNotice>
+            <ClosableNotice v-if="info?.llm === 'mock' && !locked" id="mock" tone="info">
+              Deneme modu: API anahtarı olmadığı için yalnızca birkaç Türkçe ve İngilizce kalıp anlaşılıyor. Brief kutusunun altındaki örneklerle başlayabilirsiniz.
+            </ClosableNotice>
 
-          <BriefForm v-model="brief" :examples="info?.examples ?? []" :busy="segment.loading.value" :locked="locked" :used="proposal && segment.brief.value" @submit="composeSegment" />
-          <p v-if="segment.error.value" class="notice notice-danger" role="alert">{{ segment.error.value }}</p>
+            <BriefForm v-model="brief" :examples="info?.examples ?? []" :busy="segment.loading.value" :locked="locked" :used="proposal && segment.brief.value" @submit="composeSegment" />
+            <p v-if="segment.error.value" class="notice notice-danger" role="alert">{{ segment.error.value }}</p>
 
-          <p v-if="briefChanged" class="notice notice-warning" role="status">
-            Brief’i değiştirdiniz. Ekrandaki hedef kitle ve mesajlar hâlâ önceki brief’e ait. Kitleyi yeniden bulun veya vazgeçin.
-          </p>
+            <p v-if="briefChanged" class="notice notice-warning" role="status">
+              Brief’i değiştirdiniz. Ekrandaki hedef kitle ve mesajlar hâlâ önceki brief’e ait. Kitleyi yeniden bulun veya vazgeçin.
+            </p>
 
-          <template v-if="proposal">
-            <SegmentSummary
-              :proposal="proposal"
-              :editable="!locked && !writing"
-              :editing="segment.editing.value"
-              :applying="segment.applying.value"
-              :editError="segment.editError.value"
-              :requested="requested"
-              @edit="segment.startEditing"
-              @apply="applyRule"
-              @cancel="segment.stopEditing"
-              :groupSizes="question.current.value?.groups"
-            >
-              <ReadingQuestion
-                v-if="!locked && groupsOf(proposal.rule).length > 0"
-                :readings="question.readings.value"
-                :current="question.current.value"
-                :accepted="question.accepted.value"
-                :failed="question.failed.value"
-                :busy="writing || segment.applying.value"
-                :error="segment.editError.value"
-                @choose="chooseReading"
-                @retry="question.load"
+            <template v-if="proposal">
+              <SegmentSummary
+                :proposal="proposal"
+                :editable="!locked && !writing"
+                :editing="segment.editing.value"
+                :applying="segment.applying.value"
+                :editError="segment.editError.value"
+                :requested="requested"
+                @edit="segment.startEditing"
+                @apply="applyRule"
+                @cancel="segment.stopEditing"
+                :groupSizes="question.current.value?.groups"
+              >
+                <ReadingQuestion
+                  v-if="!locked && groupsOf(proposal.rule).length > 0"
+                  :readings="question.readings.value"
+                  :current="question.current.value"
+                  :accepted="question.accepted.value"
+                  :failed="question.failed.value"
+                  :busy="writing || segment.applying.value"
+                  :error="segment.editError.value"
+                  @choose="chooseReading"
+                  @retry="question.load"
+                />
+              </SegmentSummary>
+              <MessageLanguages
+                :proposal="proposal"
+                :offered="info?.languages"
+                :written="textLanguages"
+                :textCount="textCount"
+                :arrived="arrived"
+                :disabled="writing || segment.applying.value"
+                :locked="locked"
+                :requested="requested"
+                @choose="chooseLanguages"
+                @dismiss="arrived = []"
               />
-            </SegmentSummary>
-            <MessageLanguages
-              :proposal="proposal"
-              :offered="info?.languages"
-              :written="textLanguages"
-              :textCount="textCount"
-              :arrived="arrived"
-              :disabled="writing || segment.applying.value"
-              :locked="locked"
-              :requested="requested"
-              @choose="chooseLanguages"
-              @dismiss="arrived = []"
-            />
-            <StoredInstructions :instructions="texts.instructions.value" :disabled="writing" :locked="locked" :requested="requested" @remove="removeInstruction" />
-            <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
-            <button v-else-if="!locked && (states.length === 0 || rewrite.texts.length > 0)" class="write" :class="{ secondary: states.length > 0 && !rewrite.onlyNeeded }" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged || question.unanswered.value" @click="writeTexts">
-              {{ writeLabel }}
-            </button>
-          </template>
+              <StoredInstructions :instructions="texts.instructions.value" :testing="angle !== ''" :disabled="writing" :locked="locked" :requested="requested" @remove="removeInstruction" />
+              <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
+              <button v-else-if="!locked && (states.length === 0 || rewrite.texts.length > 0)" class="write" :class="{ secondary: states.length > 0 && !rewrite.onlyNeeded }" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged || question.unanswered.value" @click="writeTexts">
+                {{ writeLabel }}
+              </button>
+            </template>
 
-          <p v-if="refusal" class="notice notice-danger" role="alert">{{ refusal }}</p>
-          <div v-if="current && needsCheck(current) && !locked" class="notice notice-warning with-action" role="status">
-            <p v-if="current.outdated">Bu metin önceki hedef kitleye göre yazıldı. Yeni kitle için doğru mu? Değilse düzenleyin veya yeniden yazdırın.</p>
-            <p v-else>A metni yeniden yazıldı, düzenlediğiniz B metni korundu. B hâlâ A’dan farklı bir şey söylüyor mu?</p>
-            <button class="secondary" type="button" :disabled="writing" @click="confirmText">Kontrol ettim, uygun</button>
+            <p v-if="refusal" class="notice notice-danger" role="alert">{{ refusal }}</p>
+            <div v-if="current && needsCheck(current) && !locked" class="notice notice-warning with-action" role="status">
+              <p v-if="current.outdated">Bu metin önceki hedef kitleye göre yazıldı. Yeni kitle için doğru mu? Değilse düzenleyin veya yeniden yazdırın.</p>
+              <p v-else>A metni yeniden yazıldı, düzenlediğiniz B metni korundu. B hâlâ A’dan farklı bir şey söylüyor mu?</p>
+              <button class="secondary" type="button" :disabled="writing" @click="confirmText">Kontrol ettim, uygun</button>
+            </div>
           </div>
           <ContentEditor
             v-if="current"
@@ -532,14 +550,25 @@ function mayDiscardEdits(): boolean {
             @edit="editContent"
             :angle="angle"
             :trustedSites="info?.trusted_sites"
-            @select="texts.select"
+            @select="selectText"
             @write="writeText"
             @addVariant="addVariant"
             @removeVariant="removeVariant"
-          />
+            :paused="openInEditor"
+          >
+            <template v-if="saved && !locked" #suggest="{ channel }">
+              <QuickEdit :place="channel" :channel="channel" :language="current.language" :variant="current.variant" :current="saved" v-bind="editState" @ask="askForEdit($event, channel)" @accept="acceptEdit" @reload="reload" />
+            </template>
+            <template v-if="saved && !locked && translation" #missing>
+              <QuickEdit place="translation" :language="current.language" :variant="current.variant" :current="saved" v-bind="editState" @accept="acceptEdit" @reload="reload">
+                <button class="secondary translate" type="button" :disabled="editObstacle !== ''" @click="askForEdit(translation, 'translation')">{{ nameLanguage(proposal!.language) }} metinden çevir</button>
+                <p class="explanation">Yazmak brief’ten yeni metin üretir. Çevirmek, {{ nameLanguage(proposal!.language) }} metni sizin düzenlemelerinizle birlikte çevirir.</p>
+              </QuickEdit>
+            </template>
+          </ContentEditor>
         </div>
 
-        <aside v-if="current" class="part rail" aria-label="Mesajların önizlemesi">
+        <aside v-if="current" class="part rail" :inert="openInEditor" aria-label="Mesajların önizlemesi">
           <div class="beside">
             <MessagePreview
               v-if="current.previews.length > 0"
@@ -551,7 +580,7 @@ function mayDiscardEdits(): boolean {
           </div>
         </aside>
 
-        <div class="part end">
+        <div class="part end" :inert="openInEditor">
           <HiddenNotices />
           <SaveError
             v-if="campaign.error.value"

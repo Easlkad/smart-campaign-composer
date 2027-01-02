@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
 import type { Draft } from '../campaign/campaign.ts'
-import { describeReason, listRemarks, nameOutdated } from '../edits/describeEdit.ts'
+import { describeReason, describeSmsSizes, listRemarks, nameOutdated } from '../edits/describeEdit.ts'
 import type { EditProposal } from '../edits/edits.ts'
 import { compareRevisions } from '../history/compareRevisions.ts'
+import AlternativeList from './AlternativeList.vue'
 import AudienceChangeTable from './AudienceChangeTable.vue'
 import DifferenceList from './DifferenceList.vue'
 
@@ -22,8 +23,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ accept: [proposalId: string]; cancel: []; reload: [] }>()
 
-const chosen = ref(0)
-const proposal = computed(() => props.proposals[chosen.value] ?? props.proposals[0]!)
+/** Alternatives differ only in their texts. */
+const proposal = computed(() => props.proposals[0]!)
+const acceptable = computed(() => props.proposals.some(({ proposal_id }) => proposal_id !== null))
+const sizes = computed(() => describeSmsSizes(proposal.value))
 const comparison = computed(() => compareRevisions(props.current, proposal.value.draft))
 const remarks = computed(() => listRemarks(proposal.value))
 
@@ -43,13 +46,8 @@ function accept() {
       </ul>
     </div>
 
-    <div v-if="proposals.length > 1" class="buttons" role="group" aria-label="Seçenekler">
-      <button v-for="(_, index) in proposals" :key="index" class="secondary" type="button" :aria-pressed="index === chosen" :disabled="busy" @click="chosen = index">
-        {{ index + 1 }}. seçenek
-      </button>
-    </div>
-
-    <p v-if="proposal.proposal_id === null" class="nothing">Bu talimatla kampanyada değişecek bir şey yok.</p>
+    <AlternativeList v-if="proposals.length > 1" :proposals="proposals" :current="current" :busy="busy" @accept="$emit('accept', $event)" />
+    <p v-else-if="proposal.proposal_id === null" class="nothing">Bu talimatla kampanyada değişecek bir şey yok.</p>
     <template v-else>
       <section v-if="otherPeople">
         <h3>Kitle</h3>
@@ -60,7 +58,9 @@ function accept() {
         <h3>Değişecekler</h3>
         <p class="heads before-after" aria-hidden="true"><strong>Şimdi</strong><strong>Öneri</strong></p>
         <DifferenceList :differences="comparison.differences" />
-        <p class="muted">Aynı kalacak: {{ [...(otherPeople ? [] : ['Kitledeki kişiler']), ...comparison.unchanged].join(' · ') }}</p>
+        <p v-if="proposal.scope" class="muted">Hedef kitle ve diğer metinler aynı kalacak.</p>
+        <p v-else class="muted">Aynı kalacak: {{ [...(otherPeople ? [] : ['Kitledeki kişiler']), ...comparison.unchanged].join(' · ') }}</p>
+        <p v-for="{ text } in sizes" :key="text" class="size">{{ text }}</p>
       </section>
 
       <ul v-if="remarks.length > 0" class="remarks">
@@ -69,14 +69,14 @@ function accept() {
       <p v-if="proposal.outdated.length > 0" class="notice notice-warning">
         Yeni kitle için gözden geçirmeniz gerekecek metin: {{ nameOutdated(proposal) }}. Önceki kitleye göre yazıldı.
       </p>
-      <p v-if="requested" class="notice notice-warning"><strong>Kabul ederseniz onay talebi düşer.</strong> Kampanyayı yeniden onaya göndermek gerekir.</p>
     </template>
+    <p v-if="requested && acceptable" class="notice notice-warning"><strong>Kabul ederseniz onay talebi düşer.</strong> Kampanyayı yeniden onaya göndermek gerekir.</p>
 
     <p v-if="error" class="notice notice-danger" role="alert">{{ error }}</p>
     <div class="buttons">
       <button v-if="outdated" type="button" @click="$emit('reload')">Güncel halini aç</button>
-      <button v-else-if="proposal.proposal_id !== null" type="button" :aria-disabled="busy" @click="accept">{{ busy ? 'Kaydediliyor…' : 'Tamamını kabul et' }}</button>
-      <button class="secondary" type="button" :disabled="busy" @click="$emit('cancel')">{{ proposal.proposal_id === null ? 'Kapat' : 'Vazgeç' }}</button>
+      <button v-else-if="proposals.length === 1 && acceptable" type="button" :aria-disabled="busy" @click="accept">{{ busy ? 'Kaydediliyor…' : 'Tamamını kabul et' }}</button>
+      <button class="secondary" type="button" :disabled="busy" @click="$emit('cancel')">{{ !acceptable ? 'Kapat' : 'Vazgeç' }}</button>
     </div>
   </div>
 </template>

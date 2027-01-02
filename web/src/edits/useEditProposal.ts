@@ -5,7 +5,7 @@ import { editErrorMessage } from '../api/errorMessage.ts'
 import type { Campaign } from '../campaign/campaign.ts'
 import type { FieldName } from '../content/content.ts'
 import type { Variant } from '../content/variants.ts'
-import type { EditPlan, EditProgress, EditProposal, EditRequest } from './edits.ts'
+import type { EditPlace, EditPlan, EditProgress, EditProposal, EditRequest } from './edits.ts'
 
 /** A piece of text that the model is writing. */
 export interface WrittenField {
@@ -20,6 +20,8 @@ export interface WrittenField {
 export function useEditProposal() {
   const phase = ref<'idle' | 'preparing' | 'ready'>('idle')
   const request = shallowRef<EditRequest>()
+  /** It stays after the end, so that the result is shown there as well. */
+  const place = ref<EditPlace>('campaign')
   const plan = shallowRef<EditPlan>()
   const written = ref<WrittenField[]>([])
   const proposals = shallowRef<EditProposal[]>([])
@@ -30,8 +32,9 @@ export function useEditProposal() {
   let running = new AbortController()
 
   /** The campaign is looked up first. A string says why that was not possible. */
-  async function ask(newRequest: EditRequest, findCampaign: () => Promise<Campaign | string>): Promise<void> {
+  async function ask(newRequest: EditRequest, findCampaign: () => Promise<Campaign | string>, from: EditPlace = 'campaign'): Promise<void> {
     close()
+    place.value = from
     const { signal } = running
     request.value = newRequest
     phase.value = 'preparing'
@@ -81,5 +84,5 @@ export function useEditProposal() {
 
   onScopeDispose(close)
 
-  return { phase, request, plan, written, proposals, error, open, ask, close }
+  return { phase, place, request, plan, written, proposals, error, open, ask, close }
 }

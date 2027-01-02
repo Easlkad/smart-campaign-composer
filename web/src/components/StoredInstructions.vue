@@ -6,6 +6,8 @@ import { describeScope } from '../edits/describeEdit.ts'
 
 defineProps<{
   instructions: StoredInstruction[]
+  /** Whether there is an A/B test. */
+  testing: boolean
   disabled: boolean
   locked: boolean
   /** The campaign waits for an approval, which another draft would take back. */
@@ -36,7 +38,7 @@ function remove(instruction: StoredInstruction) {
       <ul>
         <li v-for="(instruction, index) in instructions" :key="index">
           <p class="text">{{ instruction.text }}</p>
-          <p class="scope">{{ describeScope(instruction.scope) || 'Bütün metinler' }}</p>
+          <p class="scope">{{ describeScope(instruction.scope, testing) || 'Bütün metinler' }}</p>
           <button v-if="!locked" class="secondary" type="button" :disabled="disabled" :aria-label="`Talimatı sil: ${instruction.text}`" @click="remove(instruction)">Sil</button>
         </li>
       </ul>

@@ -1,6 +1,7 @@
 import { fieldLabels } from '../content/content.ts'
 import { describeProblem } from '../content/describeProblem.ts'
 import { nameText } from '../content/nameText.ts'
+import { formatNumber } from '../format.ts'
 import { nameLanguage } from '../segment/languages.ts'
 import type { EditProposal, EditScope } from './edits.ts'
 
@@ -19,13 +20,23 @@ export function describeReason(reason: string): string {
 
 const channelNames = { sms: 'SMS', email: 'email' }
 
-/** Names the texts that an edit was limited to, empty when it was not. */
-export function describeScope(scope: EditScope | null): string {
+/** Names the texts that an edit was limited to, empty when it was not. Without an A/B test nobody knows a text A. */
+export function describeScope(scope: EditScope | null, testing: boolean): string {
   return [
     scope?.languages?.map(nameLanguage),
+    testing ? scope?.variants?.map((variant) => `${variant.toUpperCase()} metni`) : undefined,
     scope?.channels?.map((channel) => channelNames[channel]),
-    scope?.variants?.map((variant) => `${variant.toUpperCase()} metni`),
   ].filter((names) => names !== undefined).map((names) => names.join(' ve ')).join(', ')
+}
+
+/** Says how long every new SMS is. The number of parts comes from the customers of the preview. */
+export function describeSmsSizes({ checks, draft, scope }: EditProposal): { text: string }[] {
+  if (scope?.channels && !scope.channels.includes('sms')) {
+    return []
+  }
+  return checks.map(({ language, variant, draft: { sizes, sms_size } }) => ({
+    text: `${checks.length > 1 ? `${nameText(language, variant, draft.angle_b !== '')}, ` : ''}SMS: en fazla ${formatNumber(sizes.sms.length)} / ${formatNumber(sizes.sms.limit)} karakter, örnek müşterilerde kişi başına ${sms_size.parts} SMS`,
+  }))
 }
 
 /** What the marketer has to look at in the new texts. */

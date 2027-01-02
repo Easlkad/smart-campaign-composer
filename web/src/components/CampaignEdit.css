@@ -15,8 +15,7 @@
   min-width: 0;
 }
 
-form,
-header {
+form {
   display: grid;
   gap: var(--space-2);
 }
@@ -45,34 +44,9 @@ textarea {
   min-height: 2.75rem;
 }
 
-.hint,
-dt {
+.hint {
   color: var(--color-text-muted);
   font-size: var(--text-small);
-}
-
-.failed {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: start;
-}
-
-.asked {
-  overflow-wrap: anywhere;
-}
-
-.asked q {
-  font-weight: 600;
-}
-
-dl {
-  display: grid;
-  gap: var(--space-3);
-}
-
-dd {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 @container (max-width: 30rem) {
