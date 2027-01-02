@@ -1,0 +1,47 @@
+up exit 0
+300000 campaigns, 1693400 messages
+## the migration, while somebody saves a new campaign again and again
+both migrations: 34858 ms
+1249 saves, longest 4.5 s, second longest 0.03 s
+campaigns_brief_idx 86 MB
+campaigns_creator_idx 14 MB
+the short list, without a search         200     6.9 ms   
+## with the indexes
+nothing chosen                           200     4.2 ms   1000+
+a word in 60% of the briefs              200     8.3 ms   1000+
+a word in 1%                             200     8.0 ms   1000+
+a word in 10 briefs                      200     3.0 ms   10
+a word in no brief                       200     2.6 ms   0
+two letters                              200    79.2 ms   0
+somebody with 3% of the campaigns        200     4.0 ms   1000+
+somebody without any                     200     2.4 ms   0
+a week a year ago                        200     3.2 ms   1000+
+a word in 1%, somebody, finished         200     5.6 ms   83
+oldest first                             200     2.1 ms   1000+
+the people                               200     1.2 ms   
+draft                                    200     5.2 ms   1000+
+requested                                200     2.9 ms   50
+declined                                 200    15.5 ms   1000+
+scheduled                                200    49.4 ms   200
+cancelled                                200    32.6 ms   1000+
+sending                                  200   405.2 ms   5
+finished                                 200     3.1 ms   1000+
+stopping                                 200     2.4 ms   0
+stopped                                  200     7.9 ms   1000+
+requested or sending                     200   406.4 ms   55
+sending, and a word in 60%               200   248.9 ms   3
+## far behind: the cursor of the campaign 290,000 places down
+a word in 60%                            200     6.0 ms   1000+
+## without the two indexes
+nothing chosen                           200     3.2 ms   1000+
+a word in 60% of the briefs              200     6.5 ms   1000+
+a word in 1%                             200    74.9 ms   1000+
+a word in 10 briefs                      200    73.8 ms   10
+a word in no brief                       200    74.5 ms   0
+two letters                              200    73.4 ms   0
+somebody with 3% of the campaigns        200    11.2 ms   1000+
+somebody without any                     200    68.3 ms   0
+a week a year ago                        200     5.4 ms   1000+
+a word in 1%, somebody, finished         200   269.1 ms   83
+oldest first                             200     2.2 ms   1000+
+the people                               200    88.3 ms   

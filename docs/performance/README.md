@@ -152,6 +152,25 @@ Paylaşımla en çok 6 bağlantı kullanıldı. Yük altında 8 müşteri gerçe
 - Worker'lar başladıktan 8 saniye sonra 49 kampanyanın hepsi sayılmıştı.
 - Bu sırada iki kanalda toplam saniyede 170 mesaj gönderildi. Önceki ölçümlerde 171-174 idi ([pool.txt](pool.txt)).
 
+## Kampanya araması
+300 bin kampanya (brief ortalama 312 harf) ve gönderilmekte olan, toplam 1 milyon mesajlı 5 kampanya. API üzerinden, her süre 5 isteğin ortancasıdır: [campaign-search.sh](campaign-search.sh), [çıktı](campaign-search.txt).
+
+| | İki index olmadan | İndexlerle |
+|---|---|---|
+| Brief'lerin %60'ında geçen kelime | 6,5 ms | 8,3 ms |
+| %1'inde geçen kelime | 75 ms | 8,0 ms |
+| 10 brief'te geçen kelime | 74 ms | 3,0 ms |
+| İki harf | 73 ms | 79 ms (index üç harften başlar) |
+| Kampanyası olmayan kişi | 68 ms | 2,4 ms |
+| Kelime, kişi ve durum birlikte | 269 ms | 5,6 ms |
+| Kişi listesi | 88 ms | 1,2 ms |
+| Bir yıl önceki hafta | 5,4 ms | 3,2 ms |
+| 290.000 kampanya geriden devam (cursor) | ölçülmedi | 6,0 ms |
+
+- İki sütunda da sadeleştirilmiş brief saklıdır. Saklanmayıp her aramada hesaplanınca nadir kelime, uygulama yazılmadan önceki denemede yaklaşık 0,8 saniye sürüyordu.
+- Durum filtreleri 2-49 ms. "Gönderiliyor" 405 ms, çünkü satırda görünen sayılar için bu kampanyaların 1 milyon mesajı sayılır. Bu, arama olmayan listede de böyledir.
+- **Migration:** Brief sütunu eklenirken tablo bir kez 4,5 saniye kilitlendi. Index'ler kurulurken kampanya kaydetmek en fazla 0,03 saniye sürdü. İki migration birlikte 35 saniye.
+
 ## Onayın süresi
 Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi [approval.txt](approval.txt) dosyasının sonundadır. 1 milyon mesajlık onay (500 bin kişi, iki kanal), API üzerinden arka arkaya 3 kez. Worker'lar kapalıydı. Ham çıktı: [approval.txt](approval.txt).
 
@@ -166,6 +185,6 @@ Aşağıdaki tablo, mesajların onayda yazıldığı sürümlere aittir; yenisi 
 ## Tekrarlamak için
 Boş bir Postgres'e 00007'ye kadar olan migration'ları, sonra `data.sql`, `segments.sql` ve `queue.sql` dosyalarını `psql` ile verin. `segments.txt` kısaltılmıştır: satır başına kişi | SMS izinli | email izinli ve süreler (ms).
 
-`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh`, `deleted.sh`, `cache.sh`, `lengths.sh`, `list.sh` ve `approval.sh` güncel şemayla çalışır.
+`scheduled.sql` ayrı koşar: 00010'a kadar olan migration'lar uygulanmış boş bir veritabanı ister. Sonraki migration'lar tabloları değiştirdiği için bu dosyalar güncel şemada çalışmaz. `fair-queue.sh`, `prepare.sh`, `deleted.sh`, `cache.sh`, `lengths.sh`, `list.sh`, `campaign-search.sh` ve `approval.sh` güncel şemayla çalışır.
 
 Onay ölçümü: `docs/performance/approval.sh 28080`. Kendi geçici ortamını kurar ve siler. Sonuna `ab` eklenirse A/B testli kampanyaları onaylar.

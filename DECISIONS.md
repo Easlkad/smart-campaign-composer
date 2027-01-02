@@ -1117,3 +1117,34 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Bir parça hata alıp geç hazırlanırsa o bölümde metinler karışmaz. Mesajlar yine gider.
 - Kısa olan liste bitince kalanlar tek metindir.
 - Yayına alınırken hazırlanmış mesajlar eski sıralarıyla gider. Migration yoktur, geri almak için eski sürüme dönmek yeter.
+
+## 53. Kampanya araması Postgres'te, trigram index'iyle
+
+**Sorun:** Liste yalnızca en yeni 50 kampanyayı ve bekleyen talepleri gösteriyordu. Eskiler bulunamıyordu.
+
+**Karar** ([sözleşme](docs/api/campaign-list.md)):
+- **Brief araması:** Brief'in sadeleştirilmiş hali ayrı bir sütunda saklanır, `pg_trgm` index'i onun üzerindedir. Kelimenin ortası da bulunur.
+- **Harfler:** `i`, `İ`, `ı`, `I` aramada tek harftir. Yalnızca Türkçe kural uygulansa `instagram` yazan, `Instagram`'ı bulamazdı. Bedeli: `kız` ile `kiz` de eşleşir.
+- **Toplam:** En fazla 1.000'e kadar sayılır. Tam 1.000 ile fazlasını `total_is_minimum` ayırır.
+- **Sayfalama:** Cursor bir kampanyanın `id`'sini ve yönü taşır. Araya yeni kampanya girince sayfa kaymaz, derin sayfa da ilk sayfa kadar hızlıdır.
+- **Az sonuç:** 1.000 veya daha az eşleşme varsa sayfa, toplam için bulunan kimliklerden okunur. Postgres aynı aramayı sırayla yaparken bazen bütün kampanyaları yürüyordu.
+- **Durum:** Dokuz durumun koşulu tek bir listededir. Hem filtre hem satırdaki `state` ondan çıkar, birbirini tutmamaları mümkün değildir.
+- **Index'ler** `CONCURRENTLY` kurulur, kurulurken kampanya kaydedilebilir.
+
+**Sonuç** ([ölçüm](docs/performance/README.md#kampanya-araması)): 300 bin kampanyada nadir kelime 3 ms. Bu çalışmada listenin taslakların mesajlarını da aradığı görüldü ve düzeltildi.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Postgres'in tam metin araması | Index'i daha küçük (18 MB), ama `mücev` yazınca `mücevher`, `müşteri` yazınca `müşterilerimize` bulunmuyor |
+| Sütun yerine hesaplanan ifade üzerinde index | Tabloyu kilitlemez, ama index'in yetmediği aramalar (iki harf) 10 kat yavaş |
+| Durumu tabloda saklamak | Zamanlanmış kampanya saati gelince kendiliğinden başlar, saklanan durum eskir |
+| Her zaman kesin toplam | Açık sayfa 5 saniyede bir yenilenir, süresi kampanya sayısıyla büyür |
+| Sayfa numarası | Derin sayfada 373 ms sürdü ve yeni kampanya gelince satırlar kayar |
+
+**Bedeli ve sınırlar:**
+- İki index 300 bin kampanyada 100 MB. Denemede taslak kaydetmek 1,4 ms'den 3,0 ms'ye çıktı.
+- Sütun eklenirken `campaigns` tablosu bir kez kilitlenir: 300 bin kampanyada 4,5 saniye.
+- 1.000'den fazla kampanyada geçen ama hepsi çok eski olan bir kelime, yenilerin tamamını yürütür. Ölçülmedi.
+- Sıralama yalnızca en yeni ve en eski. Başka bir sıralama kendi index'ini ve cursor değerini ister.
