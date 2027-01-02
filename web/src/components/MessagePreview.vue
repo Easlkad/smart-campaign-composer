@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue'
 
 import type { Preview } from '../content/content.ts'
+import EmailPreview from './EmailPreview.vue'
+import SmsPreview from './SmsPreview.vue'
 
 const props = defineProps<{
   previews: Preview[]
@@ -26,17 +28,12 @@ const preview = computed(() => props.previews[selected.value] ?? props.previews[
     </header>
 
     <div class="messages" :class="{ outdated }">
-      <article class="message" aria-label="SMS">
-        <h3>SMS</h3>
-        <p class="sms">{{ preview.content.sms }}</p>
-      </article>
-      <article class="message" aria-label="Email">
-        <h3>Email</h3>
-        <div class="email">
-          <p class="subject">{{ preview.content.email_subject }}</p>
-          <p class="body">{{ preview.content.email_body }}</p>
-        </div>
-      </article>
+      <SmsPreview :text="preview.content.sms" />
+      <EmailPreview
+        :subject="preview.content.email_subject"
+        :body="preview.content.email_body"
+        :recipient="`${preview.first_name} ${preview.last_name}`"
+      />
     </div>
     <p class="hint">Örnekler hedef kitledendir. İlki, adı ve şehri en uzun olan müşteridir.</p>
   </section>

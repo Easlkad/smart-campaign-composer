@@ -10,6 +10,7 @@
   /* Under the pointer, and behind text that cannot be edited. */
   --color-subtle: light-dark(#f6f6f2, #282d26);
   --color-sidebar: light-dark(#f6f6f2, #1b1e1a);
+  --color-bubble: light-dark(#e9eae5, #30352e);
   --color-border: light-dark(#e5e6e1, #2d312b);
   /* Shows where a control is, so it needs more contrast than a dividing line. */
   --color-control-border: light-dark(#868a81, #777d72);
