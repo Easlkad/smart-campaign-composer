@@ -124,7 +124,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
       </button>
       <p class="hint">
         <code v-pre>{{first_name}}</code>, <code v-pre>{{last_name}}</code> ve <code v-pre>{{city}}</code>
-        gönderirken her müşterinin adı, soyadı ve şehriyle değişir. Karakter sayısı en uzun değerlerle hesaplanır.
+        gönderirken her müşterinin adı, soyadı ve şehriyle değişir. Sayaç en uzun ad, soyad ve şehirle hesaplanır, çoğu müşteride metin daha kısadır.
       </p>
       <p v-if="trustedSites && !locked" class="hint">
         {{ trustedSites.length > 0 ? `Yalnızca şu adreslere, https:// ile link verilebilir: ${trustedSites.join(', ')}` : 'Mesajlarda link kullanılamaz.' }}
