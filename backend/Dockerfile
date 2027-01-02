@@ -40,6 +40,10 @@ FROM runtime AS delete-customer
 COPY --from=build /out/delete-customer /usr/local/bin/delete-customer
 ENTRYPOINT ["delete-customer"]
 
+FROM runtime AS user
+COPY --from=build /out/user /usr/local/bin/user
+ENTRYPOINT ["user"]
+
 FROM runtime AS eval
 COPY --from=build /out/eval /usr/local/bin/eval
 ENTRYPOINT ["eval"]

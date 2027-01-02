@@ -16,15 +16,21 @@ docker compose up --build
 
 Veritabanı şeması ve 5.000 sahte müşteri kendiliğinden hazırlanır. Arayüz `http://localhost:18080`, API `http://localhost:18081` adresinde açılır.
 
+| Demo hesabı | Parola | Yapabildiği |
+|---|---|---|
+| `demo-pazarlama` | `demo-pazarlama` | Kampanya yazar, düzenler, durdurur |
+| `demo-onay` | `demo-onay` | Bunlara ek olarak onaylar |
+
 ```sh
-curl http://localhost:18081/segments/compose \
+curl -c session.txt http://localhost:18081/session -d '{"username":"demo-onay","password":"demo-onay"}'
+curl -b session.txt http://localhost:18081/segments/compose \
   -d '{"brief":"Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'\''daki kullanıcılar"}'
 ```
 
 İçerik, yazıldıkça akar:
 
 ```sh
-curl -N http://localhost:18081/content/compose \
+curl -N -b session.txt http://localhost:18081/content/compose \
   -d '{"brief":"Herkese %30 indirim duyur, samimi olsun","rule":{"conditions":[]},"language":"tr","main_language":"tr"}'
 ```
 
@@ -63,8 +69,8 @@ flowchart LR
 
 | Klasör | İçerik |
 |---|---|
-| `backend/cmd` | Çalışan programlar: api, worker, migrate, seed, delete-customer, mock-provider, eval |
-| `backend/internal` | İş kuralları (`segment`, `content`, `campaign`, `delivery`) ve bağlantılar (`postgres`, `redisstate`, `llm`, `httpapi`) |
+| `backend/cmd` | Çalışan programlar: api, worker, migrate, seed, user, delete-customer, mock-provider, eval |
+| `backend/internal` | İş kuralları (`segment`, `content`, `campaign`, `delivery`, `account`) ve bağlantılar (`postgres`, `redisstate`, `llm`, `httpapi`) |
 | `web/src` | Arayüz: `screens`, `components`, `navigation`, `api` |
 | `docs` | Gerçek Claude, gönderim ve performans denemelerinin kanıtları |
 | `ai-sessions` | Claude Code oturum kaydı, kişisel bilgiler maskelenmiş |
@@ -85,6 +91,11 @@ GitHub Actions, `main`'e her push'ta ve her pull request'te bunların hepsini ko
 Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sınırıyla gönderir. Mock provider bilerek hata üretir; ne gördüğünü `curl http://localhost:18082/stats` gösterir. `.env` içindeki `PROVIDER_IDEMPOTENT` ve `PROVIDER_FAILURES` davranışını değiştirir.
 
 **Güvenlik:** Brief'te cep telefonu, kişisel email, TC kimlik no, IBAN veya kart numarası varsa Claude'a gönderilmez. Claude zararlı bir kampanyayı reddederse neden gösterilir ve hiçbir dilde yeni metin kaydedilmez. Kayıtlı bir kampanya reddedilirse kalıcı olarak onaya kapanır.
+
+**Giriş ve yetki:** Pazarlamacı yazar, yalnızca onaylayıcı onaylar; durdurmayı ikisi de yapabilir. Oluşturan, onaylayan ve durduran kişi kampanyada görünür. Oturum 1 saat kullanılmazsa, her durumda 12 saat sonra biter. Uçlar ve hatalar: [docs/api/auth.md](docs/api/auth.md), kararlar: [#48](DECISIONS.md).
+
+- **Kullanıcı eklemek:** `docker compose run --rm --build user add ayse approver Ayşe Yılmaz` parolayı bir kez gösterir. Tekrarlamak yeni parola verir ve açık oturumları kapatır. Kapatmak: `user disable ayse`.
+- **Demo dışında:** `.env` içinde `DEMO_USERS=false` demo hesaplarını kapatır, HTTPS arkasında `SECURE_COOKIES=true` gerekir.
 
 **Linkler:** Mesajlarda yalnızca `.env` içindeki `TRUSTED_SITES` adreslerine, `https://` ile link verilebilir (varsayılan `magaza.example`; alt siteler ayrıca yazılır). Başka bir link, `https://` eksiği veya linkin içinde müşteri bilgisi varsa kampanya onaylanamaz. Worker her mesajı göndermeden önce güncel listeye yeniden bakar ([#37](DECISIONS.md)).
 
@@ -140,7 +151,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 ## Neler yapılmadı
 
 **Bilerek kapsam dışı bırakılanlar**
-- **Giriş ve yetki yok.** Adrese ulaşan herkes bütün kampanyaları görür ve onaylayabilir; kimin onayladığı kaydedilmez. Bu yüzden portlar yalnızca `127.0.0.1`'e açılır.
+- **Yetki iki rolle sınırlı.** Giriş yapan herkes bütün kampanyaları görür ve düzenler; onaylayıcı kendi yazdığını da onaylayabilir. Ekip, tek oturum (SSO), iki adımlı giriş ve ekrandan kullanıcı yönetimi yok.
 - **Gerçek SMS/email provider'ı yok.** Gönderim yalnızca mock provider'a yapılır.
 - **Alarmlar bildirim göndermez.** Prometheus ve Grafana ekranında görünürler; Slack veya email'e bağlı değildirler. Tracing yok ([#35](DECISIONS.md)).
 

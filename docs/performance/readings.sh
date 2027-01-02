@@ -6,6 +6,7 @@ cd "$(dirname "$0")/../.." || exit 1
 export COMPOSE_PROJECT_NAME=sccreadings ANTHROPIC_API_KEY=
 export API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base+3))
 docker compose up -d --build --wait api >/tmp/readings-up.log 2>&1; echo "up exit $?"
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 # The sample data would collide with the data of the measurement.
 { echo "TRUNCATE customers, products CASCADE;"; cat docs/performance/data.sql; } |
   docker compose exec -T postgres psql -q -v ON_ERROR_STOP=1 -U campaign -d campaign || exit 1

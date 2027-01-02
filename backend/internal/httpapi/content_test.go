@@ -47,7 +47,7 @@ func (f fakeWriter) Check(_ context.Context, task compose.Task, edited content.C
 }
 
 func postContent(composer ContentComposer, path, body string) *httptest.ResponseRecorder {
-	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), Content: composer, Logger: slog.New(slog.DiscardHandler)})
+	router := signedInRouter(Dependencies{Metrics: prometheus.NewRegistry(), Content: composer, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
 	return response
@@ -136,7 +136,7 @@ func TestARefusalIsRecordedForTheSavedCampaign(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			campaigns := &fakeDecliner{err: tt.failed}
-			router := NewRouter(Dependencies{
+			router := signedInRouter(Dependencies{
 				Metrics: prometheus.NewRegistry(), Content: fakeWriter{err: tt.answer}, Campaigns: campaigns, Logger: slog.New(slog.DiscardHandler),
 			})
 			ctx, closePage := context.WithCancel(t.Context())

@@ -62,7 +62,7 @@ func TestHalfOfThePeopleGetTextB(t *testing.T) {
 		t.Errorf("got %+v, want the same people on both channels", before)
 	}
 
-	approved, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 1})
+	approved, err := campaigns.Approve(t.Context(), created.ID, testUser, campaign.Approval{Version: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestHalfOfThePeopleGetTextB(t *testing.T) {
 
 	// Another campaign does not pick the same people for B again.
 	second := createCampaign(t, campaigns, testDraft())
-	if _, err := campaigns.Approve(t.Context(), second.ID, campaign.Approval{Version: 1}); err != nil {
+	if _, err := campaigns.Approve(t.Context(), second.ID, testUser, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
 	}
 	prepareAll(t, pool)
@@ -108,7 +108,7 @@ func TestEverybodyKeepsTheirVariant(t *testing.T) {
 	addRecipients(t, pool, 20)
 	campaigns, messages := NewCampaigns(pool), NewMessages(pool)
 	id := createCampaign(t, campaigns, testDraft()).ID
-	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1}); err != nil {
+	if _, err := campaigns.Approve(t.Context(), id, testUser, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
 	}
 	prepareAll(t, pool)
@@ -145,7 +145,7 @@ func TestProgressOfATest(t *testing.T) {
 	addRecipients(t, pool, 30)
 	campaigns := NewCampaigns(pool)
 	id := createCampaign(t, campaigns, testDraft()).ID
-	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1}); err != nil {
+	if _, err := campaigns.Approve(t.Context(), id, testUser, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if early := progressOf(t, pool, id).Variants; early.A.Email.Preparing+early.B.Email.Preparing != 30 {

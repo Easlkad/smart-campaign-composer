@@ -11,17 +11,18 @@ import (
 )
 
 var (
-	ErrNotFound            = errors.New("the campaign does not exist")
-	ErrVersionConflict     = errors.New("the campaign has changed since it was read")
-	ErrAlreadyApproved     = errors.New("the campaign is already approved")
-	ErrInvalidContent      = errors.New("the content has problems")
-	ErrNoRecipients        = errors.New("nobody in the segment may be contacted")
-	ErrGapsNotAccepted     = errors.New("parts of the brief are not covered, which must be accepted first")
-	ErrEveryoneNotAccepted = errors.New("the rule selects every customer, which must be accepted first")
-	ErrGroupsNotAccepted   = errors.New("the rule contains an \"or\", whose reading must be accepted first")
-	ErrInvalidSchedule     = errors.New("the start must be in the future and at most 30 days away")
-	ErrOtherSchedule       = errors.New("the campaign is already approved for another time")
-	ErrUnclearSegment      = errors.New("the brief was not understood, so the rule selects everyone by accident")
+	ErrNotFound             = errors.New("the campaign does not exist")
+	ErrVersionConflict      = errors.New("the campaign has changed since it was read")
+	ErrAlreadyApproved      = errors.New("the campaign is already approved")
+	ErrInvalidContent       = errors.New("the content has problems")
+	ErrNoRecipients         = errors.New("nobody in the segment may be contacted")
+	ErrGapsNotAccepted      = errors.New("parts of the brief are not covered, which must be accepted first")
+	ErrEveryoneNotAccepted  = errors.New("the rule selects every customer, which must be accepted first")
+	ErrGroupsNotAccepted    = errors.New("the rule contains an \"or\", whose reading must be accepted first")
+	ErrInvalidSchedule      = errors.New("the start must be in the future and at most 30 days away")
+	ErrOtherSchedule        = errors.New("the campaign is already approved for another time")
+	ErrApprovalNotRequested = errors.New("nobody has asked to approve this version of the campaign")
+	ErrUnclearSegment       = errors.New("the brief was not understood, so the rule selects everyone by accident")
 )
 
 // Draft is the part of a campaign that can change until the approval.
@@ -46,6 +47,19 @@ type Origin struct {
 	Unsupported []segment.Gap `json:"unsupported"`
 }
 
+// Person is a user as others see them.
+type Person struct {
+	Username string `json:"username"`
+	Name     string `json:"name"`
+}
+
+// ApprovalRequest says that somebody wants a campaign to be approved as it is.
+// Both are nil without a request, and again after an edit.
+type ApprovalRequest struct {
+	RequestedAt *time.Time `json:"approval_requested_at"`
+	RequestedBy *Person    `json:"approval_requested_by"`
+}
+
 type Campaign struct {
 	ID string `json:"id"`
 	Origin
@@ -68,6 +82,12 @@ type Campaign struct {
 	FallbacksAccepted []string `json:"fallbacks_accepted"`
 	// Messages stays empty until the approval.
 	Messages MessageCount `json:"messages"`
+	// The people are nil for what has not happened, or happened before there
+	// were users.
+	CreatedBy  *Person `json:"created_by"`
+	ApprovedBy *Person `json:"approved_by"`
+	StoppedBy  *Person `json:"stopped_by"`
+	ApprovalRequest
 }
 
 // VariantCounts shows how an A/B test divides the customers.

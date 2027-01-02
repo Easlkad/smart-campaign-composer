@@ -48,10 +48,12 @@ jobs:
           persist-credentials: false
       - name: Start everything and wait until it is healthy
         run: docker compose --profile monitoring up --build --detach --wait --wait-timeout 300
-      - name: Ask for an audience through the web server
+      - name: Sign in and ask for an audience through the web server
         run: |
-          curl --fail --silent --show-error http://127.0.0.1:18080/api/info | grep '"llm":"mock"'
-          curl --fail --silent --show-error http://127.0.0.1:18080/api/segments/compose \
+          curl --fail --silent --show-error --cookie-jar session.txt http://127.0.0.1:18080/api/session \
+            --data '{"username":"demo-onay","password":"demo-onay"}' | grep '"can_approve":true'
+          curl --fail --silent --show-error --cookie session.txt http://127.0.0.1:18080/api/info | grep '"llm":"mock"'
+          curl --fail --silent --show-error --cookie session.txt http://127.0.0.1:18080/api/segments/compose \
             --data '{"brief":"Yeni sezonu tüm müşterilere duyur"}' | grep '"total":5000'
       - name: Wait until Prometheus collects from the api and both workers
         run: |

@@ -11,6 +11,7 @@ export COMPOSE_PROJECT_NAME=sccrate ANTHROPIC_API_KEY= LOG_LEVEL=debug
 export API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base+3))
 work=$(mktemp -d); trap 'docker compose down -v >/dev/null 2>&1; rm -rf "$work"' EXIT
 docker compose up -d --build --wait api worker >/tmp/rate-up.log 2>&1; echo "up exit $?"
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 api=http://127.0.0.1:$API_PORT
 sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
 missed() { for container in $(docker compose ps -q worker); do docker exec "$container" wget -qO- http://127.0.0.1:8080/metrics </dev/null; done | awk '/^campaign_turns_missed_total/ { n += $2 } END { print n + 0 }'; }

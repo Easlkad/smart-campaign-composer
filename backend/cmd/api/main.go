@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/config"
@@ -52,21 +53,27 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	model := metrics.NewLLM(registry, unmeasured)
 	logger.Info("llm selected", "llm", modelName)
 
+	accounts, err := account.NewService(postgres.NewUsers(pool))
+	if err != nil {
+		return fmt.Errorf("prepare accounts: %w", err)
+	}
 	segments := postgres.NewSegments(pool)
 	campaigns := postgres.NewCampaigns(pool)
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Health:     map[string]health.Check{"postgres": pool.Ping},
-		Segments:   compose.NewSegmentComposer(model, segments),
-		Audience:   compose.NewAudienceCounter(segments),
-		Vocabulary: segments,
-		Content:    compose.NewContentComposer(model, redisstate.NewContentFacts(shared, segments, logger), cfg.TrustedSites),
-		Campaigns:  campaign.NewService(campaigns, segments, cfg.TrustedSites),
-		Progress:   redisstate.NewProgressCache(shared, campaigns, logger),
-		Stopping:   ctx.Done(),
-		LLMName:    modelName,
-		Metrics:    registry,
-		Logger:     logger,
-		Sites:      cfg.TrustedSites,
+		Health:        map[string]health.Check{"postgres": pool.Ping},
+		Accounts:      accounts,
+		SecureCookies: cfg.SecureCookies,
+		Segments:      compose.NewSegmentComposer(model, segments),
+		Audience:      compose.NewAudienceCounter(segments),
+		Vocabulary:    segments,
+		Content:       compose.NewContentComposer(model, redisstate.NewContentFacts(shared, segments, logger), cfg.TrustedSites),
+		Campaigns:     campaign.NewService(campaigns, segments, cfg.TrustedSites),
+		Progress:      redisstate.NewProgressCache(shared, campaigns, logger),
+		Stopping:      ctx.Done(),
+		LLMName:       modelName,
+		Metrics:       registry,
+		Logger:        logger,
+		Sites:         cfg.TrustedSites,
 	})
 	return process.Serve(ctx, cfg.HTTPAddr, router, logger)
 }

@@ -35,7 +35,7 @@ func approveOnly(t *testing.T, pool *pgxpool.Pool) string {
 	draft := everyone
 	draft.Rule.Conditions = append(draft.Rule.Conditions, fromRize)
 	id := createCampaign(t, campaigns, draft).ID
-	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1}); err != nil {
+	if _, err := campaigns.Approve(t.Context(), id, testUser, campaign.Approval{Version: 1}); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	return id
@@ -162,7 +162,7 @@ func TestASmallCampaignIsPreparedBeforeTheRestOfABigOne(t *testing.T) {
 	prepare(t, pool)
 	small := createCampaign(t, NewCampaigns(pool), everyone).ID
 	execute(t, pool, `UPDATE customers SET city = 'Ordu' WHERE city = 'Rize'; UPDATE campaigns SET rule = '{"conditions":[{"type":"city","cities":["Ankara"]}]}' WHERE id = '`+small+`'`)
-	if _, err := NewCampaigns(pool).Approve(t.Context(), small, campaign.Approval{Version: 1}); err != nil {
+	if _, err := NewCampaigns(pool).Approve(t.Context(), small, testUser, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
 	}
 

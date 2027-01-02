@@ -32,7 +32,7 @@ func addCustomersFromRize(t *testing.T, pool *pgxpool.Pool, count int) {
 
 func stop(t *testing.T, pool *pgxpool.Pool, id string) campaign.Campaign {
 	t.Helper()
-	stopped, err := NewCampaigns(pool).Stop(t.Context(), id)
+	stopped, err := NewCampaigns(pool).Stop(t.Context(), id, testUser)
 	if err != nil || stopped.StoppedAt == nil {
 		t.Fatalf("stop: got %+v, error %v", stopped, err)
 	}
@@ -310,10 +310,10 @@ func TestACampaignIsStoppedBeforeItBegins(t *testing.T) {
 func TestOnlyApprovedCampaignsCanBeStopped(t *testing.T) {
 	campaigns := NewCampaigns(newSegmentTestPool(t))
 	draft := createCampaign(t, campaigns, everyone)
-	if _, err := campaigns.Stop(t.Context(), draft.ID); !errors.Is(err, campaign.ErrNotApproved) {
+	if _, err := campaigns.Stop(t.Context(), draft.ID, testUser); !errors.Is(err, campaign.ErrNotApproved) {
 		t.Errorf("got error %v, want %v", err, campaign.ErrNotApproved)
 	}
-	if _, err := campaigns.Stop(t.Context(), unknownID); !errors.Is(err, campaign.ErrNotFound) {
+	if _, err := campaigns.Stop(t.Context(), unknownID, testUser); !errors.Is(err, campaign.ErrNotFound) {
 		t.Errorf("got error %v, want %v", err, campaign.ErrNotFound)
 	}
 }

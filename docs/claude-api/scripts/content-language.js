@@ -1,4 +1,6 @@
 // Checks that the texts are written in the language of the brief.
+const { post } = require('./api');
+
 const repeats = 6;
 const briefs = [
  ["EN", "Remind customers who left something in their cart that it is still waiting. 10% off with code CART10. Playful tone."],
@@ -19,9 +21,7 @@ const languageOf = (text) => Object.entries(words)
   .sort((a, b) => b[1] - a[1])[0][0];
 
 async function write(brief, language) {
-  const response = await fetch('http://127.0.0.1:18081/content/compose', {
-    method: 'POST', body: JSON.stringify({ brief, rule: { conditions: [] }, language: language.toLowerCase(), main_language: language.toLowerCase() }),
-  });
+  const response = await post('/content/compose', { brief, rule: { conditions: [] }, language: language.toLowerCase(), main_language: language.toLowerCase() });
   const draft = (await response.text()).match(/^event: draft\ndata: (.*)$/m);
   return draft && JSON.parse(draft[1]).content;
 }

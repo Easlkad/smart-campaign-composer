@@ -41,7 +41,7 @@ func (f fakeCounter) Readings(_ context.Context, rule segment.Rule) ([]segment.R
 }
 
 func post(composer SegmentComposer, counter AudienceCounter, path, body string) *httptest.ResponseRecorder {
-	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), Segments: composer, Audience: counter, Logger: slog.New(slog.DiscardHandler)})
+	router := signedInRouter(Dependencies{Metrics: prometheus.NewRegistry(), Segments: composer, Audience: counter, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
 	return response

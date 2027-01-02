@@ -7,6 +7,7 @@ export COMPOSE_PROJECT_NAME=scccache ANTHROPIC_API_KEY=
 export API_PORT=$((base+1)) POSTGRES_PORT=$((base+3))
 trap 'docker compose down -v >/dev/null 2>&1' EXIT
 docker compose up -d --build --wait api >/tmp/cache-up.log 2>&1; echo "up exit $?"; docker compose build -q delete-customer
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 sql() { docker compose exec -T postgres psql -q -U campaign -d campaign -At -c "$1" </dev/null; }
 sql "INSERT INTO customers (first_name,last_name,email,phone,city) SELECT 'Ad'||n%200, 'Soyad'||n%300, 'big'||n||'@example.com', 'big'||n, 'Rize' FROM generate_series(1,500000) n"
 sql "INSERT INTO customers (first_name,last_name,email,phone,city) VALUES ('Silinecekmüşteri', 'Uzunsoyad', 'gone@example.com', 'gone', 'Rize')"; sql "VACUUM ANALYZE"

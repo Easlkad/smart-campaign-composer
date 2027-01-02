@@ -19,7 +19,7 @@ func TestProgress(t *testing.T) {
 	if _, err := campaigns.Progress(t.Context(), "nope"); !errors.Is(err, campaign.ErrNotFound) {
 		t.Errorf("missing campaign: got error %v", err)
 	}
-	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1, GapsAccepted: true}); err != nil {
+	if _, err := campaigns.Approve(t.Context(), id, testUser, campaign.Approval{Version: 1, GapsAccepted: true}); err != nil {
 		t.Fatal(err)
 	}
 	prepareAll(t, pool)

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/delivery"
 )
@@ -23,15 +24,15 @@ const notStopping = `campaign_id <> ALL (ARRAY(
 // Stop only marks the campaign. From then on no message is taken, and the
 // workers cancel what is waiting. It does not matter how many messages exist,
 // or whether sending has begun. Stopping again changes nothing.
-func (c *Campaigns) Stop(ctx context.Context, id string) (campaign.Campaign, error) {
+func (c *Campaigns) Stop(ctx context.Context, id string, by account.UserID) (campaign.Campaign, error) {
 	campaignID, err := parseID(id)
 	if err != nil {
 		return campaign.Campaign{}, err
 	}
 	const query = `
-		UPDATE campaigns SET stopped_at = now()
+		UPDATE campaigns SET stopped_at = now(), stopped_by = $2
 		WHERE id = $1 AND approved_at IS NOT NULL AND stopped_at IS NULL`
-	if _, err := c.pool.Exec(ctx, query, campaignID); err != nil {
+	if _, err := c.pool.Exec(ctx, query, campaignID, by); err != nil {
 		return campaign.Campaign{}, fmt.Errorf("stop campaign: %w", err)
 	}
 

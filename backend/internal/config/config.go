@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 
 	"smart-campaign-composer/internal/content"
@@ -27,6 +28,8 @@ type API struct {
 	LLMCallsPerHour int
 	// TrustedSites are the only ones that messages may link to.
 	TrustedSites content.Sites
+	// SecureCookies is only false where the browser has no HTTPS.
+	SecureCookies bool
 }
 
 // LLM selects the language model.
@@ -50,7 +53,8 @@ func LoadAPI(getenv func(string) string) (API, error) {
 	redisAddr, redisErr := required(getenv, "REDIS_ADDR")
 	llmCalls, llmCallsErr := positiveOr(getenv, "LLM_CALLS_PER_HOUR", defaultLLMCalls)
 	trustedSites, trustedErr := loadTrustedSites(getenv)
-	if err := errors.Join(databaseErr, redisErr, llmCallsErr, trustedErr); err != nil {
+	secureCookies, secureErr := boolOr(getenv, "SECURE_COOKIES", true)
+	if err := errors.Join(databaseErr, redisErr, llmCallsErr, trustedErr, secureErr); err != nil {
 		return API{}, err
 	}
 	return API{
@@ -60,7 +64,13 @@ func LoadAPI(getenv func(string) string) (API, error) {
 		LLM:             LoadLLM(getenv),
 		LLMCallsPerHour: llmCalls,
 		TrustedSites:    trustedSites,
+		SecureCookies:   secureCookies,
 	}, nil
+}
+
+// WantsDemoUsers is false unless somebody asks for users with known passwords.
+func WantsDemoUsers(getenv func(string) string) (bool, error) {
+	return boolOr(getenv, "DEMO_USERS", false)
 }
 
 func loadTrustedSites(getenv func(string) string) (content.Sites, error) {
@@ -85,7 +95,7 @@ type Worker struct {
 func LoadWorker(getenv func(string) string) (Worker, error) {
 	databaseURL, databaseErr := DatabaseURL(getenv)
 	redisAddr, redisErr := required(getenv, "REDIS_ADDR")
-	providerURL, providerErr := required(getenv, "PROVIDER_URL")
+	providerURL, providerErr := loadProviderURL(getenv)
 	idempotent, idempotentErr := ProviderIsIdempotent(getenv)
 	trustedSites, trustedErr := loadTrustedSites(getenv)
 	if err := errors.Join(databaseErr, redisErr, providerErr, idempotentErr, trustedErr); err != nil {
@@ -99,6 +109,19 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 		ProviderIdempotent: idempotent,
 		TrustedSites:       trustedSites,
 	}, nil
+}
+
+// loadProviderURL is the only address that customer data is sent to.
+func loadProviderURL(getenv func(string) string) (string, error) {
+	value, err := required(getenv, "PROVIDER_URL")
+	if err != nil {
+		return "", err
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil {
+		return "", errors.New("PROVIDER_URL must be an http or https address without a password")
+	}
+	return value, nil
 }
 
 // MockProvider holds the settings of the mock-provider process.

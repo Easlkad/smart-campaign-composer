@@ -9,7 +9,9 @@ trap 'docker compose down -v >/dev/null 2>&1' EXIT
 docker compose up -d --build --wait api >/tmp/lengths-up.log 2>&1; echo "up exit $?"
 psql() { docker compose exec -T postgres psql -q -v ON_ERROR_STOP=1 -U campaign -d campaign -At "$@"; }
 indexes="customers_sample_idx customers_city_idx customers_first_name_length_idx customers_last_name_length_idx"
-forget_indexes() { for i in $indexes; do psql -c "DROP INDEX IF EXISTS $i" </dev/null 2>/dev/null; done; psql -c "DELETE FROM goose_db_version WHERE version_id = 20" </dev/null; }
+# The migrations after this one are undone too: goose refuses to fill a gap.
+later() { for file in $(ls -r backend/migrations/*.sql); do [ "$(basename "$file" | cut -c1-5)" -gt 20 ] && sed '1,/+goose Down/d' "$file"; done; }
+forget_indexes() { later | psql >/dev/null 2>&1; for i in $indexes; do psql -c "DROP INDEX IF EXISTS $i" </dev/null 2>/dev/null; done; psql -c "DELETE FROM goose_db_version WHERE version_id >= 20" </dev/null; }
 forget_indexes
 psql <<'SQL'
 SET synchronous_commit = off;
@@ -40,9 +42,12 @@ echo "## the migration is interrupted"
 forget_indexes; (sleep 4; psql -c "SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query LIKE 'CREATE INDEX%' AND pid <> pg_backend_pid()" </dev/null >/dev/null) & migrate; wait $!
 state="SELECT 'valid indexes: ' || count(*) FILTER (WHERE indisvalid) || ', broken: ' || count(*) FILTER (WHERE NOT indisvalid) FROM pg_index WHERE indexrelid::regclass::text IN ('${indexes// /\',\'}')"
 psql -c "$state" </dev/null; echo "again:"; migrate; psql -c "$state" </dev/null
+psql -c "$state" </dev/null | grep -q "valid indexes: 4, broken: 0" || { echo "the indexes are missing"; exit 1; }
 psql -c "SELECT indexrelname || ' ' || pg_size_pretty(pg_relation_size(indexrelid)) FROM pg_stat_user_indexes WHERE indexrelname IN ('${indexes// /\',\'}')" -c "VACUUM ANALYZE customers" </dev/null
 
 echo "## is a text ever called too long by mistake?"
+# Only now: undoing the migrations has removed every session.
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 api=http://127.0.0.1:$API_PORT; right=0; wrong=0; rescued=0
 all=$(psql -c "SELECT max(char_length(first_name)) FROM customers" </dev/null)
 mapfile -t cities < <(psql -c "SELECT DISTINCT city FROM customers ORDER BY city" </dev/null)
@@ -62,5 +67,6 @@ for i in 0 2 4 6; do a=${cities[i]} b=${cities[i+1]}; verify '{"type":"city","ci
 echo "right $right, wrong $wrong; $rescued texts fit although the longest name of all customers would not"
 
 echo "## checks while a customer is deleted every second"
+cookie=$(awk '/campaign_session/ { print $6 "=" $7 }' "$session")
 for options in "50 0" "50 2" "300 2"; do set -- $options
-  docker run --rm --network ${COMPOSE_PROJECT_NAME}_default -v "$PWD/docs/performance/editors.js:/editors.js:ro" -e EDITORS=$1 -e TOO_LONG=$2 node:24-alpine node /editors.js; done
+  docker run --rm --network ${COMPOSE_PROJECT_NAME}_default -v "$PWD/docs/performance/editors.js:/editors.js:ro" -e EDITORS=$1 -e TOO_LONG=$2 -e SESSION="$cookie" node:24-alpine node /editors.js; done

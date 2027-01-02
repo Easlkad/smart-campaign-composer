@@ -69,9 +69,12 @@ func TestReservedPlacesNeverOverlap(t *testing.T) {
 	group.Wait()
 	passed := time.Since(startedAt)
 
-	// Each booking takes 100ms, so eight fit into the 870ms ahead.
-	if fit := int(longestBooking / (100 * time.Millisecond)); passed < 100*time.Millisecond && (len(waits) != fit || refused != workers-fit) {
-		t.Errorf("booked %d and refused %d, want %d booked", len(waits), refused, fit)
+	// Each booking takes 100ms, so eight fit into the 870ms ahead. The end of
+	// these moves on while the workers ask, which may make room for more.
+	fewest := int(longestBooking / (100 * time.Millisecond))
+	most := int((longestBooking + passed) / (100 * time.Millisecond))
+	if len(waits) < fewest || len(waits) > most || len(waits)+refused != workers {
+		t.Errorf("booked %d and refused %d in %s, want %d to %d booked", len(waits), refused, passed, fewest, most)
 	}
 	slices.Sort(waits)
 	for i, wait := range waits {
