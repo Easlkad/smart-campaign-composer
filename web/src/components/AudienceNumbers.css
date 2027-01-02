@@ -6,11 +6,11 @@
 
 .audience dt {
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .audience dd {
-  font-size: 1.75rem;
+  font-size: var(--text-figure);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

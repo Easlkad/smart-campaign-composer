@@ -26,7 +26,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .sending,
@@ -45,6 +45,6 @@
 .details {
   grid-column: 1 / -1;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }

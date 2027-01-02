@@ -27,6 +27,12 @@
 
   /* Instrument Sans has no ₺, which comes from the next font that has it. */
   --font-text: 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --text-small: 0.875rem;
+  --text-body: 1rem;
+  --text-heading: 1.125rem;
+  --text-large: 1.25rem;
+  --text-title: 1.5rem;
+  --text-figure: 1.75rem;
 
   --space-1: 4px;
   --space-2: 8px;

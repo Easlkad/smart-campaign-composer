@@ -15,7 +15,7 @@ body {
   accent-color: var(--color-primary);
   background: var(--color-background);
   color: var(--color-text);
-  font: 16px/1.5 var(--font-text);
+  font: var(--text-body)/1.5 var(--font-text);
 }
 
 h1,
@@ -29,11 +29,11 @@ dd {
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: var(--text-title);
 }
 
 h2 {
-  font-size: 1.125rem;
+  font-size: var(--text-heading);
 }
 
 a {

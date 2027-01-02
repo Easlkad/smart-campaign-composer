@@ -5,7 +5,7 @@
 
 .hint {
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .customers {
@@ -15,7 +15,7 @@
 }
 
 .customer {
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .customer[aria-pressed='true'] {
@@ -44,7 +44,7 @@
 .message h3 {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .sms,
