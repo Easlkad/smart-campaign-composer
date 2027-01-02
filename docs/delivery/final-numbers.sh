@@ -10,6 +10,7 @@ export API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base
 trap 'docker compose down -v >/dev/null 2>&1' EXIT
 api=http://127.0.0.1:$API_PORT
 docker compose up -d --build --wait api mock-provider >/tmp/final-up.log 2>&1; echo "up exit $?"
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 sql() { docker compose exec -T postgres psql -q -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
 approve() { # city
   text='"sms":"Selam","email_subject":"Konu","email_body":"Metin"'

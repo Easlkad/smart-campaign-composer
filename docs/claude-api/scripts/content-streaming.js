@@ -1,4 +1,6 @@
 // Writes content for each brief several times and reports how it streamed.
+const { post } = require('./api');
+
 const repeats = 4;
 const briefs = [
  ["case örneği", "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."],
@@ -13,9 +15,7 @@ const briefs = [
 
 async function compose(brief, language) {
   const startedAt = Date.now();
-  const response = await fetch('http://127.0.0.1:18081/content/compose', {
-    method: 'POST', body: JSON.stringify({ brief, rule: { conditions: [] }, language, main_language: language }),
-  });
+  const response = await post('/content/compose', { brief, rule: { conditions: [] }, language, main_language: language });
   if (!response.ok) return { error: await response.json() };
 
   const result = { events: 0, lengths: {} };

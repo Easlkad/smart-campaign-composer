@@ -1,6 +1,7 @@
 // EDITORS people check a text every half second, for one of five audiences,
 // while a customer is "deleted" every second (#43). TOO_LONG of ten texts are
-// too long with the longest name of all customers. Runs inside the network of
+// too long with the longest name of all customers. SESSION is the cookie of
+// somebody who is signed in. Runs inside the network of
 // the stack, see lengths.sh.
 const http = require('http'), net = require('net')
 const number = (name, fallback) => Number(process.env[name] ?? fallback)
@@ -11,7 +12,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 function check(body) {
   const startedAt = performance.now()
   return new Promise((resolve) => {
-    const request = http.request({ host: 'api', port: 8080, path: '/content/check', method: 'POST', agent }, (response) => {
+    const request = http.request({ host: 'api', port: 8080, path: '/content/check', method: 'POST', agent, headers: { cookie: process.env.SESSION } }, (response) => {
       response.resume()
       response.on('end', () => resolve({ ms: performance.now() - startedAt, ok: response.statusCode === 200 }))
     })

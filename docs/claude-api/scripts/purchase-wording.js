@@ -1,3 +1,5 @@
+const { post } = require('./api');
+
 // [brief, expected condition types besides city]
 const cases = [
   ["Son 1 ayda kozmetik alanlara parfüm indirimi", "orders"],
@@ -10,7 +12,7 @@ const cases = [
 (async () => {
   let ok = 0, n = 0;
   await Promise.all(cases.flatMap(c => [c, c]).map(async ([brief, want]) => {
-    const r = await fetch('http://127.0.0.1:18081/segments/compose', { method: 'POST', body: JSON.stringify({ brief }) });
+    const r = await post('/segments/compose', { brief });
     const b = await r.json(); n++;
     const got = (b.rule?.conditions ?? []).map(c => c.type).sort().join(',');
     if (got === want) ok++;

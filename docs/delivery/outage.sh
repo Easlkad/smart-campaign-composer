@@ -5,6 +5,7 @@
 cd "$(dirname "$0")/../.."
 export COMPOSE_PROJECT_NAME=sccscale WEB_PORT=28080 API_PORT=28081-28082 MOCK_PROVIDER_PORT=28085 POSTGRES_PORT=25432 ANTHROPIC_API_KEY=
 docker compose up -d --wait --scale api=2 --scale worker=5 >"${TMPDIR:-/tmp}"/scale-up.log 2>&1; echo "up $?"
+. docs/sign-in.sh; sign_in http://127.0.0.1:28080/api
 docker compose ps --format '{{.Service}} {{.Ports}}' | sort | uniq -c
 sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
 left() { sql "SELECT status, coalesce(reason,'-'), count(*) FROM messages GROUP BY 1,2 ORDER BY 1,2" | tr '\n' ';'; }

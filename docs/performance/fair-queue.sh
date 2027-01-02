@@ -23,6 +23,7 @@ statements() {
 }
 
 docker compose up -d --build --wait api mock-provider >/tmp/fair-up.log 2>&1; echo "up exit $?"
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 sql "ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements'" >/dev/null
 docker compose restart postgres >/dev/null 2>&1; docker compose up -d --wait api >/dev/null 2>&1
 sql "CREATE EXTENSION pg_stat_statements" >/dev/null

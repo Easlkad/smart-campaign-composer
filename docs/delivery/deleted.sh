@@ -7,6 +7,7 @@ export COMPOSE_PROJECT_NAME=sccdelete ANTHROPIC_API_KEY=
 export API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base+3))
 trap 'docker compose down -v >/dev/null 2>&1' EXIT
 docker compose up -d --build --wait api worker >/tmp/delete-up.log 2>&1; echo "up exit $?"
+. docs/sign-in.sh; sign_in http://127.0.0.1:$API_PORT
 docker compose build -q delete-customer
 api=http://127.0.0.1:$API_PORT
 sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
