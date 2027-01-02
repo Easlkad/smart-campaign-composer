@@ -59,7 +59,7 @@ flowchart LR
 2. **İçerik:** SMS ve email yazıldıkça ekrana akar (SSE). Uzunluk ve değişkenler hem ekranda hem backend'de denetlenir. Önizlemeyi backend, gönderimde kullandığı kodla üretir.
 3. **Onay:** Alıcılar o anda dondurulur. Her mesajı Postgres'te bir satır olarak worker'lar arka planda yazar; ilk mesajlar çıkarken kalanlar hazırlanır ([#39](DECISIONS.md)). Aynı kampanyayı iki kez onaylamak ikinci bir liste oluşturmaz.
 4. **Gönderim:** Worker'lar satırları `FOR UPDATE SKIP LOCKED` ile paylaşır. İzin ve kural, gönderimden hemen önce tekrar kontrol edilir. Hız limiti Redis'te ortaktır. Geçici hatalar artan beklemeyle yeniden denenir, provider çökerse devre kesici gönderimi durdurur.
-5. **İzleme:** Durum SSE ile saniyede bir yenilenir. Sayım Redis'te paylaşılır, izleyen sayısı veritabanı yükünü artırmaz.
+5. **İzleme:** Durum SSE ile saniyede bir yenilenir. Sayım Redis'te paylaşılır, izleyen sayısı veritabanı yükünü artırmaz. Biten bir kampanyanın sayıları saklanır, kampanya listesi yalnızca sürenleri sayar ([#47](DECISIONS.md)).
 
 | Klasör | İçerik |
 |---|---|
@@ -158,3 +158,5 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Zamanlanmış kampanyanın alıcıları onayda belirlenir. Başlama saatine kadar kitleye yeni girenler mesaj almaz.
 - Durdurulan kampanya yeniden başlatılamaz. Aynı kitleye yeni kampanya açılırsa, mesajı almış olanlara tekrar gider.
 - Kampanya listesi en yeni 50 kaydı gösterir; arama ve sayfalama yok.
+- Yeni sürüme geçerken önce eski worker'lar kapatılmalıdır: eski bir worker, biten bir kampanya sonradan değişirse listede saklanan sayıyı silmez ([#47](DECISIONS.md)).
+- Yazarken gösterilen metin uzunluğu bütün müşterilere göre hesaplanır, kitle için biraz fazla olabilir. Onayı yalnızca kitlenin kendi uzunluğu engeller ([#46](DECISIONS.md)).
