@@ -22,7 +22,7 @@ export function describeEvent(event: HistoryEvent, testing: boolean): EventDescr
     case 'created':
       return did('kampanyayı oluşturdu')
     case 'edited':
-      return { subject: person, text: describeChanges(event.changes, testing), detail: describeSaves(event) }
+      return { subject: person, text: describeChanges(event.changes, testing, 'saklanan talimatları'), detail: describeSaves(event) }
     case 'instructed':
       return did(`talimatla ${describeChanges(event.changes, testing)}`, ...describeInstruction(details))
     case 'restored':
@@ -66,12 +66,14 @@ const verbs: Record<TextChange['change'], string> = {
   checked: 'yeniden değerlendirdi',
 }
 
-function describeChanges(changes: Changes | null, testing: boolean): string {
+/** An instruction that was accepted is quoted anyway, so only other changes name the stored ones. */
+function describeChanges(changes: Changes | null, testing: boolean, storedInstructions?: string): string {
   if (changes === null) return 'kampanyayı değiştirdi'
   const named = testing || changes.texts.some(({ variant }) => variant === 'b')
   const objects: Record<TextChange['change'], string[]> = { edited: [], added: [], removed: [], checked: [] }
   if (changes.rule) objects.edited.push('hedef kitleyi')
   if (changes.languages) objects.edited.push('mesaj dillerini')
+  if (changes.instructions && storedInstructions) objects.edited.push(storedInstructions)
   if (changes.angle_b) objects.edited.push('B metninin yaklaşımını')
   for (const { language, variant, change } of changes.texts) {
     objects[change].push(nameLanguage(language) + (named ? ` ${variant.toUpperCase()} metnini` : ' metni'))

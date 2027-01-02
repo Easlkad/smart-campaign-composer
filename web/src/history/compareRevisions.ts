@@ -3,6 +3,7 @@ import { fieldLabels, type FieldName, type Text } from '../content/content.ts'
 import { nameText } from '../content/nameText.ts'
 import { nameAngle } from '../content/variants.ts'
 import { describeRule } from '../segment/describeRule.ts'
+import { describeScope } from '../edits/describeEdit.ts'
 import { nameLanguage } from '../segment/languages.ts'
 import { compareTexts, type Comparison } from './compareTexts.ts'
 
@@ -53,7 +54,13 @@ function listParts(before: Draft, after: Draft): Part[] {
       const [old, now] = [before, after].map(({ texts }) => findText(texts, language, variant))
       return fieldNames.map((field): Part => [`${name}, ${fieldLabels[field]}`, old?.[field], now?.[field]])
     }),
+    ['Sonraki yazımlar için talimatlar', listInstructions(before), listInstructions(after)],
   ]
+}
+
+function listInstructions({ instructions = [] }: Draft): string | undefined {
+  const lines = instructions.map(({ text, scope }) => (scope ? `${text} (yalnızca ${describeScope(scope)})` : text))
+  return lines.length > 0 ? lines.join('\n') : undefined
 }
 
 function nameLanguages({ languages }: Draft): string {

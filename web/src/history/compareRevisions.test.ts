@@ -52,6 +52,13 @@ test('a single version is described with the same words', () => {
   ])
 })
 
+test('the same words for other texts are another instruction', () => {
+  const limited: Draft = { ...before, instructions: [{ text: 'kısalt', scope: { languages: ['tr'], channels: ['sms'] } }] }
+  assert.deepEqual(names(limited), ['Sonraki yazımlar için talimatlar: added'])
+  assert.deepEqual(names({ ...before, instructions: [{ text: 'kısalt', scope: null }] }, limited), ['Sonraki yazımlar için talimatlar: changed'])
+  assert.deepEqual(names({ ...before, instructions: [] }, limited), ['Sonraki yazımlar için talimatlar: removed'])
+})
+
 test('another choice of languages is a difference of its own', () => {
   assert.deepEqual(names({ ...before, languages: ['tr', 'de'] }), ['Mesaj dilleri: changed'])
 })

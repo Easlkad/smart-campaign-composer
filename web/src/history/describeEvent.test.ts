@@ -22,6 +22,7 @@ test('an edit says what it has changed', () => {
   assert.equal(describeEdit({ rule: true, texts: [{ language: 'tr', variant: 'a', change: 'edited' }, { language: 'en', variant: 'a', change: 'added' }] }), 'hedef kitleyi ve Türkçe metni değiştirdi, İngilizce metni ekledi')
   assert.equal(describeEdit({ texts: [{ language: 'tr', variant: 'a', change: 'checked' }] }), 'Türkçe metni yeniden değerlendirdi')
   assert.equal(describeEdit({ languages: true, texts: [{ language: 'de', variant: 'a', change: 'removed' }] }), 'mesaj dillerini değiştirdi, Almanca metni kaldırdı')
+  assert.equal(describeEdit({ instructions: true }), 'saklanan talimatları değiştirdi')
   assert.equal(describeEdit({}), 'değişiklik yapıp geri aldı')
   assert.equal(describeEdit(null), 'kampanyayı değiştirdi')
 })
@@ -33,7 +34,7 @@ test('the texts have letters only when there are two', () => {
 })
 
 test('an instruction is quoted with what could not be done', () => {
-  const changes: Changes = { rule: true, angle_b: false, languages: false, texts: [] }
+  const changes: Changes = { rule: true, angle_b: false, languages: false, instructions: true, texts: [] }
   const details = { instruction: 'İzmir’i ekle, yarın gönder', unfulfilled: ['yarın gönder'] }
   assert.equal(describe({ kind: 'instructed', changes, details }), 'Ayşe|talimatla hedef kitleyi değiştirdi|Sürüm 15 · Talimat: “İzmir’i ekle, yarın gönder” · Yapılamayan: “yarın gönder”')
 })

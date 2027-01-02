@@ -2,7 +2,6 @@ import { fieldLabels } from '../content/content.ts'
 import { describeProblem } from '../content/describeProblem.ts'
 import { nameText } from '../content/nameText.ts'
 import { nameLanguage } from '../segment/languages.ts'
-import type { StoredInstruction } from '../campaign/campaign.ts'
 import type { EditProposal, EditScope } from './edits.ts'
 
 const reasons: Record<string, string> = {
@@ -27,13 +26,6 @@ export function describeScope(scope: EditScope | null): string {
     scope?.channels?.map((channel) => channelNames[channel]),
     scope?.variants?.map((variant) => `${variant.toUpperCase()} metni`),
   ].filter((names) => names !== undefined).map((names) => names.join(' ve ')).join(', ')
-}
-
-/** What the proposal adds to the instructions that later texts follow as well. */
-export function listNewInstructions({ draft }: EditProposal, known: StoredInstruction[] = []): string[] {
-  const key = (instruction: StoredInstruction) => JSON.stringify([instruction.text, instruction.scope])
-  const old = known.map(key)
-  return (draft.instructions ?? []).filter((instruction) => !old.includes(key(instruction))).map(({ text }) => text)
 }
 
 /** What the marketer has to look at in the new texts. */

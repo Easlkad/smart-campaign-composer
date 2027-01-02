@@ -5,7 +5,7 @@ import { describeRefusal } from '../api/errorMessage.ts'
 import { getInfo, type Info } from '../api/info.ts'
 import type { SegmentProposal } from '../api/segments.ts'
 import { findApprovalStep, isRequested } from '../campaign/approvalStep.ts'
-import type { Campaign, Draft, ReplaceResult } from '../campaign/campaign.ts'
+import type { Campaign, Draft, ReplaceResult, StoredInstruction } from '../campaign/campaign.ts'
 import { findReadiness } from '../campaign/readiness.ts'
 import { useCampaign } from '../campaign/useCampaign.ts'
 import ApprovalPanel from '../components/ApprovalPanel.vue'
@@ -24,6 +24,7 @@ import ProgressPanel from '../components/ProgressPanel.vue'
 import ReadingQuestion from '../components/ReadingQuestion.vue'
 import SaveError from '../components/SaveError.vue'
 import SegmentSummary from '../components/SegmentSummary.vue'
+import StoredInstructions from '../components/StoredInstructions.vue'
 import type { FieldName } from '../content/content.ts'
 import { planRewrite } from '../content/planRewrite.ts'
 import { needsCheck } from '../content/textDraft.ts'
@@ -165,7 +166,7 @@ function languagesOf(variant: 'a' | 'b'): string[] {
 }
 
 function copyDraft({ rule, languages }: SegmentProposal): Draft {
-  return { rule, languages, texts: texts.copyTexts(), angle_b: angle.value }
+  return { rule, languages, texts: texts.copyTexts(), angle_b: angle.value, instructions: saved.value && texts.instructions.value }
 }
 
 /** Edits of a saved campaign are safe: they are still sent after leaving. */
@@ -237,7 +238,7 @@ async function showTexts(opened: Campaign) {
   if (proposal.value) {
     // A closed campaign gets no more texts, whoever its customers are by now.
     const languages = locked.value ? [] : planLanguages(proposal.value.audience, opened.language)
-    await texts.restore({ brief: opened.brief, rule: opened.rule, main_language: opened.language, languages: opened.languages }, { texts: opened.texts, angle: opened.angle_b }, languages)
+    await texts.restore({ brief: opened.brief, rule: opened.rule, main_language: opened.language, languages: opened.languages, instructions: opened.instructions ?? [] }, { texts: opened.texts, angle: opened.angle_b }, languages)
   }
 }
 
@@ -304,7 +305,7 @@ function writeTexts() {
     saveAfter(texts.rewriteAll())
   } else if (proposal.value) {
     const { rule, language, languages, audience } = proposal.value
-    const task = { brief: segment.brief.value, rule, main_language: language, languages }
+    const task = { brief: segment.brief.value, rule, main_language: language, languages, instructions: saved.value?.instructions ?? [] }
     saveAfter(texts.writeAll(task, planLanguages(audience, language)))
   }
 }
@@ -363,6 +364,13 @@ function chooseLanguages(languages: string[]) {
   arrived.value = arrived.value.filter((group) => !languages.includes(group.language))
   texts.changeLanguages(languages, planLanguages(proposal.value.audience, proposal.value.language))
   if (finished.value.length > 0) {
+    campaign.saveSoon(copyDraft(proposal.value))
+  }
+}
+
+function removeInstruction(instruction: StoredInstruction) {
+  if (proposal.value) {
+    texts.removeInstruction(instruction)
     campaign.saveSoon(copyDraft(proposal.value))
   }
 }
@@ -499,6 +507,7 @@ function mayDiscardEdits(): boolean {
               @choose="chooseLanguages"
               @dismiss="arrived = []"
             />
+            <StoredInstructions :instructions="texts.instructions.value" :disabled="writing" :locked="locked" :requested="requested" @remove="removeInstruction" />
             <p v-if="obstacle" class="notice notice-danger">{{ obstacle }}</p>
             <button v-else-if="!locked && (states.length === 0 || rewrite.texts.length > 0)" class="write" :class="{ secondary: states.length > 0 && !rewrite.onlyNeeded }" type="button" :disabled="writing || !mayWrite || segment.editing.value || briefChanged || question.unanswered.value" @click="writeTexts">
               {{ writeLabel }}

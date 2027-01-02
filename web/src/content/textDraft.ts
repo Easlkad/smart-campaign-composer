@@ -37,11 +37,11 @@ export interface TextState {
 export type TextDraft = ReturnType<typeof createTextDraft>
 
 /** What all texts of a campaign have in common. */
-export type SharedTask = Omit<TextTask, 'language'>
+export type SharedTask = Omit<TextTask, 'language' | 'variant'>
 
 export function createTextDraft(language: string, variant: Variant, shared: SharedTask) {
   const state: TextState = reactive({ language, variant, writtenFor: shared.rule, ...emptyState() })
-  let task: TextTask = { ...shared, language }
+  let task: TextTask = { ...shared, language, variant }
   // Only the newest request may change the state.
   let request = new AbortController()
   let checkTimer: ReturnType<typeof setTimeout> | undefined

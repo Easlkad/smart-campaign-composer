@@ -9,7 +9,7 @@ import type { Angle } from './variants.ts'
 import { useTexts } from './useTexts.ts'
 
 const everyone: Rule = { conditions: [] }
-const task = { brief: 'brief', rule: everyone, main_language: 'tr', languages: ['tr', 'en'] }
+const task = { brief: 'brief', rule: everyone, main_language: 'tr', languages: ['tr', 'en'], instructions: [] }
 
 function contentOf(sms: string): Content {
   return { sms, email_subject: '', email_body: '' }
@@ -26,10 +26,12 @@ class FakeServer {
   down = new Set<string>()
   declining = new Set<string>()
   requests: string[] = []
+  bodies: { path: string; language: string; variant: string; instructions: unknown }[] = []
   campaigns = new Set<string>()
 
   fetch = async (path: string, options: RequestInit): Promise<Response> => {
-    const { language, main_language, content, alternative, campaign_id, rule, written_for } = JSON.parse(options.body as string)
+    const { language, main_language, content, alternative, campaign_id, rule, written_for, variant, instructions } = JSON.parse(options.body as string)
+    this.bodies.push({ path: path.slice('/api/content/'.length), language, variant, instructions })
     this.requests.push(`${path} ${language} of ${main_language}${alternative ? ' as B' : ''}`)
     if (path.endsWith('/check')) {
       return Response.json(draftOf(content, JSON.stringify(rule) !== JSON.stringify(written_for)))
@@ -309,4 +311,39 @@ test('a failed check can be repeated, and a good one is not', async () => {
   assert.equal(texts.current.value?.error, '')
   assert.notEqual(texts.current.value?.review, undefined)
   assert.equal(server.requests.length, 1)
+})
+
+const shorter = { text: 'kısalt', scope: { languages: ['tr'], channels: ['sms' as const], variants: ['a' as const] } }
+const formal = { text: 'daha resmi', scope: null }
+
+test('every request says which text it is for and brings the scopes along', async () => {
+  const texts = newTexts()
+  await texts.restore({ ...task, instructions: [shorter, formal] }, { texts: [savedText], angle: 'urgency' }, ['tr', 'en'])
+  server.bodies = []
+  await texts.write('tr', 'a') // Takes text B along.
+  await texts.write('en', 'a')
+  assert.deepEqual(server.bodies.map(({ path, language, variant }) => `${path} ${language} ${variant}`), ['compose tr a', 'compose tr b', 'compose en a', 'compose en b'])
+  server.bodies.forEach(({ instructions }) => assert.deepEqual(instructions, [shorter, formal]))
+})
+
+test('a removed instruction reaches no later request, not even for a language that comes back', async () => {
+  const texts = newTexts()
+  await texts.restore({ ...task, instructions: [shorter, formal] }, { texts: [savedText, { ...savedText, language: 'en' }], angle: '' }, ['tr', 'en'])
+  await texts.changeLanguages(['tr'], ['tr'])
+  server.bodies = []
+  await texts.removeInstruction(texts.instructions.value[0]!)
+  assert.deepEqual(texts.copyTexts().map(({ sms }) => sms), ['saved'], 'the text stays as it is')
+  await texts.changeLanguages(['tr', 'en'], ['tr', 'en'])
+  await texts.write('en', 'a')
+  await texts.addVariant('urgency')
+  assert.equal(server.bodies.length > 5, true)
+  server.bodies.forEach(({ instructions }) => assert.deepEqual(instructions, [formal]))
+})
+
+test('the next campaign starts without the instructions of the last one', async () => {
+  const texts = newTexts()
+  await texts.restore({ ...task, instructions: [formal] }, { texts: [savedText], angle: '' }, ['tr'])
+  await texts.writeAll(task, ['tr'])
+  assert.deepEqual(texts.instructions.value, [])
+  assert.deepEqual(server.bodies.at(-1)?.instructions, [])
 })

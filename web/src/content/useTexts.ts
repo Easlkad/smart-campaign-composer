@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
 import type { Alternative } from '../api/content.ts'
+import type { StoredInstruction } from '../campaign/campaign.ts'
 import type { Rule } from '../segment/rule.ts'
 import type { FieldName, Text } from './content.ts'
 import { planRewrite } from './planRewrite.ts'
@@ -19,6 +20,8 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
   const angle = ref<Angle | ''>('')
   /** Why the model has refused the whole campaign, empty otherwise. */
   const refusal = ref('')
+  /** What every new text has to follow besides the brief, each only within its scope. */
+  const instructions = shallowRef<StoredInstruction[]>([])
   let shared: SharedTask | undefined
   /** Texts of languages that were taken away. Writing them again would cost another call to the model. */
   let setAside: Text[] = []
@@ -51,6 +54,7 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     angle.value = ''
     refusal.value = ''
     setAside = []
+    instructions.value = []
     shared = undefined
   }
 
@@ -61,6 +65,7 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
   async function writeAll(task: SharedTask, languages: string[]): Promise<void> {
     clear()
     shared = task
+    instructions.value = task.instructions
     plan(languages)
     await Promise.all(languages.map((language) => write(language, 'a')))
   }
@@ -140,6 +145,7 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
   async function restore(task: SharedTask, saved: { texts: Text[]; angle: Angle | '' }, languages: string[]): Promise<void> {
     clear()
     shared = task
+    instructions.value = task.instructions
     angle.value = saved.angle
     plan([...new Set([...saved.texts.map((text) => text.language), ...languages])])
     await Promise.all(saved.texts.map((text) => find(text.language, text.variant)?.restore(text)))
@@ -170,6 +176,17 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
       ...drafts.value.map((draft) => draft.changeTask({ languages: chosen })),
       ...returning.map((text) => find(text.language, text.variant)?.restore(text)),
     ])
+  }
+
+  /** The texts stay, but their reviews may change: a discount from the instruction is an invented one now. */
+  async function removeInstruction(removed: StoredInstruction): Promise<void> {
+    if (shared === undefined) {
+      return
+    }
+    instructions.value = instructions.value.filter((instruction) => instruction !== removed)
+    const changed = { instructions: instructions.value }
+    shared = { ...shared, ...changed }
+    await Promise.all(drafts.value.map((draft) => draft.changeTask(changed)))
   }
 
   /** Without its review a text cannot be approved. */
@@ -215,7 +232,7 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
   onScopeDispose(clear)
 
   return {
-    states, current, writing, finished, refusal, angle,
-    select, copyTexts, writeAll, rewriteAll, write, addVariant, removeVariant, restore, changeRule, changeLanguages, checkAgain, edit, confirm, clear,
+    states, current, writing, finished, refusal, angle, instructions,
+    select, copyTexts, writeAll, rewriteAll, write, addVariant, removeVariant, restore, changeRule, changeLanguages, removeInstruction, checkAgain, edit, confirm, clear,
   }
 }

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 
 import type { Draft } from '../campaign/campaign.ts'
-import { describeReason, listNewInstructions, listRemarks, nameOutdated } from '../edits/describeEdit.ts'
+import { describeReason, listRemarks, nameOutdated } from '../edits/describeEdit.ts'
 import type { EditProposal } from '../edits/edits.ts'
 import { compareRevisions } from '../history/compareRevisions.ts'
 import AudienceChangeTable from './AudienceChangeTable.vue'
@@ -26,8 +26,6 @@ const chosen = ref(0)
 const proposal = computed(() => props.proposals[chosen.value] ?? props.proposals[0]!)
 const comparison = computed(() => compareRevisions(props.current, proposal.value.draft))
 const remarks = computed(() => listRemarks(proposal.value))
-
-const lasting = computed(() => listNewInstructions(proposal.value, props.current.instructions))
 
 const otherPeople = computed(() => proposal.value.changes.rule || proposal.value.audience.joined.total + proposal.value.audience.left.total > 0)
 
@@ -65,9 +63,6 @@ function accept() {
         <p class="muted">Aynı kalacak: {{ [...(otherPeople ? [] : ['Kitledeki kişiler']), ...comparison.unchanged].join(' · ') }}</p>
       </section>
 
-      <p v-if="lasting.length > 0" class="lasting">
-        Bu metinler sonra yeniden yazdırılırsa da geçerli olacak: <template v-for="(text, index) in lasting" :key="text">{{ index > 0 ? ', ' : '' }}<q>{{ text }}</q></template>
-      </p>
       <ul v-if="remarks.length > 0" class="remarks">
         <li v-for="{ text, serious } in remarks" :key="text" class="notice" :class="serious ? 'notice-danger' : 'notice-warning'">{{ text }}</li>
       </ul>

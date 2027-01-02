@@ -80,7 +80,7 @@ export function editErrorMessage(error: unknown): string {
     case 'instruction_refused':
       return 'Yapay zekâ bu talimatı uygulamayı reddetti. Kampanya değişmedi. Talimatı değiştirip yeniden deneyin.'
     case 'too_many_instructions':
-      return 'Bu kampanyada saklanan talimat sayısı sınıra ulaştı.'
+      return 'Bu kampanyada saklanabilecek en fazla talimat var. Yeni istek için önce “Talimatlar” bölümünden birini silin.'
     case 'personal_data':
       return `Talimatta kişisel veri var: ${namePersonalData(parts)}. Yapay zekâya gönderilmedi. Silip yeniden deneyin.`
     case 'personal_data_in_text':
