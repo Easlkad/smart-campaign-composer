@@ -80,7 +80,7 @@ useKeptFocus(results, [shown, error], () => results.value?.querySelector<HTMLEle
           <CampaignTable v-if="groups.past.length > 0" title="Geçmiş" :campaigns="groups.past" />
           <p class="limit">
             En yeni 50 kampanya ve en uzun süredir onay bekleyen 50 kampanya gösterilir.
-            <AppLink :to="campaignsRoute('view=all')">Bütün kampanyalar</AppLink>
+            <AppLink class="standalone" :to="campaignsRoute('view=all')">Bütün kampanyalar</AppLink>
           </p>
         </template>
       </div>

@@ -35,7 +35,7 @@ async function turn(cursor: string | null) {
           <ChevronRight :size="16" aria-hidden="true" />
         </button>
       </nav>
-      <AppLink :to="{ screen: 'campaigns' }">Gruplara dön</AppLink>
+      <AppLink class="standalone" :to="{ screen: 'campaigns' }">Gruplara dön</AppLink>
     </div>
   </div>
 </template>
