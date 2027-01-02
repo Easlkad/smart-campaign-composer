@@ -504,6 +504,7 @@ function mayDiscardEdits(): boolean {
               >
                 <ReadingQuestion
                   v-if="!locked && groupsOf(proposal.rule).length > 0"
+                  :brief="segment.brief.value"
                   :readings="question.readings.value"
                   :current="question.current.value"
                   :accepted="question.accepted.value"
