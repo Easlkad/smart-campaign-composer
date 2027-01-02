@@ -25,6 +25,10 @@ import (
 // mockPieceDelay makes the mock's text appear gradually, like a real answer.
 const mockPieceDelay = 30 * time.Millisecond
 
+// maxConnections is enough for 50 editors at once: their slow questions are
+// shared and cached, and the other ones are short.
+const maxConnections = 10
+
 func main() { process.Main(run) }
 
 func run(ctx context.Context, logger *slog.Logger) error {
@@ -33,7 +37,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	pool, err := postgres.Connect(ctx, cfg.DatabaseURL)
+	pool, err := postgres.Connect(ctx, cfg.DatabaseURL, maxConnections)
 	if err != nil {
 		return fmt.Errorf("connect to postgres: %w", err)
 	}

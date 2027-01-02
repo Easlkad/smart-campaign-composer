@@ -1,0 +1,20 @@
+up exit 0
+## CREATE INDEX
+took 6.5 s, meanwhile 3017 customers written, the longest wait was 2182 ms
+## CREATE INDEX CONCURRENTLY, the migration
+took 9.7 s, meanwhile 16600 customers written, the longest wait was 29 ms
+## the migration is interrupted
+the migration failed
+valid indexes: 1, broken: 1
+again:
+valid indexes: 4, broken: 0
+customers_first_name_length_idx 33 MB
+customers_last_name_length_idx 33 MB
+customers_sample_idx 195 MB
+customers_city_idx 33 MB
+## is a text ever called too long by mistake?
+right 114, wrong 0; 34 texts fit although the longest name of all customers would not
+## checks while a customer is deleted every second
+50 editors, 0 of 10 texts too long: 1000 checks, median 2 ms, p99 7 ms, slowest 28 ms, failed 0
+50 editors, 2 of 10 texts too long: 1000 checks, median 2 ms, p99 6 ms, slowest 8 ms, failed 0
+300 editors, 2 of 10 texts too long: 6000 checks, median 1 ms, p99 3 ms, slowest 11 ms, failed 0

@@ -93,7 +93,7 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 ## 10. Mesaj uzunluğu
 
-**Karar:** SMS 160, email konusu 80 karakterle sınırlıdır. Sınır, değişkenler kitledeki en uzun değerlerle doldurulduktan sonra kontrol edilir. Türkçe harfler sadeleştirilmez; SMS'in kaç parçaya bölüneceği kullanıcıya gösterilir.
+**Karar:** SMS 160, email konusu 80 karakterle sınırlıdır. Sınır, değişkenler kitledeki en uzun değerlerle doldurulduktan sonra kontrol edilir; hesabın nasıl hızlandığı #46'da. Türkçe harfler sadeleştirilmez; SMS'in kaç parçaya bölüneceği kullanıcıya gösterilir.
 
 **Neden:** "Can" için sığan metin "Muhammed Abdurrahman" için taşabilir. Bunu gönderim sırasında değil onaydan önce görmek gerekir. `ş`, `ğ`, `ı` gibi harfler SMS başına 160 yerine 70 karakter sığdırır, yani 160 karakterlik bir metin 3 parça ücretlendirilebilir.
 
@@ -339,9 +339,9 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 | "En az 1" ve "hiç" koşulları | `EXISTS` / `NOT EXISTS` | İlk satırda durur, 4-8 kat hızlı. "En az 3" gibi koşullar saymaya devam eder |
 | `products` join'i | Yalnızca kategori seçiliyse | Ürün bilgisine başka durumda gerek yok; tek başına etkisi küçük |
 | Metin kontrolü | Şehirler ve en uzun değerler Redis'te 1 dakika | Kontrol her yazma molasında çalışır, kural ise nadiren değişir. Onay cache'e değil veritabanına bakar |
-| `customers(city)` indeksi | Eklenmedi | Hiçbir sorguyu anlamlı hızlandırmadı; her şehir müşterilerin büyük bir kısmı |
+| `customers(city)` indeksi | #46 ile eklendi | Şehre göre kitle sayımını hızlandırmaz; şehir listesini 5 milyon müşteride 224 ms'den 1 ms'nin altına indirir |
 | `messages(customer_id)` indeksi | Eklenmedi | Mesajları müşteriye göre arayan sorgu yok. Müşteri silme gelirse eklenir |
-| Veritabanı bağlantısı | Süreç başına en fazla 10 | pgx'in varsayılanı işlemci sayısına göre değişir. Postgres'in 100 sınırına 9 süreç sığar; daha fazlası için PgBouncer |
+| Veritabanı bağlantısı | API 10, worker 4 (#44) | pgx'in varsayılanı işlemci sayısına göre değişir |
 
 **API'yi çoğaltmak:** `API_PORT=18081-18082 docker compose up --scale api=2`. Varsayılan sabit portu kaldırmadık: README'deki örnekler ve health kontrolü tek, bilinen bir adres ister. Arayüz bu porttan geçmez; nginx API'lere Docker ağından ulaşır ve istekleri paylaştırır.
 
@@ -371,7 +371,7 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 
 **Liste:** En yeni 50 kampanya, durumu ve gönderilen mesaj sayısı. Gönderilen kampanya varken 5 saniyede bir yenilenir, sonra durur. Kampanya ekranındaki gibi SSE kullanmadık: listede saniyelik kesinlik gerekmez.
 
-**Sınır:** Sayılar her istekte mesajlardan sayılır. 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19); çok sayıda büyük kampanya olursa biten kampanyaların sayıları saklanmalı. Sayfalama ve arama yok. Kullanıcı girişi olmadığı için herkes bütün kampanyaları görür.
+**Sınır:** Süren kampanyaların sayıları her istekte mesajlardan sayılır; 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19). Bitenlerin sayıları sonradan saklanmaya başladı (#47). Sayfalama ve arama yok. Kullanıcı girişi olmadığı için herkes bütün kampanyaları görür.
 
 **Örnek brief'ler:** Boş brief kutusunun altında 4 örnek durur. Tıklamak yalnızca metni yazar; göndermek Claude çağrısı harcadığı için kullanıcıya kalır. Örnekler backend'dedir ve `/info` ile gelir. Böylece bir test, her birinin mock ile beklenen kuralı verdiğini denetler. Arayüzde dursalardı mock'un kalıpları değişince sessizce bozulabilirlerdi.
 
@@ -832,3 +832,124 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 **Bedeli:** Her kayıt için Redis'e bir küçük soru daha. Her silme bütün kuralların kaydını geçersiz kılar; toplu silmede bir sonraki kontrol yavaştır.
 
 **Kanıt:** [ölçüm](docs/performance/README.md#metin-kontrolünün-cachei).
+
+## 44. Bağlantı havuzu: API 10, worker 4
+
+**Sorun:** Her süreç 10 bağlantı açabiliyordu. 20 worker, Postgres'in kabul ettiği 100 bağlantıyı dolduruyordu.
+
+**Karar:** Sayıyı her süreç kendisi söyler: API 10, worker 4, tek seferlik komutlar 1.
+
+| 5 milyon müşteri | Gönderim | Açık bağlantı | Sırasını kaçıran |
+|---|---|---|---|
+| 2 worker, havuz 10 | 173/sn | 15 | 0 |
+| 2 worker, havuz 4 | 174/sn | 11 | 0 |
+| 2 worker, havuz 2 | 171/sn | 7 | 0 |
+| 2 worker, havuz 1 | 166/sn | 5 | **120** |
+| 20 worker, havuz 10 | 173/sn | **95** | 10 |
+| 20 worker, havuz 4 | 172/sn | 74 | 0 |
+
+Worker'a iki bağlantı yetiyor; kalan ikisi paydır. API'de ağır sorgular paylaşıldığı için (#45) 50 kişi yazarken en çok 6 bağlantı kullanıldı.
+
+**Alternatifler:**
+- Havuzu büyütmek: ağır sorguyu hızlandırmaz. Havuz 40 iken bile metin kontrolünün ortancası 22 saniyeydi.
+- PgBouncer: çok sayıda süreç için doğru araç, ama yeni bir servis. Bu ölçekte gerekmiyor; denenmedi.
+- `max_connections` değerini artırmak: her bağlantı Postgres'te bellek tutar ve asıl ihtiyaç bu değil.
+
+**Bedeli:** Bir API ile yaklaşık 20 worker'dan fazlası yine `max_connections` veya PgBouncer ister.
+
+**Kanıt:** [ham çıktı](docs/performance/pool.txt).
+
+## 45. Aynı anda gelen ağır sorular paylaşılır
+
+**Sorun:** Cache boşken, aynı şeyi soran herkes sorguyu ayrı ayrı çalıştırıyordu. 5 milyon müşteride 50 kişi yazarken kontrolün ortancası 23 saniyeye çıktı ve kampanya listesi de bekledi. Bir silme cache'i boşalttığı için (#43) bu durum her silmede yaşanabilir.
+
+**Karar:** Bir API süreci aynı soruyu aynı anda bir kez sorar; diğerleri cevabı bekler.
+
+- **Silmeden sonra gelen eski cevabı almaz:** Sorunun adında müşteri sürümü vardır; silmeden önce başlamış bir okumaya katılmaz. Redis kapalıyken sürüm bilinmez; o zaman süren bir okumanın cevabı gelebilir.
+- **İlk soran ayrılırsa** sorgu diğerleri için sürer, en fazla 30 saniye.
+- **Hata paylaşılır ama saklanmaz:** Sonraki soru yeniden dener.
+
+| 50 kişi, 5 milyon müşteri | Önce: ortanca / p99 | Sonra: ortanca / p99 |
+|---|---|---|
+| Silme yok | 23,4 sn / 28,5 sn | 2 ms / 2,5 sn |
+| Saniyede bir silme | 24,8 sn / 29,7 sn | 1,3 sn / 8,0 sn |
+
+**Alternatifler:**
+- Redis kilidi: API sayısından bağımsız tek sorgu. Ölçümde farkı yoktu; kilidi alan süreç çökerse diğerleri bekler.
+- `golang.org/x/sync/singleflight`: aynı işi yapar, ama bekleyenin vazgeçmesi ve ilk soranın ayrılması yine bizim kodumuz olurdu. Kısa bir standart kütüphane koduyla yetindik.
+
+**Bedeli:** Her API süreci kendi sorgusunu yapar. Sorgunun kendisi hızlanmaz; silmeden sonraki ilk kontrol hâlâ saniyeler sürer.
+
+**Kanıt:** [ölçüm](docs/performance/README.md#aynı-anda-yazanlar).
+
+## 46. Uzunluk kontrolü: önce bütün müşteriler, sığmazsa kitle
+
+**Sorun:** Her kontrol, kitledeki en uzun ad, soyad ve şehri bulmak için kitleyi baştan sona okuyordu. 5 milyon müşteride herkes için 5 saniye sürüyordu. Onay da aynı sorguyu çalıştırıyor.
+
+**Karar:** Metin önce bütün müşterilerdeki en uzun değerlerle kontrol edilir. Bu değerler indeksten hemen bulunur ve onlarla sığan metin her kitlede sığar. Sığmazsa kitlenin kendi değerlerine bakılır; son sözü her zaman kitle söyler. Kontrol ve onay aynı fonksiyonu kullanır.
+
+- **Gereksiz uyarı yok:** 5 milyon müşteride 19 kitle ve 114 metin, doğrudan veritabanından hesaplanan sonuçla karşılaştırıldı. Hepsi aynı; 34 metin yalnızca kitle dışındaki bir ad yüzünden takılacaktı ve takılmadı.
+- **SMS parça sayısı** önizlemedeki gerçek müşterilerden hesaplanır. Kitle dışındaki tek bir "ş" bile metni daha pahalı gösterebilirdi.
+- **Ekrandaki uzunluk** sınırın altındayken bütün müşterilere göredir, yani kitle için biraz fazla olabilir. Sınır aşılınca kitleye özel olur ve sayı azalabilir.
+
+**Dört indeks:** örnek müşteri (195 MB), şehir, ad uzunluğu ve soyad uzunluğu (33'er MB).
+
+| İndeksler | 100 bin müşteriyi topluca eklemek |
+|---|---|
+| Yok | 0,57-0,59 sn |
+| Örnek müşteri | 0,72 sn |
+| Örnek müşteri ve şehir | 0,83 sn |
+| Dördü | 0,98 sn |
+
+Tek müşteri ekleme ve silmede ölçüm oynamasından ayrılan bir yavaşlama görülmedi.
+
+**`CREATE INDEX CONCURRENTLY`:** İndeksler kurulurken başka biri sürekli müşteri yazdı.
+
+| | Süre | En uzun bekleyen yazma |
+|---|---|---|
+| `CREATE INDEX` | 6,5 sn | 2.182 ms |
+| `CONCURRENTLY` | 9,7 sn | 29 ms |
+
+Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve geride kullanılmayan bozuk bir indeks bırakabilir. Migration her indeksi önce siler; tekrar çalıştırmak onarır. Yarıda kesilerek denendi. Açık kalmış uzun bir transaction varsa kurulum onun bitmesini bekler.
+
+**Alternatifler:**
+- Yalnızca bütün müşterilere bakmak: daha basit, ama kitlede olmayan bir ad yüzünden metni kısalttırırdı.
+- İndekssiz hibrit: disk ve yazma bedeli yok, ama saniyede bir silmede kontrolün ortancası 1,6 saniye kaldı.
+
+**Bedeli:** 293 MB disk ve toplu eklemede yaklaşık %70 yavaşlama. Çok az kişiyi bulan bir kuralda örnek müşteri araması hâlâ 1 saniyeyi geçebilir.
+
+**Kanıt:** [deneme](docs/performance/README.md#uzunluk-kontrolü).
+
+## 47. Biten kampanyanın sayıları saklanır
+
+**Sorun:** Kampanya listesi, gösterdiği 50 kampanyanın bütün mesajlarını her açılışta yeniden sayıyordu. 5,9 milyon mesajda 11,6 saniye sürüyordu. Oysa biten bir kampanyanın sayıları artık değişmez.
+
+**Karar:** Kampanya bitince worker mesajlarını bir kez sayar ve toplam ile gönderilen sayısını `campaigns` tablosuna yazar. Liste yalnızca süren kampanyaları sayar. Worker 10 saniyede bir bakar; o ana kadar liste eskisi gibi kendisi sayar, yani hiçbir zaman eksik sayı göstermez.
+
+**Bitti sayılmanın koşulu:** Bekleyen veya gönderilmekte olan mesaj ve hazırlanacak kişi kalmaması. Ayrılan kişiler (#40) kampanyayı açık tutmaz.
+
+**Biten kampanya yine de iki durumda değişebilir:**
+- "Belirsiz" yazılan bir mesajın gerçek sonucu geç gelebilir.
+- Ayrılan kişiler onarılıp yeniden hazırlanabilir.
+
+İkisi de saklanan sayıyı aynı transaction'da siler, worker sonra yeniden sayar. Sayım ile değişiklik aynı ana gelirse kampanya satırındaki kilit sıraya sokar: değişiklik sayımı bekler ve sonucunu siler. Değişiklik önce başladıysa sayım vazgeçer ve sonraki turda dener. İki worker aynı kampanyayı aynı anda sayamaz.
+
+**JIT listede kapalı:** Postgres sorguyu derlemeye, çalıştırmaktan uzun süre harcıyordu (76-130 ms'ye karşı 0,9 ms).
+
+**Alternatifler** (ön denemede, aynı büyüklükte veriyle):
+
+| | Liste, biri sürerken | Bedeli |
+|---|---|---|
+| Önceki | 10,7-11,8 sn | yok |
+| `messages(campaign_id, status)` indeksi | 387-686 ms | 40 MB, 100 bin mesajı hazırlamak 0,48 yerine 0,58-0,70 sn; mesaj sayısıyla büyümeye devam eder |
+| **Saklanan sayı** | 213-249 ms | kampanya başına bir sayım |
+| İkisi birden | 70-83 ms | ikisinin bedeli |
+
+- Her mesajda sayaç artırmak: bütün worker'lar aynı satırı bekler.
+- Redis'te tutmak: süresi dolunca yeniden saymak gerekir, silmek de veritabanındaki değişiklikle aynı anda olmaz.
+
+**Bedeli:** Mesajları veritabanında elle değiştiren kişi sayıyı da silmelidir: `UPDATE campaigns SET final_messages = NULL, final_sent = NULL`. Aynı şey, güncelleme sırasında yeni worker'la yan yana çalışan eski bir worker için de geçerlidir; o sayıları silmeyi bilmez. Süren çok büyük bir kampanya hâlâ her açılışta sayılır.
+
+**Geri alma:** Migration geri alınınca yalnızca sayılar silinir. Yeniden uygulanınca worker tekrar sayar.
+
+**Kanıt:** [süreler](docs/performance/README.md#kampanya-listesi), [tutarlılık](docs/delivery/README.md#biten-kampanyanın-sayıları).

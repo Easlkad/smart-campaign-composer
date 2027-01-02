@@ -1,0 +1,61 @@
+# 5 million customers, 50 editors check a text every half second for 12 seconds, with 5 rules.
+# Times in ms. "local": one api process shares a load. "redis": a lock in Redis.
+### cache: pool 10, sharing none, editors 50, rules 5, invalidation every 0 ms
+checks    50  p50 23402  p95 28112  p99 28534  max 28534 | campaign list p50 3302  p99 13689 | failed 0 invalidations 0
+  pool: most in use 10, waits 142, waited in total 913413 ms
+  queries: 44 cities, 50 longest, 45 samples; slowest 12999 ms
+### cache: pool 10, sharing none, editors 50, rules 5, invalidation every 5000 ms
+checks    50  p50 30184  p95 33733  p99 34239  max 34239 | campaign list p50 6077  p99 16795 | failed 0 invalidations 2
+  pool: most in use 10, waits 144, waited in total 1216753 ms
+  queries: 50 cities, 50 longest, 46 samples; slowest 13027 ms
+### cache: pool 10, sharing none, editors 50, rules 5, invalidation every 1000 ms
+checks    50  p50 24770  p95 29359  p99 29650  max 29650 | campaign list p50 5639  p99 13621 | failed 0 invalidations 11
+  pool: most in use 10, waits 159, waited in total 1244919 ms
+  queries: 38 cities, 50 longest, 46 samples; slowest 12870 ms
+### cache: pool 10, sharing local, editors 50, rules 5, invalidation every 0 ms
+checks  1010  p50     2  p95     8  p99  2511  max  6248 | campaign list p50    1  p99    41 | failed 0 invalidations 0
+  pool: most in use 3, waits 5, waited in total 28 ms
+  queries: 1 cities, 5 longest, 5 samples; slowest 5594 ms
+### cache: pool 10, sharing local, editors 50, rules 5, invalidation every 5000 ms
+checks   760  p50     2  p95  2194  p99  6120  max  6331 | campaign list p50    1  p99     8 | failed 0 invalidations 2
+  pool: most in use 5, waits 5, waited in total 28 ms
+  queries: 3 cities, 14 longest, 14 samples; slowest 5569 ms
+### cache: pool 10, sharing local, editors 50, rules 5, invalidation every 1000 ms
+checks   360  p50  1334  p95  7211  p99  8016  max  8105 | campaign list p50    2  p99    20 | failed 0 invalidations 11
+  pool: most in use 6, waits 1, waited in total 9 ms
+  queries: 13 cities, 36 longest, 32 samples; slowest 7272 ms
+### cache: pool 10, sharing redis, editors 50, rules 5, invalidation every 0 ms
+checks  1030  p50     1  p95     5  p99  2334  max  5793 | campaign list p50    1  p99    11 | failed 0 invalidations 0
+  pool: most in use 3, waits 5, waited in total 22 ms
+  queries: 1 cities, 5 longest, 5 samples; slowest 5148 ms
+### cache: pool 10, sharing redis, editors 50, rules 5, invalidation every 5000 ms
+checks   761  p50     2  p95  2328  p99  5800  max  6251 | campaign list p50    1  p99     7 | failed 0 invalidations 2
+  pool: most in use 5, waits 5, waited in total 22 ms
+  queries: 3 cities, 15 longest, 14 samples; slowest 5297 ms
+### cache: pool 10, sharing redis, editors 50, rules 5, invalidation every 1000 ms
+checks   350  p50  1227  p95  7127  p99  7840  max  7913 | campaign list p50    2  p99     6 | failed 0 invalidations 11
+  pool: most in use 5, waits 0, waited in total 0 ms
+  queries: 12 cities, 35 longest, 35 samples; slowest 7013 ms
+### pool: pool 5, sharing none, editors 50, rules 5, invalidation every 5000 ms
+checks    50  p50 31582  p95 34171  p99 34350  max 34350 | campaign list p50 1008  p99 13325 | failed 0 invalidations 2
+  pool: most in use 5, waits 135, waited in total 1389236 ms
+  queries: 36 cities, 50 longest, 47 samples; slowest 9233 ms
+### pool: pool 20, sharing none, editors 50, rules 5, invalidation every 5000 ms
+checks    50  p50 20944  p95 25336  p99 26186  max 26186 | campaign list p50 1888  p99 10715 | failed 0 invalidations 2
+  pool: most in use 20, waits 133, waited in total 567823 ms
+  queries: 44 cities, 46 longest, 44 samples; slowest 20836 ms
+### pool: pool 40, sharing none, editors 50, rules 5, invalidation every 5000 ms
+checks    50  p50 21831  p95 31204  p99 31379  max 31379 | campaign list p50  539  p99  3946 | failed 0 invalidations 2
+  pool: most in use 40, waits 142, waited in total 196541 ms
+  queries: 50 cities, 50 longest, 42 samples; slowest 23731 ms
+### pool: pool 5, sharing local, editors 50, rules 5, invalidation every 5000 ms
+checks   760  p50     2  p95  2128  p99  6101  max  6433 | campaign list p50    1  p99   385 | failed 0 invalidations 2
+  pool: most in use 4, waits 13, waited in total 1742 ms
+  queries: 3 cities, 14 longest, 14 samples; slowest 5729 ms
+### pool: pool 20, sharing local, editors 50, rules 5, invalidation every 5000 ms
+checks   770  p50     2  p95  2363  p99  5718  max  6152 | campaign list p50    1  p99    50 | failed 0 invalidations 2
+  pool: most in use 5, waits 5, waited in total 21 ms
+  queries: 3 cities, 15 longest, 14 samples; slowest 5208 ms
+## real deletions, today's queries, shared misses
+checks  3030  p50     2  p95  2143  p99  4917  max  8301 | campaign list p50  210  p99  1005 | failed 0 invalidations 0
+  real deletions 8, name shown before 8, still shown in any of 5 checks right after 0

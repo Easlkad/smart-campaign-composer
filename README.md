@@ -59,7 +59,7 @@ flowchart LR
 2. **İçerik:** SMS ve email yazıldıkça ekrana akar (SSE). Uzunluk ve değişkenler hem ekranda hem backend'de denetlenir. Önizlemeyi backend, gönderimde kullandığı kodla üretir.
 3. **Onay:** Alıcılar o anda dondurulur. Her mesajı Postgres'te bir satır olarak worker'lar arka planda yazar; ilk mesajlar çıkarken kalanlar hazırlanır ([#39](DECISIONS.md)). Aynı kampanyayı iki kez onaylamak ikinci bir liste oluşturmaz.
 4. **Gönderim:** Worker'lar satırları `FOR UPDATE SKIP LOCKED` ile paylaşır. İzin ve kural, gönderimden hemen önce tekrar kontrol edilir. Hız limiti Redis'te ortaktır. Geçici hatalar artan beklemeyle yeniden denenir, provider çökerse devre kesici gönderimi durdurur.
-5. **İzleme:** Durum SSE ile saniyede bir yenilenir. Sayım Redis'te paylaşılır, izleyen sayısı veritabanı yükünü artırmaz.
+5. **İzleme:** Durum SSE ile saniyede bir yenilenir. Sayım Redis'te paylaşılır, izleyen sayısı veritabanı yükünü artırmaz. Biten bir kampanyanın sayıları saklanır, kampanya listesi yalnızca sürenleri sayar ([#47](DECISIONS.md)).
 
 | Klasör | İçerik |
 |---|---|
@@ -132,7 +132,7 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 `make eval`, 92 segment ve 33 içerik brief'ini 3'er kez sorup beklenen cevaplarla karşılaştırır. Anahtar yoksa mock'u ölçer. Kötü niyetli 34 ve normal 22 brief ayrı çalışır: `docker compose run --rm --build -T eval -safety` ([rapor](docs/claude-api/safety.md)). Haiku sonuçları: [docs/claude-api](docs/claude-api/README.md#eval-seti).
 
 ## Ölçekleme
-İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. Her süreç en fazla 10 veritabanı bağlantısı açar ve Postgres 100 kabul eder; 20 worker ile denemek için `max_connections` artırılmalıdır. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).
+İki API ve beş worker ile: `API_PORT=18081-18082 docker compose up --scale api=2 --scale worker=5`. Kanal başına hız ortak olduğu için worker eklemek gönderimi hızlandırmaz. API en fazla 10, worker en fazla 4 veritabanı bağlantısı açar ve Postgres toplam 100 kabul eder: bir API ile 20 worker sığar. Büyük veriyle ölçümler: [docs/performance](docs/performance/README.md).
 
 ## Kararlar
 Önemli kararlar ve nedenleri [DECISIONS.md](DECISIONS.md) dosyasında.
@@ -158,3 +158,5 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 - Zamanlanmış kampanyanın alıcıları onayda belirlenir. Başlama saatine kadar kitleye yeni girenler mesaj almaz.
 - Durdurulan kampanya yeniden başlatılamaz. Aynı kitleye yeni kampanya açılırsa, mesajı almış olanlara tekrar gider.
 - Kampanya listesi en yeni 50 kaydı gösterir; arama ve sayfalama yok.
+- Yeni sürüme geçerken önce eski worker'lar kapatılmalıdır: eski bir worker, biten bir kampanya sonradan değişirse listede saklanan sayıyı silmez ([#47](DECISIONS.md)).
+- Yazarken gösterilen metin uzunluğu bütün müşterilere göre hesaplanır, kitle için biraz fazla olabilir. Onayı yalnızca kitlenin kendi uzunluğu engeller ([#46](DECISIONS.md)).

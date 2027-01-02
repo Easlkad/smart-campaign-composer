@@ -74,19 +74,21 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 	return found, err
 }
 
-// List counts the messages of the listed campaigns only. IDs are ordered by
-// the time they were made.
+// List counts only the messages of listed campaigns that are not finished. The
+// others have their numbers, see CountFinished. IDs are ordered by the time they
+// were made.
 func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, error) {
 	const query = `
 		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, c.declined, ` + hasStarted + `,
-			count.all_messages + unprepared.size, count.waiting + unprepared.open, count.sent
+			coalesce(c.final_messages, count.all_messages) + unprepared.size, count.waiting + unprepared.open,
+			coalesce(c.final_sent, count.sent)
 		FROM (SELECT * FROM campaigns ORDER BY id DESC LIMIT $1) c
 		CROSS JOIN LATERAL (
 			SELECT
 				count(*) AS all_messages,
 				count(*) FILTER (WHERE status IN ('pending', 'sending')) AS waiting,
 				count(*) FILTER (WHERE status = 'sent') AS sent
-			FROM messages WHERE campaign_id = c.id
+			FROM messages WHERE campaign_id = c.id AND c.final_messages IS NULL
 		) count
 		CROSS JOIN LATERAL (
 			SELECT coalesce(sum(size), 0) AS size, coalesce(sum(size) FILTER (WHERE set_aside_at IS NULL), 0) AS open
@@ -94,13 +96,22 @@ func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, er
 		) unprepared
 		ORDER BY c.id DESC`
 
-	rows, err := c.pool.Query(ctx, query, limit)
+	var summaries []campaign.Summary
+	err := pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
+		// Postgres expects to count everything, and would spend longer on
+		// compiling the query than on running it.
+		if _, err := tx.Exec(ctx, `SELECT set_config('jit', 'off', true)`); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, query, limit)
+		if err != nil {
+			return err
+		}
+		summaries, err = pgx.CollectRows(rows, pgx.RowToStructByPos[campaign.Summary])
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list campaigns: %w", err)
-	}
-	summaries, err := pgx.CollectRows(rows, pgx.RowToStructByPos[campaign.Summary])
-	if err != nil {
-		return nil, fmt.Errorf("read campaign list: %w", err)
 	}
 	return summaries, nil
 }

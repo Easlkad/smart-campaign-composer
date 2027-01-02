@@ -1,0 +1,22 @@
+up exit 0
+set aside: 839 people
+4: a worker is killed
+6: a worker freezes, for longer than its lease
+8: a campaign is stopped
+42: the worker wakes up with late results
+50: the parts are repaired, 6 campaigns have final numbers
+compared 172 times, wrong 0
+campaigns 6, with final numbers 6
+the list of the API against the messages, in the end:
+  the same for 6 campaigns
+  345 0 335
+  993 0 965
+  332 0 323
+  129 0 120
+  68 0 66
+  769 0 167
+  failed rejected 21
+  sent - 1976
+  skipped campaign_stopped 599
+  unknown no_answer 33
+  unknown worker_lost 7

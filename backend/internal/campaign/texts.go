@@ -170,3 +170,11 @@ func validateTexts(texts []Text, longest content.Recipient, trusted content.Site
 	}
 	return nil
 }
+
+func (d Draft) contents() []content.Content {
+	contents := make([]content.Content, 0, len(d.Texts))
+	for _, text := range d.Texts {
+		contents = append(contents, text.Content)
+	}
+	return contents
+}

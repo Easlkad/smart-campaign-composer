@@ -77,7 +77,7 @@ func takePart(ctx context.Context, tx pgx.Tx) (recipientPart, error) {
 }
 
 func writePart(ctx context.Context, tx pgx.Tx, part recipientPart) (delivery.Prepared, error) {
-	prepared, err := writeMessages(ctx, tx, part.ID, span{1, part.Size})
+	prepared, err := writeMessages(ctx, tx, part, span{1, part.Size})
 	if err != nil {
 		return delivery.Prepared{}, err
 	}
@@ -88,8 +88,9 @@ func writePart(ctx context.Context, tx pgx.Tx, part recipientPart) (delivery.Pre
 type span struct{ first, last int }
 
 // writeMessages closes the messages of a stopped campaign from the beginning. A
-// customer who was deleted meanwhile is left out.
-func writeMessages(ctx context.Context, tx pgx.Tx, partID pgtype.UUID, people span) (delivery.Prepared, error) {
+// customer who was deleted meanwhile is left out. The campaign may have been
+// finished, when somebody has repaired a part that was set aside.
+func writeMessages(ctx context.Context, tx pgx.Tx, part recipientPart, people span) (delivery.Prepared, error) {
 	const query = `
 		WITH prepared AS (
 			INSERT INTO messages (campaign_id, customer_id, channel, language, variant, next_attempt_at, status, reason, finished_at)
@@ -108,7 +109,10 @@ func writeMessages(ctx context.Context, tx pgx.Tx, partID pgtype.UUID, people sp
 		SELECT count(*), count(*) FILTER (WHERE status = 'skipped') FROM prepared`
 
 	var prepared delivery.Prepared
-	err := tx.QueryRow(ctx, query, partID, people.first, people.last, delivery.ReasonCampaignStopped).
+	if err := forgetFinalNumbers(ctx, tx, part.CampaignID); err != nil {
+		return prepared, err
+	}
+	err := tx.QueryRow(ctx, query, part.ID, people.first, people.last, delivery.ReasonCampaignStopped).
 		Scan(&prepared.Messages, &prepared.Cancelled)
 	return prepared, err
 }
@@ -171,7 +175,7 @@ func (m *Messages) salvage(ctx context.Context, part recipientPart, cause error)
 		for step := 0; len(waiting) > 0 && step < maxSalvageSteps; step++ {
 			people := waiting[len(waiting)-1]
 			waiting = waiting[:len(waiting)-1]
-			prepared, err := tryMessages(ctx, tx, part.ID, people)
+			prepared, err := tryMessages(ctx, tx, part, people)
 			switch {
 			case err == nil:
 				total.Messages += prepared.Messages
@@ -199,11 +203,11 @@ func (m *Messages) salvage(ctx context.Context, part recipientPart, cause error)
 }
 
 // tryMessages undoes only its own work when it fails.
-func tryMessages(ctx context.Context, tx pgx.Tx, partID pgtype.UUID, people span) (delivery.Prepared, error) {
+func tryMessages(ctx context.Context, tx pgx.Tx, part recipientPart, people span) (delivery.Prepared, error) {
 	var prepared delivery.Prepared
 	err := pgx.BeginFunc(ctx, tx, func(attempt pgx.Tx) error {
 		var err error
-		prepared, err = writeMessages(ctx, attempt, partID, people)
+		prepared, err = writeMessages(ctx, attempt, part, people)
 		return err
 	})
 	return prepared, err

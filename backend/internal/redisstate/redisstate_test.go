@@ -138,14 +138,20 @@ func sendThroughLosses(
 		limiter := NewLimiter(client, perSecond)
 		group.Go(func() {
 			for ctx.Err() == nil {
+				asked := time.Now()
 				booking, err := limiter.Reserve(ctx, channel, 10)
+				answered := time.Now()
 				if err != nil {
 					return
 				}
 				if booking.Booked {
+					// A worker does not use places when the answer took too long.
+					if answered.Sub(asked) > delivery.TurnTolerance {
+						continue
+					}
 					mutex.Lock()
 					for place := range 10 {
-						sent = append(sent, time.Now().Add(booking.Wait+time.Duration(place)*time.Second/time.Duration(perSecond)))
+						sent = append(sent, answered.Add(booking.Wait+time.Duration(place)*time.Second/time.Duration(perSecond)))
 					}
 					mutex.Unlock()
 				} else {

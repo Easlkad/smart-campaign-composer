@@ -12,9 +12,6 @@ export API_PORT=$((base+1)) MOCK_PROVIDER_PORT=$((base+2)) POSTGRES_PORT=$((base
 work=$(mktemp -d); trap 'docker compose down -v >/dev/null 2>&1; rm -rf "$work"' EXIT
 docker compose up -d --build --wait api worker >/tmp/rate-up.log 2>&1; echo "up exit $?"
 api=http://127.0.0.1:$API_PORT
-[ $# = 0 ] || { # Every worker may open several connections.
-  docker compose exec -T postgres psql -q -U campaign -d campaign -c "ALTER SYSTEM SET max_connections = 400" </dev/null
-  docker compose restart postgres >/dev/null 2>&1; docker compose up -d --wait api worker >/dev/null 2>&1; }
 sql() { docker compose exec -T postgres psql -U campaign -d campaign -At -F ' ' -c "$1" </dev/null; }
 missed() { for container in $(docker compose ps -q worker); do docker exec "$container" wget -qO- http://127.0.0.1:8080/metrics </dev/null; done | awk '/^campaign_turns_missed_total/ { n += $2 } END { print n + 0 }'; }
 phase() { echo "$(date -u +%FT%T.%NZ) $(missed) $*" >>"$work/phases"; }

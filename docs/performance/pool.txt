@@ -1,0 +1,41 @@
+# 5 million customers, a campaign of 584,000 messages is prepared and sent, 12 seconds each
+### 2 workers, pool 10
+approved 200; sent 173/s, prepared 583665, connections 15, restarts 0
+  largest pool 7, acquires 3603, had to wait or open 12, waited 120 ms, turns missed 0
+  most in use at once (sampled every second) 2
+  errors: 0
+### 2 workers, pool 5
+approved 200; sent 173/s, prepared 583665, connections 13, restarts 0
+  largest pool 5, acquires 4006, had to wait or open 16, waited 101 ms, turns missed 0
+  most in use at once (sampled every second) 2
+  errors: 0
+### 2 workers, pool 4
+approved 200; sent 174/s, prepared 583665, connections 11, restarts 0
+  largest pool 4, acquires 4003, had to wait or open 25, waited 104 ms, turns missed 0
+  most in use at once (sampled every second) 2
+  errors: 0
+### 2 workers, pool 3
+approved 200; sent 172/s, prepared 583665, connections 9, restarts 0
+  largest pool 3, acquires 4004, had to wait or open 138, waited 393 ms, turns missed 0
+  most in use at once (sampled every second) 2
+  errors: 0
+### 2 workers, pool 2
+approved 200; sent 171/s, prepared 583665, connections 7, restarts 0
+  largest pool 2, acquires 4016, had to wait or open 463, waited 913 ms, turns missed 0
+  most in use at once (sampled every second) 2
+  errors: 0
+### 2 workers, pool 1
+approved 200; sent 166/s, prepared 583665, connections 5, restarts 0
+  largest pool 1, acquires 3862, had to wait or open 3044, waited 58415 ms, turns missed 120
+  most in use at once (sampled every second) 1
+  errors: 0
+### 20 workers, pool 10
+approved 200; sent 173/s, prepared 583665, connections 95, restarts 0
+  largest pool 8, acquires 6655, had to wait or open 91, waited 1682 ms, turns missed 10
+  most in use at once (sampled every second) 4
+  errors: 0
+### 20 workers, pool 4
+approved 200; sent 172/s, prepared 583665, connections 74, restarts 0
+  largest pool 4, acquires 6625, had to wait or open 80, waited 1243 ms, turns missed 0
+  most in use at once (sampled every second) 2
+  errors: 0

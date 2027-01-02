@@ -68,7 +68,7 @@ const maxPreviews = 3
 // ContentStore knows the customers that will receive the content.
 type ContentStore interface {
 	VocabularySource
-	LongestValues(ctx context.Context, rule segment.Rule) (content.Recipient, error)
+	LongestValuesSource
 	// SampleRecipients returns a few readers, the one with the longest values
 	// first.
 	SampleRecipients(ctx context.Context, rule segment.Rule, readers content.Readers, limit int) ([]content.Recipient, error)
@@ -152,13 +152,19 @@ func (c *ContentComposer) Compose(
 	if err := task.Alternative.check(); err != nil {
 		return ContentDraft{}, err
 	}
-	customers, err := c.findCustomers(ctx, task)
+	samples, err := c.findSamples(ctx, task)
+	if err != nil {
+		return ContentDraft{}, err
+	}
+	// The final text is checked more exactly, so its length may be smaller than
+	// the last one reported here.
+	longest, err := LongestValuesFor(ctx, c.store, task.Rule)
 	if err != nil {
 		return ContentDraft{}, err
 	}
 
 	request := ContentRequest{Brief: brief, Rule: task.Rule, Language: task.Language, Alternative: task.Alternative}
-	answer := &partialAnswer{longest: customers.longest}
+	answer := &partialAnswer{longest: longest}
 	err = c.model.WriteContent(ctx, request, func(piece string) error {
 		for _, progress := range answer.add(piece) {
 			if err := onProgress(progress); err != nil {
@@ -174,45 +180,36 @@ func (c *ContentComposer) Compose(
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	return c.review(brief, written, customers), nil
+	return c.review(ctx, task, brief, written, samples)
 }
 
 // Check reviews a text that the marketer has edited.
 func (c *ContentComposer) Check(ctx context.Context, task Task, edited content.Content) (ContentDraft, error) {
-	customers, err := c.findCustomers(ctx, task)
+	samples, err := c.findSamples(ctx, task)
 	if err != nil {
 		return ContentDraft{}, err
 	}
-	draft := c.review(task.Brief, edited, customers)
+	draft, err := c.review(ctx, task, task.Brief, edited, samples)
+	if err != nil {
+		return ContentDraft{}, err
+	}
 	draft.Outdated = task.WrittenFor != nil && !task.WrittenFor.Equal(task.Rule)
 	return draft, nil
 }
 
-// customers are the people whom a text is reviewed for.
-type customers struct {
-	// longest covers the whole audience, because a text in the main language
-	// may also have to replace another one.
-	longest content.Recipient
-	samples []content.Recipient
-}
-
-func (c *ContentComposer) findCustomers(ctx context.Context, task Task) (customers, error) {
+// findSamples checks the task and returns a few of its readers.
+func (c *ContentComposer) findSamples(ctx context.Context, task Task) ([]content.Recipient, error) {
 	if err := task.checkLanguages(); err != nil {
-		return customers{}, err
+		return nil, err
 	}
 	vocabulary, err := c.store.Vocabulary(ctx)
 	if err != nil {
-		return customers{}, err
+		return nil, err
 	}
 	if err := task.Rule.Validate(vocabulary); err != nil {
-		return customers{}, err
+		return nil, err
 	}
-	longest, err := c.store.LongestValues(ctx, task.Rule)
-	if err != nil {
-		return customers{}, err
-	}
-	samples, err := c.store.SampleRecipients(ctx, task.Rule, task.Readers, maxPreviews)
-	return customers{longest: longest, samples: samples}, err
+	return c.store.SampleRecipients(ctx, task.Rule, task.Readers, maxPreviews)
 }
 
 func decodeContent(answer []byte) (content.Content, error) {
@@ -232,15 +229,20 @@ func decodeContent(answer []byte) (content.Content, error) {
 	return answered.Content, nil
 }
 
-func (c *ContentComposer) review(brief string, written content.Content, customers customers) ContentDraft {
-	longest := customers.longest
+func (c *ContentComposer) review(
+	ctx context.Context, task Task, brief string, written content.Content, samples []content.Recipient,
+) (ContentDraft, error) {
+	longest, err := LongestValuesFor(ctx, c.store, task.Rule, written)
+	if err != nil {
+		return ContentDraft{}, err
+	}
 	draft := ContentDraft{
 		Content:  written,
 		Sizes:    map[string]FieldSize{},
-		SMSSize:  content.MeasureSMS(content.Render(written.SMS, longest)),
+		SMSSize:  measureSMS(written.SMS, samples, longest),
 		Problems: []validation.Problem{},
 		Warnings: append(findInventedDiscounts(brief, written), findInventedLinks(brief, written, c.trusted)...),
-		Previews: preview(written, customers.samples),
+		Previews: preview(written, samples),
 	}
 	for _, field := range written.Fields() {
 		draft.Sizes[field.Name] = FieldSize{Length: content.Length(field.Text, longest), Limit: field.Limit}
@@ -249,7 +251,22 @@ func (c *ContentComposer) review(brief string, written content.Content, customer
 	if errors.As(written.Validate(longest, c.trusted), &invalid) {
 		draft.Problems = invalid.Problems
 	}
-	return draft
+	return draft, nil
+}
+
+// measureSMS looks at people who will really get the text. A single letter of a
+// customer outside the audience could change the encoding, and the price.
+func measureSMS(sms string, samples []content.Recipient, longest content.Recipient) content.SMSSize {
+	if len(samples) == 0 {
+		return content.MeasureSMS(content.Render(sms, longest))
+	}
+	var largest content.SMSSize
+	for _, customer := range samples {
+		if size := content.MeasureSMS(content.Render(sms, customer)); size.Parts > largest.Parts {
+			largest = size
+		}
+	}
+	return largest
 }
 
 func preview(written content.Content, samples []content.Recipient) []Preview {

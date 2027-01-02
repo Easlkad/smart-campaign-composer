@@ -52,7 +52,7 @@ func (c Content) Fields() []Field {
 }
 
 // Validate returns a *validation.Error when the content must not be sent.
-// It fills in the longest values of the audience, because a text that fits
+// It fills in the longest values of the customers, because a text that fits
 // for "Can" may be too long for "Muhammed Abdurrahman".
 func (c Content) Validate(longest Recipient, trusted Sites) error {
 	var problems validation.Problems
@@ -66,6 +66,17 @@ func (c Content) Validate(longest Recipient, trusted Sites) error {
 		problems.AddCoded("email_subject", codeLineBreak, "", "must be a single line")
 	}
 	return problems.Err()
+}
+
+// IsTooLongWith reports whether the values of this customer make a field too
+// long. A text without variables has the same length for everybody.
+func (c Content) IsTooLongWith(customer Recipient) bool {
+	for _, field := range c.Fields() {
+		if variable.MatchString(field.Text) && Length(field.Text, customer) > field.Limit {
+			return true
+		}
+	}
+	return false
 }
 
 func checkField(problems *validation.Problems, field Field, longest Recipient) {

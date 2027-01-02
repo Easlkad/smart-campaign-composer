@@ -1,0 +1,92 @@
+# 5 million customers. What each index costs when writing, and a prototype of the hybrid with 50 editors.
+## today's queries with shared loads
+  editors: hybrid 0, too long 0 of 10, deletion every 1000 ms
+    checks   280  p50  1294  p95  5324  p99  9686  max  9809 | campaign list p50    3  p99   106 | failed 0 invalidations 9
+    questions: 10 cities, 29 longest, 26 samples; slowest 8606 ms
+  editors: hybrid 0, too long 2 of 10, deletion every 1000 ms
+    checks   284  p50  1339  p95  3388  p99  9709  max  9962 | campaign list p50    3  p99   115 | failed 0 invalidations 9
+    questions: 10 cities, 29 longest, 29 samples; slowest 7621 ms
+## no new index
+  one customer: 3131/s, 1.277 ms, 479 bytes of log each
+  one deletion: 2245/s, 1.781 ms, 13407 bytes of log each
+  100,000 customers at once, ms: 589.026
+  everybody's longest              median of 3    755.7 ms
+  longest of one city              median of 3    391.5 ms
+  longest of example               median of 3    630.8 ms
+  longest of hardly anybody        median of 3    395.9 ms
+  sample of one city               median of 3    131.2 ms
+  sample of hardly anybody         median of 3   1151.3 ms
+  cities                           median of 3    231.1 ms
+  cities by jumps                  median of 3   5998.8 ms
+  editors: hybrid 1, too long 0 of 10, deletion every 1000 ms
+    checks   340  p50  1563  p95  1950  p99  2021  max  2039 | campaign list p50    2  p99    91 | failed 0 invalidations 9
+    questions: 10 cities, 8 longest, 30 samples; slowest 1079 ms
+  editors: hybrid 1, too long 2 of 10, deletion every 1000 ms
+    checks   255  p50  2168  p95  3637  p99  5033  max  5033 | campaign list p50    2  p99    67 | failed 0 invalidations 9
+    questions: 10 cities, 13 longest, 30 samples; slowest 2398 ms
+created in 2166.051 ms
+t_total 194 MB
+## index for samples
+  one customer: 2038/s, 1.963 ms, 8232 bytes of log each
+  one deletion: 2260/s, 1.770 ms, 13543 bytes of log each
+  100,000 customers at once, ms: 718.711
+  everybody's longest              median of 3    721.6 ms
+  longest of one city              median of 3    376.6 ms
+  longest of example               median of 3    601.8 ms
+  longest of hardly anybody        median of 3    393.9 ms
+  sample of one city               median of 3      0.2 ms
+  sample of hardly anybody         median of 3     35.3 ms
+  cities                           median of 3    205.8 ms
+  cities by jumps                  median of 3   6098.2 ms
+  editors: hybrid 1, too long 0 of 10, deletion every 1000 ms
+    checks   650  p50   863  p95   894  p99   909  max   910 | campaign list p50    1  p99    47 | failed 0 invalidations 9
+    questions: 10 cities, 10 longest, 40 samples; slowest 687 ms
+  editors: hybrid 1, too long 2 of 10, deletion every 1000 ms
+    checks   665  p50   747  p95  1120  p99  1715  max  1805 | campaign list p50    1  p99     7 | failed 0 invalidations 9
+    questions: 10 cities, 18 longest, 40 samples; slowest 869 ms
+created in 2006.760 ms
+t_city 33 MB
+## and cities
+  one customer: 2866/s, 1.396 ms, 6377 bytes of log each
+  one deletion: 2373/s, 1.685 ms, 13431 bytes of log each
+  100,000 customers at once, ms: 828.757
+  everybody's longest              median of 3    720.4 ms
+  longest of one city              median of 3    372.7 ms
+  longest of example               median of 3    599.2 ms
+  longest of hardly anybody        median of 3    415.8 ms
+  sample of one city               median of 3      0.2 ms
+  sample of hardly anybody         median of 3   1193.3 ms
+  cities                           median of 3    113.3 ms
+  cities by jumps                  median of 3      0.3 ms
+  editors: hybrid 1, too long 0 of 10, deletion every 1000 ms
+    checks   825  p50   239  p95   803  p99   806  max   808 | campaign list p50    1  p99    27 | failed 0 invalidations 9
+    questions: 10 cities, 10 longest, 42 samples; slowest 681 ms
+  editors: hybrid 1, too long 2 of 10, deletion every 1000 ms
+    checks   816  p50   518  p95  1098  p99  1333  max  1368 | campaign list p50    1  p99     8 | failed 0 invalidations 9
+    questions: 10 cities, 18 longest, 40 samples; slowest 741 ms
+created in 1106.381 ms
+t_first 33 MB
+created in 1097.714 ms
+t_last 33 MB
+## and names
+  one customer: 2748/s, 1.455 ms, 10687 bytes of log each
+  one deletion: 2153/s, 1.857 ms, 13807 bytes of log each
+  100,000 customers at once, ms: 981.472
+  everybody's longest              median of 3    162.3 ms
+  longest of one city              median of 3     18.3 ms
+  longest of example               median of 3    230.2 ms
+  longest of hardly anybody        median of 3    195.8 ms
+  sample of one city               median of 3      0.3 ms
+  sample of hardly anybody         median of 3   1135.8 ms
+  cities                           median of 3    116.7 ms
+  cities by jumps                  median of 3      0.4 ms
+  editors: hybrid 1, too long 0 of 10, deletion every 1000 ms
+    checks  1000  p50     2  p95   269  p99   314  max   328 | campaign list p50    1  p99     7 | failed 0 invalidations 9
+    questions: 10 cities, 10 longest, 50 samples; slowest 189 ms
+  editors: hybrid 1, too long 2 of 10, deletion every 1000 ms
+    checks  1000  p50     2  p95   283  p99   342  max   400 | campaign list p50    1  p99     7 | failed 0 invalidations 9
+    questions: 10 cities, 20 longest, 50 samples; slowest 182 ms
+## control, all dropped again
+  one customer: 2653/s, 1.507 ms, 6400 bytes of log each
+  one deletion: 2688/s, 1.488 ms, 13278 bytes of log each
+  100,000 customers at once, ms: 566.229

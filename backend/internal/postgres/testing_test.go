@@ -31,7 +31,7 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("apply migrations: %v", err)
 	}
 
-	pool, err := Connect(t.Context(), testDatabaseURL(t))
+	pool, err := Connect(t.Context(), testDatabaseURL(t), 10)
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}

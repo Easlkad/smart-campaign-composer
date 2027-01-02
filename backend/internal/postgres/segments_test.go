@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -335,4 +336,35 @@ func selectFirstNames(t *testing.T, pool *pgxpool.Pool, rule segment.Rule, asOf 
 		t.Fatalf("read names: %v", err)
 	}
 	return names
+}
+
+// The fast search must find the same lengths as reading the whole audience.
+func TestLongestValuesMatchAFullSearch(t *testing.T) {
+	pool := newSegmentTestPool(t)
+	segments := NewSegments(pool)
+	istanbul, ankara := segment.City{Cities: []string{"İstanbul"}}, segment.City{Cities: []string{"Ankara"}}
+	for _, rule := range []segment.Rule{
+		{},
+		{Conditions: []segment.Condition{istanbul}},
+		{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara", "İstanbul"}}}},
+		{AnyOf: []segment.Group{{Conditions: []segment.Condition{istanbul}}, {Conditions: []segment.Condition{ankara}}}},
+	} {
+		filter, args, err := buildSegmentFilter(rule, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var want [3]int
+		query := `SELECT max(char_length(first_name)), max(char_length(last_name)), max(char_length(city)) FROM customers c WHERE ` + filter
+		if err := pool.QueryRow(t.Context(), query, args...).Scan(&want[0], &want[1], &want[2]); err != nil {
+			t.Fatal(err)
+		}
+		longest, err := segments.LongestValues(t.Context(), rule)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := [3]int{utf8.RuneCountInString(longest.FirstName), utf8.RuneCountInString(longest.LastName), utf8.RuneCountInString(longest.City)}
+		if got != want {
+			t.Errorf("%+v: got lengths %v, want %v", rule, got, want)
+		}
+	}
 }

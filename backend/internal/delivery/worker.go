@@ -29,6 +29,9 @@ type Queue interface {
 	// CancelStopped closes some waiting messages of stopped campaigns and
 	// returns how many. Zero means that nothing is left to do for now.
 	CancelStopped(ctx context.Context) (int, error)
+	// CountFinished saves the numbers of finished campaigns and returns for how
+	// many. It limits its own time.
+	CountFinished(ctx context.Context) (int, error)
 }
 
 type Provider interface {
@@ -78,6 +81,8 @@ const (
 	longestWait     = time.Second
 	recoverInterval = 10 * time.Second
 	cancelInterval  = time.Second
+	// countInterval may be long: until then the list counts itself.
+	countInterval = 10 * time.Second
 	// prepareInterval is short, because the first message of a campaign waits
 	// for it.
 	prepareInterval = 250 * time.Millisecond
@@ -123,6 +128,7 @@ func (w *Worker) Run(ctx context.Context) {
 	loops.Go(func() { w.prepareRegularly(ctx) })
 	loops.Go(func() { w.recoverRegularly(ctx) })
 	loops.Go(func() { w.cancelRegularly(ctx) })
+	loops.Go(func() { w.countRegularly(ctx) })
 	loops.Wait()
 }
 
@@ -357,6 +363,15 @@ func (w *Worker) cancelStopped(ctx context.Context) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, queueTimeout)
 	defer cancel()
 	return w.queue.CancelStopped(ctx)
+}
+
+func (w *Worker) countRegularly(ctx context.Context) {
+	for ctx.Err() == nil {
+		if _, err := w.queue.CountFinished(ctx); err != nil && ctx.Err() == nil {
+			w.logger.ErrorContext(ctx, "cannot count finished campaigns", "error", err)
+		}
+		sleep(ctx, countInterval)
+	}
 }
 
 // take reports false when ctx ended before every place was free.

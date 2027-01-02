@@ -52,6 +52,8 @@ func (fakeQueue) Recover(context.Context, bool) (int, error) { return 3, nil }
 
 func (fakeQueue) CancelStopped(context.Context) (int, error) { return 5, nil }
 
+func (fakeQueue) CountFinished(context.Context) (int, error) { return 0, nil }
+
 func TestQueueMetrics(t *testing.T) {
 	registry := prometheus.NewRegistry()
 	queue := NewQueue(registry, fakeQueue{})
