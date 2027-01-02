@@ -10,6 +10,17 @@ import (
 //go:embed segment_prompt.md
 var segmentPrompt string
 
+// rulePrompt explains a rule, and is also used to change one.
+//
+//go:embed rule_prompt.md
+var rulePrompt string
+
+//go:embed unsupported_prompt.md
+var unsupportedPrompt string
+
+//go:embed correction_prompt.md
+var correctionPrompt string
+
 type segmentInput struct {
 	Brief          string `json:"brief"`
 	RejectedAnswer string `json:"rejected_answer,omitempty"`
@@ -22,5 +33,5 @@ func (m *Model) ProposeSegment(ctx context.Context, request compose.SegmentReque
 		input.RejectedAnswer = request.Correction.RejectedAnswer
 		input.Problem = request.Correction.Problem
 	}
-	return m.askForJSON(ctx, segmentPrompt, input, segmentSchema(request.Vocabulary))
+	return m.askForJSON(ctx, segmentPrompt+rulePrompt+unsupportedPrompt+correctionPrompt, input, segmentSchema(request.Vocabulary))
 }

@@ -1,0 +1,46 @@
+/* With large text on a phone the columns do not fit, so the table is scrolled instead of the page. */
+table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 6px 0 6px var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+:is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+th {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+.new,
+.joined,
+.left {
+  font-weight: 600;
+}
+
+.joined {
+  color: var(--color-primary);
+}
+
+.left {
+  color: var(--color-danger-text);
+}
+
+@container (max-width: 26rem) {
+  th,
+  td {
+    padding-left: var(--space-2);
+  }
+}

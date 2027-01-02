@@ -1,8 +1,10 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -36,4 +38,16 @@ func (s *eventStream) send(event string, data any) error {
 		return fmt.Errorf("send event: %w", err)
 	}
 	return connection.Flush()
+}
+
+// reportError answers normally as long as no event was sent.
+func (s *eventStream) reportError(ctx context.Context, logger *slog.Logger, err error) {
+	if !s.started {
+		writeError(ctx, s.writer, logger, err)
+		return
+	}
+	status, body := describeError(err)
+	logFailure(ctx, logger, status, body, err)
+	// A failed write means that nobody is listening anymore.
+	_ = s.send("error", body)
 }

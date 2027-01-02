@@ -1,7 +1,12 @@
 import type { Problem } from './content.ts'
 
+/** A warning never stops a text, and neither does one that is newer than this page. */
+export function describeWarning(warning: Problem): string {
+  return describeProblem(warning, 'Göndermeden önce bu alanı gözden geçirin.')
+}
+
 /** Explains a problem or a warning. The codes come from the backend. */
-export function describeProblem({ code, value }: Problem): string {
+export function describeProblem({ code, value }: Problem, unknown = 'Bu metin gönderilemez.'): string {
   switch (code) {
     case 'empty':
       return 'Bu alan boş bırakılamaz.'
@@ -23,7 +28,9 @@ export function describeProblem({ code, value }: Problem): string {
       return `“${value}” müşteri bilgisi taşıyor. Linkin içinde değişken kullanılamaz.`
     case 'invented_link':
       return `Brief’te “${value}” geçmiyor. Sayfanın doğru olduğundan emin olun.`
+    case 'similar_to_a':
+      return `Konu A’nınkine çok benziyor (ortak kelimeler: %${value}). Test iki metnin farkını ölçemeyebilir.`
     default:
-      return 'Bu metin gönderilemez.'
+      return unknown
   }
 }

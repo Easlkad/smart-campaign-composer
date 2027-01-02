@@ -10,7 +10,7 @@ function text(name: string, more: Partial<TextState> = {}): TextState {
 }
 
 function plan(...states: TextState[]) {
-  const { texts, onlyNeeded } = planRewrite(states)
+  const { texts, onlyNeeded } = planRewrite(states, ['tr', 'en'])
   return [texts.map(({ language, variant }) => `${language}.${variant}`).join(' '), onlyNeeded]
 }
 
@@ -18,6 +18,11 @@ test('only what needs it is written again', () => {
   assert.deepEqual(plan(text('tr.a'), text('en.a')), ['tr.a en.a', false])
   assert.deepEqual(plan(text('tr.a'), text('en.a', { outdated: true })), ['en.a', true])
   assert.deepEqual(plan(text('tr.a'), text('en.a', { phase: 'empty' })), ['en.a', true])
+})
+
+test('a text that nobody would get is not written again', () => {
+  assert.deepEqual(plan(text('tr.a'), text('de.a', { outdated: true })), ['tr.a', false])
+  assert.deepEqual(plan(text('de.a'), text('de.b', { phase: 'empty' })), ['', false])
 })
 
 test('an edited text is never among them', () => {

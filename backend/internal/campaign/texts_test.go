@@ -35,7 +35,7 @@ func TestAMissingTextMustBeAccepted(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts}}}
-			_, err := NewService(store, fakeAudience{languages: tt.spoken}, nil).
+			_, err := NewService(store, fakeAudience{languages: tt.spoken}, nil, content.Languages{"tr", "en"}).
 				Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
 
 			var got []string
@@ -51,30 +51,38 @@ func TestAMissingTextMustBeAccepted(t *testing.T) {
 	}
 }
 
-func TestTextBMustExistInEveryLanguage(t *testing.T) {
+func TestTextBMustExistWhereItIsNeeded(t *testing.T) {
 	text := func(language string, variant content.Variant) Text {
 		return Text{Language: language, Variant: variant, Content: validContent}
 	}
 	tr, en, trB, enB := text("tr", content.A), text("en", content.A), text("tr", content.B), text("en", content.B)
+	both := []string{"tr", "en"}
 
 	tests := []struct {
 		name     string
+		spoken   []string
 		angle    content.Angle
 		texts    []Text
 		accepted []string
 		want     []string
 	}{
-		{"no test", "", []Text{tr, en}, nil, nil},
-		{"all texts are there", content.Urgency, []Text{tr, trB, en, enB}, nil, nil},
-		{"the English text B failed", content.Urgency, []Text{tr, trB, en}, nil, []string{"en"}},
-		{"accepting a fallback does not help", content.Urgency, []Text{tr, trB, en}, []string{"en"}, []string{"en"}},
-		{"every text B failed", content.Urgency, []Text{tr, en}, nil, []string{"tr", "en"}},
-		{"English gets both main texts", content.Urgency, []Text{tr, trB}, []string{"en"}, nil},
+		{"no test", both, "", []Text{tr, en}, nil, nil},
+		{"all texts are there", both, content.Urgency, []Text{tr, trB, en, enB}, nil, nil},
+		{"the English text B failed", both, content.Urgency, []Text{tr, trB, en}, nil, []string{"en"}},
+		{"accepting a fallback does not help", both, content.Urgency, []Text{tr, trB, en}, []string{"en"}, []string{"en"}},
+		{"every text B failed", both, content.Urgency, []Text{tr, en}, nil, []string{"tr", "en"}},
+		{"English gets both main texts", both, content.Urgency, []Text{tr, trB}, []string{"en"}, nil},
+		{"nobody speaks English anymore", []string{"tr"}, content.Urgency, []Text{tr, trB, en}, nil, nil},
+		// The fake audience always has a Turk who may not be contacted.
+		{"no Turk may be contacted", []string{"en"}, content.Urgency, []Text{tr, en, enB}, nil, nil},
+		{"German falls back to the main text", []string{"en", "de"}, content.Urgency, []Text{tr, en, enB}, nil, []string{"tr"}},
+		{"an unknown language falls back too", []string{"en", ""}, content.Urgency, []Text{tr, en, enB}, nil, []string{"tr"}},
+		{"an accepted fallback needs the main text B", []string{"en"}, content.Urgency, []Text{tr}, []string{"en"}, []string{"tr"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts, AngleB: tt.angle}}}
-			_, err := NewService(store, fakeAudience{languages: []string{"tr", "en"}}, nil).
+			_, err := NewService(store, fakeAudience{languages: tt.spoken}, nil, content.Languages{"tr", "en"}).
 				Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
 
 			var got []string
@@ -87,6 +95,29 @@ func TestTextBMustExistInEveryLanguage(t *testing.T) {
 				t.Errorf("got %q missing and %d changes, want %q", got, store.changes, tt.want)
 			}
 		})
+	}
+}
+
+func TestARequestNeedsTextBWhereItIsNeeded(t *testing.T) {
+	english := validTexts[0]
+	english.Language = "en"
+	turkishB := validTexts[0]
+	turkishB.Variant = content.B
+	for name, tt := range map[string]struct {
+		spoken []string
+		want   []string
+	}{
+		"somebody speaks English": {[]string{"tr", "en"}, []string{"en"}},
+		"nobody does":             {[]string{"tr", "de"}, nil},
+	} {
+		store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{
+			Texts: []Text{validTexts[0], turkishB, english}, AngleB: content.Urgency,
+		}}}
+		_, err := NewService(store, fakeAudience{languages: tt.spoken}, nil, content.Languages{"tr", "en"}).RequestApproval(t.Context(), "id", "someone", 1)
+		missing, _ := errors.AsType[*MissingVariantError](err)
+		if (missing == nil) != (tt.want == nil) || missing != nil && !slices.Equal(missing.Languages, tt.want) || missing == nil && err != nil {
+			t.Errorf("%s: got error %v, want %q missing", name, err, tt.want)
+		}
 	}
 }
 
@@ -108,7 +139,7 @@ func TestInvalidVariantsAreNotSaved(t *testing.T) {
 		"text B is not there": {Draft{Texts: []Text{a}, AngleB: content.Reminder}, true},
 	} {
 		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}}}
-		_, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", "", 1, KnownRequest{}, tt.draft)
+		_, err := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"}).Update(t.Context(), "id", "", 1, KnownRequest{}, tt.draft)
 		if tt.valid != (err == nil) || !tt.valid && !errors.Is(err, ErrInvalidContent) {
 			t.Errorf("%s: got error %v", name, err)
 		}
@@ -142,7 +173,7 @@ func TestATextForAnotherAudienceMustBeChecked(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: everyone, Texts: text(tt.saved)}}}
-			service := NewService(store, fakeAudience{}, nil)
+			service := NewService(store, fakeAudience{}, nil, content.Languages{"tr", "en"})
 			for _, edit := range tt.edits {
 				if _, err := service.Update(t.Context(), "id", "", 1, KnownRequest{}, edit); err != nil {
 					t.Fatalf("update: %v", err)

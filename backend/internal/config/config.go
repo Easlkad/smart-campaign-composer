@@ -14,6 +14,7 @@ const (
 	defaultHTTPAddr       = ":8080"
 	defaultAnthropicModel = "claude-haiku-5-5"
 	defaultLLMCalls       = 200
+	defaultLanguages      = "tr,en,de,fr,es,it"
 )
 
 var errMissing = errors.New("required environment variable is not set")
@@ -28,6 +29,8 @@ type API struct {
 	LLMCallsPerHour int
 	// TrustedSites are the only ones that messages may link to.
 	TrustedSites content.Sites
+	// Languages can be chosen for the messages of a campaign.
+	Languages content.Languages
 	// SecureCookies is only false where the browser has no HTTPS.
 	SecureCookies bool
 }
@@ -53,8 +56,9 @@ func LoadAPI(getenv func(string) string) (API, error) {
 	redisAddr, redisErr := required(getenv, "REDIS_ADDR")
 	llmCalls, llmCallsErr := positiveOr(getenv, "LLM_CALLS_PER_HOUR", defaultLLMCalls)
 	trustedSites, trustedErr := loadTrustedSites(getenv)
+	languages, languagesErr := loadLanguages(getenv)
 	secureCookies, secureErr := boolOr(getenv, "SECURE_COOKIES", true)
-	if err := errors.Join(databaseErr, redisErr, llmCallsErr, trustedErr, secureErr); err != nil {
+	if err := errors.Join(databaseErr, redisErr, llmCallsErr, trustedErr, languagesErr, secureErr); err != nil {
 		return API{}, err
 	}
 	return API{
@@ -64,6 +68,7 @@ func LoadAPI(getenv func(string) string) (API, error) {
 		LLM:             LoadLLM(getenv),
 		LLMCallsPerHour: llmCalls,
 		TrustedSites:    trustedSites,
+		Languages:       languages,
 		SecureCookies:   secureCookies,
 	}, nil
 }
@@ -79,6 +84,14 @@ func loadTrustedSites(getenv func(string) string) (content.Sites, error) {
 		return nil, fmt.Errorf("TRUSTED_SITES: %w", err)
 	}
 	return sites, nil
+}
+
+func loadLanguages(getenv func(string) string) (content.Languages, error) {
+	languages, err := content.ParseLanguages(valueOr(getenv("LANGUAGES"), defaultLanguages))
+	if err != nil {
+		return nil, fmt.Errorf("LANGUAGES: %w", err)
+	}
+	return languages, nil
 }
 
 // Worker holds the settings of the worker process.

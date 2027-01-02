@@ -3,6 +3,11 @@
   gap: var(--space-3);
 }
 
+/* Only locks its parts together. As a box it would hold back the sentence that stays in sight. */
+.group {
+  display: contents;
+}
+
 .missing {
   display: grid;
   justify-items: start;

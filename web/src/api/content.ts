@@ -1,5 +1,6 @@
+import type { StoredInstruction } from '../campaign/campaign.ts'
 import type { Content, ContentDraft, ContentProgress } from '../content/content.ts'
-import type { Angle } from '../content/variants.ts'
+import type { Angle, Variant } from '../content/variants.ts'
 import type { Rule } from '../segment/rule.ts'
 import { readEvents } from './events.ts'
 import { ApiError, post, postJSON } from './http.ts'
@@ -9,8 +10,13 @@ export interface TextTask {
   brief: string
   rule: Rule
   language: string
+  variant: Variant
   /** The language of the brief. Customers without a text of their own get it. */
   main_language: string
+  /** All languages of the campaign. They decide which customers the previews show. */
+  languages: string[]
+  /** All of them: the server picks those whose scope covers this language, variant and field. */
+  instructions: StoredInstruction[]
 }
 
 /** What makes text B of an A/B test different from text A in the same language. */
@@ -48,6 +54,6 @@ export async function composeContent(
 }
 
 /** Also compares the audience of the task to the one that the text was written for. */
-export function checkContent(task: TextTask, content: Content, writtenFor: Rule, signal: AbortSignal): Promise<ContentDraft> {
+export function checkContent(task: TextTask & { alternative?: Alternative }, content: Content, writtenFor: Rule, signal: AbortSignal): Promise<ContentDraft> {
   return postJSON('/content/check', { ...task, content, written_for: writtenFor }, signal)
 }

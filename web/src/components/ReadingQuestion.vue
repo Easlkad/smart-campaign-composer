@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { formatNumber } from '../format.ts'
-import { describeReading } from '../segment/describeReading.ts'
+import { describeLeftOut, describeReading } from '../segment/describeReading.ts'
 import type { Reading } from '../segment/rule.ts'
 
 defineProps<{
+  /** In the words of the marketer, who is the only one to know what was meant. */
+  brief: string
   readings: Reading[]
   /** The reading that the rule follows now. */
   current?: Reading
@@ -26,6 +28,10 @@ defineEmits<{ choose: [reading: Reading]; retry: [] }>()
   <p v-else-if="readings.length === 0" role="status">“Veya” için kişi sayıları hesaplanıyor…</p>
   <fieldset v-else class="notice question" :class="accepted ? 'notice-info' : 'notice-warning'">
     <legend>{{ readings.length > 1 ? 'Brief’teki “veya” hangisi?' : '“Veya” doğru anlaşılmış mı?' }}</legend>
+    <figure>
+      <figcaption>Brief’te yazan</figcaption>
+      <blockquote>{{ brief }}</blockquote>
+    </figure>
     <!-- After an error the browser would still show the choice that failed. -->
     <label v-for="(reading, index) in readings" :key="index + error">
       <input
@@ -37,7 +43,10 @@ defineEmits<{ choose: [reading: Reading]; retry: [] }>()
       />
       <span>
         {{ describeReading(reading.rule) }}
-        <strong>{{ formatNumber(reading.total) }} kişi</strong>
+        <span class="people">
+          <strong>{{ formatNumber(reading.total) }} kişi</strong>
+          <template v-if="describeLeftOut(reading, readings)">{{ ` · ${describeLeftOut(reading, readings)}` }}</template>
+        </span>
       </span>
     </label>
     <p class="hint">

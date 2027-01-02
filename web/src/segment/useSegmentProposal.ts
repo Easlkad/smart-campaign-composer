@@ -3,6 +3,7 @@ import { ref, shallowRef } from 'vue'
 import { errorMessage } from '../api/errorMessage.ts'
 import { composeSegment, countAudience, editSegment, type SegmentProposal } from '../api/segments.ts'
 import type { Draft, Origin } from '../campaign/campaign.ts'
+import { assignLanguages } from './languages.ts'
 import type { Rule } from './rule.ts'
 
 /** Holds the segment of the last brief and how its request is going. */
@@ -22,18 +23,29 @@ export function useSegmentProposal() {
   }
 
   /** Shows the segment of a saved campaign with its current audience. */
-  function restore({ brief: savedBrief, language, rule, unsupported }: Origin & Draft) {
-    return show(savedBrief, async () => ({ language, rule, unsupported, audience: await countAudience(rule, language) }))
+  function restore(saved: Origin & Draft) {
+    return show(saved.brief, () => propose(saved))
   }
 
   /** Shows another rule of the same campaign. The old one stays until the new audience is counted. */
-  async function replace({ language, rule, unsupported }: Origin & Draft) {
+  async function replace(saved: Origin & Draft) {
     try {
-      proposal.value = { language, rule, unsupported, audience: await countAudience(rule, language) }
+      proposal.value = await propose(saved)
       stopEditing()
     } catch (reason) {
       clearProposal()
       error.value = errorMessage(reason)
+    }
+  }
+
+  async function propose({ language, rule, unsupported, languages }: Origin & Draft): Promise<SegmentProposal> {
+    return { language, rule, unsupported, languages, audience: assignLanguages(await countAudience(rule, language), languages, language) }
+  }
+
+  function chooseLanguages(languages: string[]) {
+    if (proposal.value) {
+      const { audience, language } = proposal.value
+      proposal.value = { ...proposal.value, languages, audience: assignLanguages(audience, languages, language) }
     }
   }
 
@@ -71,7 +83,8 @@ export function useSegmentProposal() {
       if (proposal.value !== before) {
         return false // Another brief was sent in the meantime.
       }
-      proposal.value = edited
+      const { languages, language } = before
+      proposal.value = { ...edited, languages, audience: assignLanguages(edited.audience, languages, language) }
       stopEditing()
       return true
     } catch (reason) {
@@ -98,7 +111,7 @@ export function useSegmentProposal() {
   }
 
   return {
-    brief, proposal, loading, error, compose, restore, replace, clear,
+    brief, proposal, loading, error, compose, restore, replace, chooseLanguages, clear,
     editing, applying, editError, startEditing, stopEditing, applyRule,
   }
 }

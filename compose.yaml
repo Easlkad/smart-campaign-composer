@@ -6,6 +6,9 @@ x-database-env: &database-env
 services:
   postgres:
     image: postgres:18-alpine
+    # Parallel queries share memory here. Docker gives 64 MB, which ten people who
+    # count a large audience at the same time exceed. Unused memory is not taken.
+    shm_size: 1gb
     environment:
       POSTGRES_USER: campaign
       POSTGRES_PASSWORD: campaign
@@ -54,6 +57,7 @@ services:
       LLM_CALLS_PER_HOUR: ${LLM_CALLS_PER_HOUR:-}
       # Without a colon, an empty value stays empty and forbids every link.
       TRUSTED_SITES: ${TRUSTED_SITES-magaza.example}
+      LANGUAGES: ${LANGUAGES:-}
       # There is no HTTPS on localhost.
       SECURE_COOKIES: ${SECURE_COOKIES:-false}
     ports:
@@ -220,9 +224,13 @@ services:
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      DATABASE_URL: postgres://test:test@postgres-eval:5432/test?sslmode=disable
+    depends_on:
+      postgres-eval:
+        condition: service_healthy
 
   # Separate from the application database, so tests can never touch its data.
-  postgres-test:
+  postgres-test: &disposable-postgres
     profiles: [test]
     image: postgres:18-alpine
     environment:
@@ -236,6 +244,11 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+
+  # Of its own, because the tests remove theirs when they are done.
+  postgres-eval:
+    <<: *disposable-postgres
+    profiles: [eval]
 
   redis-test:
     profiles: [test]

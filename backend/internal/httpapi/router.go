@@ -27,15 +27,17 @@ type Dependencies struct {
 	Vocabulary compose.VocabularySource
 	Content    ContentComposer
 	Campaigns  CampaignService
+	Editor     CampaignEditor
 	Progress   ProgressReader
 	// Stopping is closed when the process is about to end.
 	Stopping <-chan struct{}
 	// LLMName tells users whether answers come from a real model or the mock.
 	LLMName string
 	// Sites are shown to marketers, who may link only to them.
-	Sites   content.Sites
-	Metrics *prometheus.Registry
-	Logger  *slog.Logger
+	Sites     content.Sites
+	Languages content.Languages
+	Metrics   *prometheus.Registry
+	Logger    *slog.Logger
 }
 
 // NewRouter wires every endpoint of the api process.
@@ -53,6 +55,7 @@ func listRoutes(deps Dependencies) []route {
 	segments := segmentHandler{composer: deps.Segments, audience: deps.Audience, vocabulary: deps.Vocabulary, logger: deps.Logger}
 	texts := contentHandler{composer: deps.Content, campaigns: deps.Campaigns, logger: deps.Logger}
 	campaigns := campaignHandler{service: deps.Campaigns, logger: deps.Logger}
+	edits := editHandler{editor: deps.Editor, logger: deps.Logger}
 	progress := progressHandler{reader: deps.Progress, stopping: deps.Stopping, logger: deps.Logger}
 
 	return []route{
@@ -62,7 +65,7 @@ func listRoutes(deps Dependencies) []route {
 		{"POST /session", everybody, sessions.signIn},
 		{"GET /session", unattended, sessions.show},
 		{"DELETE /session", everybody, sessions.signOut},
-		{"GET /info", signedIn, handleInfo(deps.LLMName, deps.Sites)},
+		{"GET /info", signedIn, handleInfo(deps.LLMName, deps.Sites, deps.Languages)},
 		{"POST /segments/compose", signedIn, segments.compose},
 		{"POST /segments/audience", signedIn, segments.countAudience},
 		{"POST /segments/edit", signedIn, segments.edit},
@@ -79,6 +82,8 @@ func listRoutes(deps Dependencies) []route {
 		{"GET /campaigns/{id}/history", signedIn, campaigns.history},
 		{"GET /campaigns/{id}/revisions/{version}", signedIn, campaigns.revision},
 		{"POST /campaigns/{id}/restore", signedIn, campaigns.restore},
+		{"POST /campaigns/{id}/edits", signedIn, edits.propose},
+		{"POST /campaigns/{id}/edits/accept", signedIn, campaigns.acceptProposal},
 		{"POST /campaigns/{id}/request-approval", signedIn, campaigns.requestApproval},
 		{"POST /campaigns/{id}/approve", approvers, campaigns.approve},
 		{"POST /campaigns/{id}/stop", signedIn, campaigns.stop},
@@ -92,10 +97,12 @@ type info struct {
 	Examples []examples.Brief `json:"examples"`
 	// TrustedSites is empty when messages may not contain links.
 	TrustedSites []string `json:"trusted_sites"`
+	// Languages are offered for the messages.
+	Languages content.Languages `json:"languages"`
 }
 
-func handleInfo(llmName string, sites content.Sites) http.HandlerFunc {
+func handleInfo(llmName string, sites content.Sites, languages content.Languages) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, info{LLM: llmName, Examples: examples.Briefs, TrustedSites: append([]string{}, sites...)})
+		writeJSON(w, http.StatusOK, info{LLM: llmName, Examples: examples.Briefs, TrustedSites: append([]string{}, sites...), Languages: languages})
 	}
 }

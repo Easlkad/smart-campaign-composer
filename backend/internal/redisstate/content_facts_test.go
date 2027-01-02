@@ -33,6 +33,11 @@ func (c *fakeCustomers) SampleRecipients(_ context.Context, rule segment.Rule, r
 	return []content.Recipient{{FirstName: "Can", LastName: readers.Language, City: rule.Conditions[0].(segment.City).Cities[0]}}, c.err
 }
 
+func (c *fakeCustomers) HasReaders(_ context.Context, _ segment.Rule, readers content.Readers) (bool, error) {
+	c.calls++
+	return readers.Language != "fr", c.err
+}
+
 func livingIn(city string) segment.Rule {
 	return segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{city}}}}
 }
@@ -63,6 +68,11 @@ func TestContentFactsAreLoadedOnce(t *testing.T) {
 			}
 		}
 	}
+	inFrenchToo := content.Readers{Language: "tr", MainLanguage: "tr", Languages: []string{"tr", "fr"}}
+	if _, err := facts.SampleRecipients(t.Context(), livingIn("Ankara"), inFrenchToo, 3); err != nil || source.calls != 8 {
+		t.Errorf("other languages have other readers: got %d calls, error %v", source.calls, err)
+	}
+	source.calls--
 	if source.calls != 7 {
 		t.Errorf("asked the database %d times, want once for the vocabulary and three times for each rule", source.calls)
 	}
@@ -140,5 +150,21 @@ func TestFactsReadDuringAChangeAreNotKept(t *testing.T) {
 		if got, err := facts.Vocabulary(t.Context()); err != nil || got.Cities[0] != want {
 			t.Errorf("got %v, error %v, want %s", got.Cities, err, want)
 		}
+	}
+}
+
+func TestReadersAreRememberedForEachLanguage(t *testing.T) {
+	source := &fakeCustomers{}
+	facts := newFacts(newTestClient(t), source)
+	for range 2 {
+		for language, want := range map[string]bool{"tr": true, "fr": false} {
+			got, err := facts.HasReaders(t.Context(), livingIn("Ankara"), content.Readers{Language: language, MainLanguage: "tr", Languages: []string{"tr", "fr"}})
+			if err != nil || got != want {
+				t.Errorf("%s: got %t, error %v", language, got, err)
+			}
+		}
+	}
+	if source.calls != 2 {
+		t.Errorf("asked the database %d times, want twice", source.calls)
 	}
 }

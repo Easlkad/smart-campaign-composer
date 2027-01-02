@@ -24,6 +24,10 @@ func (s twoAudiences) LongestValues(_ context.Context, rule segment.Rule) (conte
 	return content.Recipient{FirstName: "Derya"}, nil
 }
 
+func (twoAudiences) HasReaders(context.Context, segment.Rule, content.Readers) (bool, error) {
+	return true, nil
+}
+
 func (twoAudiences) SampleRecipients(context.Context, segment.Rule, content.Readers, int) ([]content.Recipient, error) {
 	return []content.Recipient{{FirstName: "Derya"}}, nil
 }
@@ -50,7 +54,7 @@ func TestOnlyTheAudienceCanMakeATextTooLong(t *testing.T) {
 			task := taskFor("brief")
 			task.Rule = tt.rule
 			written := content.Content{SMS: tt.sms, EmailSubject: "Konu", EmailBody: "Metin"}
-			draft, err := NewContentComposer(&writingModel{}, twoAudiences{asked: &asked}, nil).Check(t.Context(), task, written)
+			draft, err := NewContentComposer(&writingModel{}, twoAudiences{asked: &asked}, nil, content.Languages{"tr", "en"}).Check(t.Context(), task, written)
 			if err != nil {
 				t.Fatal(err)
 			}

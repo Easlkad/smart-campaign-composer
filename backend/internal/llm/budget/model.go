@@ -12,6 +12,8 @@ import (
 type Model interface {
 	compose.SegmentModel
 	compose.ContentModel
+	compose.EditModel
+	compose.RewriteModel
 }
 
 // Counter is shared by every api process.
@@ -45,6 +47,20 @@ func (l *Limited) WriteContent(ctx context.Context, request compose.ContentReque
 		return err
 	}
 	return l.model.WriteContent(ctx, request, onPiece)
+}
+
+func (l *Limited) PlanEdit(ctx context.Context, request compose.EditRequest) ([]byte, error) {
+	if err := l.spend(ctx); err != nil {
+		return nil, err
+	}
+	return l.model.PlanEdit(ctx, request)
+}
+
+func (l *Limited) RewriteText(ctx context.Context, request compose.RewriteRequest, onPiece func(string) error) error {
+	if err := l.spend(ctx); err != nil {
+		return err
+	}
+	return l.model.RewriteText(ctx, request, onPiece)
 }
 
 // spend refuses the call when it cannot be counted: spending without a limit

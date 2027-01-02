@@ -37,11 +37,12 @@ export interface TextState {
 export type TextDraft = ReturnType<typeof createTextDraft>
 
 /** What all texts of a campaign have in common. */
-export type SharedTask = Omit<TextTask, 'language'>
+export type SharedTask = Omit<TextTask, 'language' | 'variant'>
 
-export function createTextDraft(language: string, variant: Variant, shared: SharedTask) {
+/** Text B is written and checked against the text A of that moment. Text A has nothing to differ from. */
+export function createTextDraft(language: string, variant: Variant, shared: SharedTask, findOriginal: () => Alternative | undefined) {
   const state: TextState = reactive({ language, variant, writtenFor: shared.rule, ...emptyState() })
-  let task: TextTask = { ...shared, language }
+  let task: TextTask = { ...shared, language, variant }
   // Only the newest request may change the state.
   let request = new AbortController()
   let checkTimer: ReturnType<typeof setTimeout> | undefined
@@ -57,16 +58,13 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
     request.abort()
   }
 
-  /**
-   * Returns whether there is a new text. If not, the one of before stays.
-   * Text B needs to know what it is the alternative to.
-   */
-  async function write(campaignId?: string, alternative?: Alternative): Promise<boolean> {
+  /** Returns whether there is a new text. If not, the one of before stays. */
+  async function write(campaignId?: string): Promise<boolean> {
     const before = state.phase === 'editing' ? { ...state } : emptyState()
     const signal = startRequest()
     Object.assign(state, emptyState(), { phase: 'writing' })
     try {
-      const draft = await composeContent({ ...task, alternative, campaign_id: campaignId }, (progress) => {
+      const draft = await composeContent({ ...task, alternative: findOriginal(), campaign_id: campaignId }, (progress) => {
         if (!signal.aborted) {
           addProgress(progress)
         }
@@ -106,14 +104,21 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
   function edit(field: FieldName, text: string) {
     state.content[field] = text
     state.edited = true
-    state.review = undefined
-    const signal = startRequest()
-    checkTimer = setTimeout(() => check(signal), checkDelayMs)
+    checkSoon()
   }
 
-  /** Keeps the content for an edited rule and checks it with its customers. */
-  async function changeRule(rule: Rule): Promise<void> {
-    task = { ...task, rule }
+  /** Waits for the next key before it asks for a review. */
+  function checkSoon() {
+    if (state.phase === 'editing') {
+      state.review = undefined
+      const signal = startRequest()
+      checkTimer = setTimeout(() => check(signal), checkDelayMs)
+    }
+  }
+
+  /** Keeps the content for an edited campaign and checks it with its customers. */
+  async function changeTask(changed: Partial<SharedTask>): Promise<void> {
+    task = { ...task, ...changed }
     if (state.phase === 'editing') {
       state.review = undefined
       await check(startRequest())
@@ -137,12 +142,13 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
   /** What this text B has to differ from is a new text now. */
   function askForRecheck() {
     state.recheck = true
+    checkSoon()
   }
 
   async function check(signal: AbortSignal) {
     state.error = ''
     try {
-      const draft = await checkContent(task, state.content, state.writtenFor, signal)
+      const draft = await checkContent({ ...task, alternative: findOriginal() }, state.content, state.writtenFor, signal)
       if (!signal.aborted) {
         showReview(draft)
       }
@@ -160,7 +166,7 @@ export function createTextDraft(language: string, variant: Variant, shared: Shar
     state.outdated = draft.outdated
   }
 
-  return { state, write, restore, edit, changeRule, checkAgain, confirm, askForRecheck, stop }
+  return { state, write, restore, edit, checkSoon, changeTask, checkAgain, confirm, askForRecheck, stop }
 }
 
 /** Whether the marketer has to read a text again before the approval. */

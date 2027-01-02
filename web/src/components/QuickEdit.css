@@ -1,0 +1,50 @@
+.quick,
+.idle {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* It takes the focus only to keep the place on the page, there is nothing to press. */
+.quick:focus-visible {
+  outline: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+
+.target,
+.row button {
+  font-size: var(--text-small);
+}
+
+.target {
+  color: var(--color-text-muted);
+}
+
+strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.row button {
+  min-height: 2.75rem;
+  padding: 0;
+  background: none;
+  color: var(--color-primary);
+}
+
+.row button:hover:not(:disabled) {
+  background: none;
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+.open {
+  padding: var(--space-3) 0 var(--space-3) var(--space-3);
+  border-left: 3px solid var(--color-primary);
+}

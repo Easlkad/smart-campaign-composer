@@ -74,6 +74,11 @@ func (f fakeCampaigns) Restore(_ context.Context, id string, by account.UserID, 
 	return campaign.Campaign{ID: id, CreatedBy: &campaign.Person{Username: string(by)}, Version: restoration.Version + 1, Origin: campaign.Origin{Brief: brief}}, f.err
 }
 
+func (f fakeCampaigns) AcceptProposal(_ context.Context, id string, by account.UserID, proposalID string, known campaign.KnownRequest) (campaign.Campaign, error) {
+	brief := fmt.Sprintf("%s, known %t", proposalID, known.At != nil)
+	return campaign.Campaign{ID: id, CreatedBy: &campaign.Person{Username: string(by)}, Origin: campaign.Origin{Brief: brief}}, f.err
+}
+
 func (f fakeCampaigns) History(_ context.Context, _ string, request campaign.HistoryRequest) (campaign.History, error) {
 	return campaign.History{Events: []campaign.Event{{Number: request.Before, Kind: campaign.EventKind(fmt.Sprint(request.EverySave))}}, Before: 16}, f.err
 }
@@ -132,6 +137,8 @@ func TestCampaignEndpoints(t *testing.T) {
 		{"GET", "/campaigns/creators", ``, http.StatusOK, `{"creators":[{"username":"ada","name":"Ada"}]}`},
 		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
+		{"PUT", "/campaigns/7", `{"version":2,"languages":["tr","fr"],` + draft + `}`, http.StatusOK, `"languages":["tr","fr"]`},
+		{"POST", "/campaigns", `{"brief":"x","unsupported":[],"languages":["tr"],` + draft + `}`, http.StatusCreated, `"languages":["tr"]`},
 		{"PUT", "/campaigns/7", `{"version":1,` + draft + `}`, http.StatusConflict, "approval_request_changed"},
 		{"PUT", "/campaigns/7", `{"version":1,"approval_requested_at":"2027-01-02T10:00:00.123456Z",` + draft + `}`, http.StatusOK, `"version":2`},
 		{"POST", "/campaigns/7/approve", `{"version":2}`, http.StatusOK, `"gaps_accepted":false`},

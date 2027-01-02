@@ -15,12 +15,14 @@ function describe(event: Partial<HistoryEvent>, testing = false): string {
 }
 
 function describeEdit(changes: Partial<Changes> | null, testing = false): string {
-  return describeEvent({ ...base, kind: 'edited', changes: changes && { rule: false, angle_b: false, texts: [], ...changes } }, testing).text
+  return describeEvent({ ...base, kind: 'edited', changes: changes && { rule: false, angle_b: false, languages: false, texts: [], ...changes } }, testing).text
 }
 
 test('an edit says what it has changed', () => {
   assert.equal(describeEdit({ rule: true, texts: [{ language: 'tr', variant: 'a', change: 'edited' }, { language: 'en', variant: 'a', change: 'added' }] }), 'hedef kitleyi ve Türkçe metni değiştirdi, İngilizce metni ekledi')
   assert.equal(describeEdit({ texts: [{ language: 'tr', variant: 'a', change: 'checked' }] }), 'Türkçe metni yeniden değerlendirdi')
+  assert.equal(describeEdit({ languages: true, texts: [{ language: 'de', variant: 'a', change: 'removed' }] }), 'mesaj dillerini değiştirdi, Almanca metni kaldırdı')
+  assert.equal(describeEdit({ instructions: true }), 'saklanan talimatları değiştirdi')
   assert.equal(describeEdit({}), 'değişiklik yapıp geri aldı')
   assert.equal(describeEdit(null), 'kampanyayı değiştirdi')
 })
@@ -29,6 +31,12 @@ test('the texts have letters only when there are two', () => {
   assert.equal(describeEdit({ texts: [{ language: 'tr', variant: 'a', change: 'edited' }] }, true), 'Türkçe A metnini değiştirdi')
   // The test may be over by now.
   assert.equal(describeEdit({ angle_b: true, texts: [{ language: 'tr', variant: 'b', change: 'removed' }] }), 'B metninin yaklaşımını değiştirdi, Türkçe B metnini kaldırdı')
+})
+
+test('an instruction is quoted with what could not be done', () => {
+  const changes: Changes = { rule: true, angle_b: false, languages: false, instructions: true, texts: [] }
+  const details = { instruction: 'İzmir’i ekle, yarın gönder', unfulfilled: ['yarın gönder'] }
+  assert.equal(describe({ kind: 'instructed', changes, details }), 'Ayşe|talimatla hedef kitleyi değiştirdi|Sürüm 15 · Talimat: “İzmir’i ekle, yarın gönder” · Yapılamayan: “yarın gönder”')
 })
 
 test('a group names its versions', () => {

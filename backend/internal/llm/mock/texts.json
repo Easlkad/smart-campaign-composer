@@ -1,0 +1,50 @@
+{
+  "tr": {
+    "discount": "%PERCENT indirim", "offer": "sana özel fırsatlar", "greeting": "Merhaba", "ending": "Sevgiler",
+    "first": {"subject": "{{first_name}}, OFFER seni bekliyor", "thought": "Seni yeniden aramızda görmek isteriz: OFFER seni bekliyor."},
+    "benefit": {"subject": "Alışverişin daha avantajlı: OFFER", "thought": "Alışverişin şimdi daha avantajlı: OFFER senin."},
+    "curiosity": {"subject": "{{first_name}}, bunu gördün mü?", "thought": "Senin için ne hazırladık dersin? Cevap: OFFER."},
+    "urgency": {"subject": "Erteleme: OFFER hazır", "thought": "Bu işi sonraya bırakma: OFFER hazır, hemen kullan."},
+    "reminder": {"subject": "Küçük bir hatırlatma: OFFER", "thought": "Aklından çıkmış olabilir, hatırlatalım: OFFER duruyor."}
+  },
+  "en": {
+    "discount": "PERCENT% off", "offer": "a special offer", "greeting": "Hi", "ending": "Best wishes",
+    "first": {"subject": "{{first_name}}, OFFER is waiting for you", "thought": "We would love to see you again: OFFER is waiting for you."},
+    "benefit": {"subject": "Get more for your money: OFFER", "thought": "You get more for your money: OFFER is yours."},
+    "curiosity": {"subject": "{{first_name}}, have you seen this?", "thought": "Can you guess what we have for you? The answer: OFFER."},
+    "urgency": {"subject": "Do not put it off: OFFER is ready", "thought": "Do not leave it for later: OFFER is ready, use it now."},
+    "reminder": {"subject": "A small reminder: OFFER", "thought": "It may have slipped your mind, so here is a reminder: OFFER is still there."}
+  },
+  "de": {
+    "discount": "PERCENT% Rabatt", "offer": "ein besonderes Angebot", "greeting": "Hallo", "ending": "Viele Grüße",
+    "first": {"subject": "{{first_name}}, auf dich wartet OFFER", "thought": "Wir würden uns freuen, dich wiederzusehen: Auf dich wartet OFFER."},
+    "benefit": {"subject": "Mehr für dein Geld: OFFER", "thought": "Jetzt bekommst du mehr für dein Geld: OFFER für dich."},
+    "curiosity": {"subject": "{{first_name}}, schon gesehen?", "thought": "Rate mal, was wir für dich haben. Die Antwort: OFFER."},
+    "urgency": {"subject": "Nicht aufschieben: OFFER", "thought": "Schieb es nicht auf und nutze es gleich: OFFER für dich."},
+    "reminder": {"subject": "Eine kleine Erinnerung: OFFER", "thought": "Vielleicht hast du es vergessen, hier eine Erinnerung: OFFER für dich."}
+  },
+  "fr": {
+    "discount": "PERCENT% de réduction", "offer": "une offre spéciale", "greeting": "Bonjour", "ending": "À bientôt",
+    "first": {"subject": "{{first_name}}, pour vous : OFFER", "thought": "Nous serions ravis de vous revoir. Pour vous : OFFER."},
+    "benefit": {"subject": "Vos achats, plus avantageux : OFFER", "thought": "Vos achats sont plus avantageux maintenant : OFFER pour vous."},
+    "curiosity": {"subject": "{{first_name}}, avez-vous vu ceci ?", "thought": "Devinez ce que nous avons pour vous. La réponse : OFFER."},
+    "urgency": {"subject": "Ne tardez pas : OFFER", "thought": "Ne remettez pas vos achats à plus tard : OFFER pour vous."},
+    "reminder": {"subject": "Un petit rappel : OFFER", "thought": "Vous avez peut-être oublié, voici un rappel : OFFER pour vous."}
+  },
+  "es": {
+    "discount": "PERCENT% de descuento", "offer": "una oferta especial", "greeting": "Hola", "ending": "Un saludo",
+    "first": {"subject": "{{first_name}}, te espera OFFER", "thought": "Nos encantaría volver a verte: te espera OFFER."},
+    "benefit": {"subject": "Más por tu dinero: OFFER", "thought": "Ahora consigues más por tu dinero: OFFER para ti."},
+    "curiosity": {"subject": "{{first_name}}, ¿has visto esto?", "thought": "¿Adivinas qué tenemos para ti? La respuesta: OFFER."},
+    "urgency": {"subject": "No lo dejes pasar: OFFER", "thought": "No lo dejes para más tarde: OFFER para ti, úsalo ya."},
+    "reminder": {"subject": "Un pequeño recordatorio: OFFER", "thought": "Quizá se te ha olvidado, te lo recordamos: OFFER para ti."}
+  },
+  "it": {
+    "discount": "PERCENT% di sconto", "offer": "un'offerta speciale", "greeting": "Ciao", "ending": "A presto",
+    "first": {"subject": "{{first_name}}, ti aspetta OFFER", "thought": "Ci piacerebbe rivederti: ti aspetta OFFER."},
+    "benefit": {"subject": "Di più per i tuoi acquisti: OFFER", "thought": "I tuoi acquisti ora convengono di più: OFFER per te."},
+    "curiosity": {"subject": "{{first_name}}, hai visto?", "thought": "Indovina che cosa abbiamo per te. La risposta: OFFER."},
+    "urgency": {"subject": "Non rimandare: OFFER", "thought": "Non rimandare a più tardi: OFFER per te, usalo subito."},
+    "reminder": {"subject": "Un piccolo promemoria: OFFER", "thought": "Forse ti è sfuggito, te lo ricordiamo: OFFER per te."}
+  }
+}

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 import type { FieldName, FieldSize, Problem } from '../content/content.ts'
-import { describeProblem } from '../content/describeProblem.ts'
+import { describeProblem, describeWarning } from '../content/describeProblem.ts'
 import { formatNumber } from '../format.ts'
 import { noticeId } from '../notices/noticeId.ts'
 import ClosableNotice from './ClosableNotice.vue'
@@ -59,7 +59,7 @@ function onInput(event: Event) {
         :key="warning.code + warning.value"
         tone="attention"
       >
-        {{ describeProblem(warning) }}
+        {{ describeWarning(warning) }}
       </ClosableNotice>
       <slot />
     </div>

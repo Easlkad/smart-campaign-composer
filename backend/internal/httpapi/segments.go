@@ -19,7 +19,7 @@ type SegmentComposer interface {
 }
 
 type AudienceCounter interface {
-	Count(ctx context.Context, rule segment.Rule, mainLanguage string) (segment.Audience, error)
+	Count(ctx context.Context, rule segment.Rule, mainLanguage string, chosen []string) (segment.Audience, error)
 	Readings(ctx context.Context, rule segment.Rule) ([]segment.Reading, error)
 }
 
@@ -36,12 +36,16 @@ type composeSegmentRequest struct {
 
 type segmentResponse struct {
 	compose.SegmentProposal
-	Audience segment.Audience `json:"audience"`
+	// Languages is a suggestion for a new campaign, and missing after an edit.
+	Languages []string         `json:"languages,omitempty"`
+	Audience  segment.Audience `json:"audience"`
 }
 
 type editSegmentRequest struct {
 	Rule     *segment.Rule `json:"rule"`
 	Language string        `json:"language"`
+	// Languages are missing when nobody has chosen them yet.
+	Languages []string `json:"languages"`
 	// Unsupported are the gaps of the rule before the edit.
 	Unsupported []segment.Gap `json:"unsupported"`
 }
@@ -55,8 +59,9 @@ type readingsResponse struct {
 }
 
 type countAudienceRequest struct {
-	Rule     *segment.Rule `json:"rule"`
-	Language string        `json:"language"`
+	Rule      *segment.Rule `json:"rule"`
+	Language  string        `json:"language"`
+	Languages []string      `json:"languages"`
 }
 
 func (h segmentHandler) compose(w http.ResponseWriter, r *http.Request) {
@@ -73,12 +78,14 @@ func (h segmentHandler) compose(w http.ResponseWriter, r *http.Request) {
 		writeError(ctx, w, h.logger, err)
 		return
 	}
-	audience, err := h.audience.Count(ctx, proposal.Rule, proposal.Language)
+	audience, err := h.audience.Count(ctx, proposal.Rule, proposal.Language, nil)
 	if err != nil {
 		writeError(ctx, w, h.logger, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, segmentResponse{SegmentProposal: proposal, Audience: audience})
+	writeJSON(w, http.StatusOK, segmentResponse{
+		SegmentProposal: proposal, Languages: audience.SuggestLanguages(proposal.Language), Audience: audience,
+	})
 }
 
 // edit answers like compose, for a rule that the marketer has edited.
@@ -92,7 +99,7 @@ func (h segmentHandler) edit(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, errors.New("rule and unsupported are required"))
 		return
 	}
-	audience, err := h.audience.Count(r.Context(), *request.Rule, request.Language)
+	audience, err := h.audience.Count(r.Context(), *request.Rule, request.Language, request.Languages)
 	if err != nil {
 		writeError(r.Context(), w, h.logger, err)
 		return
@@ -123,7 +130,7 @@ func (h segmentHandler) countAudience(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, errors.New("rule is required"))
 		return
 	}
-	audience, err := h.audience.Count(r.Context(), *request.Rule, request.Language)
+	audience, err := h.audience.Count(r.Context(), *request.Rule, request.Language, request.Languages)
 	if err != nil {
 		writeError(r.Context(), w, h.logger, err)
 		return

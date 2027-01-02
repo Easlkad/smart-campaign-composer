@@ -88,6 +88,8 @@ export interface LanguageAudience {
   language: string
   /** The language that they should be written to in. */
   text_language: string
+  /** Whether a campaign can be written in it. */
+  available: boolean
   total: number
   sms: number
   email: number

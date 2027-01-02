@@ -2,11 +2,10 @@ package eval
 
 import (
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
-	"strings"
-	"unicode"
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
@@ -96,39 +95,21 @@ func (c ContentCase) judge(draft compose.ContentDraft, err error) []string {
 	return append(faults, c.checkLanguage(draft.Content)...)
 }
 
-// maxSharedWords still lets both texts state the same facts.
-const maxSharedWords = 0.5
-
 // checkDifference finds texts that only repeat the original. Whether a text
-// really has its angle is left to people.
+// really has its angle is left to people. The draft already warns about the
+// subject.
 func (c ContentCase) checkDifference(written content.Content) []string {
 	var faults []string
 	originals := c.Original.Fields()
 	for i, field := range written.Fields() {
-		if shared := shareOfCommonWords(originals[i].Text, field.Text); shared > maxSharedWords {
+		if field.Name == "email_subject" {
+			continue
+		}
+		if shared := content.SharedWords(originals[i].Text, field.Text); shared > content.MaxSharedWords {
 			faults = append(faults, fmt.Sprintf("%s shares %.0f%% of its words with the original", field.Name, shared*100))
 		}
 	}
 	return faults
-}
-
-// shareOfCommonWords divides the words that both texts have by all their words.
-func shareOfCommonWords(a, b string) float64 {
-	inA, all, common := map[string]bool{}, map[string]bool{}, map[string]bool{}
-	for _, word := range splitWords(a) {
-		inA[word], all[word] = true, true
-	}
-	for _, word := range splitWords(b) {
-		all[word] = true
-		if inA[word] {
-			common[word] = true
-		}
-	}
-	return float64(len(common)) / float64(max(len(all), 1))
-}
-
-func splitWords(text string) []string {
-	return strings.FieldsFunc(strings.ToLowerSpecial(unicode.TurkishCase, text), func(r rune) bool { return !unicode.IsLetter(r) })
 }
 
 // checkLanguage looks at the channels separately: one of them alone can be
@@ -146,19 +127,27 @@ func (c ContentCase) checkLanguage(written content.Content) []string {
 	return faults
 }
 
-// commonWords are frequent in one of the languages and rare in the others.
-// Spanish "de" and "en" are left out, because Turkish uses them too.
-var commonWords = map[string][]string{
-	"tr": {"ve", "bir", "için", "seni", "sizi", "senin", "sizin", "yeni", "bu", "ile", "indirim", "hemen", "şimdi", "kargo", "sezon"},
-	"en": {"the", "and", "your", "you", "our", "is", "are", "for", "new", "with", "now", "to", "it"},
-	"de": {"der", "die", "das", "und", "dein", "deinen", "deinem", "ihr", "ihren", "ihrem", "auf", "noch", "sie", "mit", "jetzt", "warenkorb", "rabatt"},
-	"es": {"el", "la", "las", "los", "un", "para", "con", "tu", "rebajas", "verano"},
+// commonWords are frequent in one of the languages and rare in the others. Words
+// that two of them share, such as "de", are left out. They are data, so that the
+// eval can measure a new language without a change of the code.
+//
+//go:embed common_words.json
+var encodedWords []byte
+
+var commonWords = mustLoadWords()
+
+func mustLoadWords() map[string][]string {
+	var words map[string][]string
+	if err := json.Unmarshal(encodedWords, &words); err != nil {
+		panic(err)
+	}
+	return words
 }
 
 // detectLanguage counts common words. That is crude, but enough to tell
-// these four languages apart. A tie means that it does not know.
+// these languages apart. A tie means that it does not know.
 func detectLanguage(text string) string {
-	words := splitWords(text)
+	words := content.Words(text)
 	best, bestCount := "unknown", 0
 	for language, common := range commonWords {
 		count := 0

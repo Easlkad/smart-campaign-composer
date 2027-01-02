@@ -281,7 +281,7 @@ Yoklama izni provider'a ulaşmadan biterse (hazır mesaj yok, metin sınırı a�
 **Hatalar ayrılır:** "Yanlış ama uyardı" ile "sessizce yanlış" aynı şey değildir. İkincisinde pazarlamacı yanlış kitleyi fark etmeyebilir.
 
 **Alternatifler:**
-- Seçilen müşterileri karşılaştırmak: farklı yazılmış ama eşdeğer kuralları kabul ederdi, ama yanlış bir kural tesadüfen aynı kişileri seçebilir.
+- Seçilen müşterileri karşılaştırmak: farklı yazılmış ama eşdeğer kuralları kabul ederdi, ama yanlış bir kural tesadüfen aynı kişileri seçebilir. Sonradan ikinci bir ölçü olarak eklendi, bkz. #57.
 - Başka bir modele puanlatmak: esnektir, ama puanın kendisi de yanılabilir ve ek maliyet getirir.
 
 **Bedeli:** Doğru cevaplar elle bakım ister. İçeriğin etkileyiciliği ölçülmez.
@@ -493,7 +493,9 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 
 **B, A'yı görerek yazılır:** Claude'a aynı dildeki A metni de verilir ve ondan kopyalamaması istenir. B'nin kuralları ayrı bir prompt dosyasındadır; test yoksa istek hiç değişmez.
 
-**Eksik B onayı engeller:** Hata `422 missing_variant` olur. Ya eksik metin yazdırılır ya da B bütün dillerden kaldırılır. Dil yedeğinden farklı olarak burada kabul seçeneği yoktur: bir dilde herkes A alsaydı metinler değil diller karşılaştırılırdı.
+**B'nin konusu A'ya çok benziyorsa** (kelimelerin yarısından fazlası ortaksa) engellemeyen bir uyarı çıkar, Claude'a kendiliğinden yeniden sorulmaz. Son prompt'la yazılan 102 B metninin 2'sinde görüldü; ikinci deneme her seferinde ek çağrı, prompt'u sıkılaştırmak ise ücretli ölçüm demekti. SMS ve gövdede bu sınır aşılmadı. Kural eval ile aynı yerdedir (`content.SharedWords`).
+
+**Eksik B onayı engeller:** Hata `422 missing_variant` olur. Yalnızca birinin mesaj alacağı diller sayılır; ana dilin yedek olarak kullanıldığı durum da buna dahildir. Önceden A metni olan her dilde isteniyordu: kural değişip bir dilin okuru kalmayınca B yazdırılamıyor ama onay onu bekliyordu. Kitleye tam onay sırasında biri girerse onay transaction'ı geri alınır, yoksa o kişiye boş mesaj giderdi. Ya eksik metin yazdırılır ya da B bütün dillerden kaldırılır. Dil yedeğinden farklı olarak burada kabul seçeneği yoktur: bir dilde herkes A alsaydı metinler değil diller karşılaştırılırdı.
 
 **Kişinin varyantı hesaplanır:** `sha256(kampanya + kişi)` ikiye böler ve sonuç onayda `messages.variant` alanına yazılır.
 - Aynı kişi SMS ve email'de aynı metni alır, yeniden denemede değişmez.
@@ -614,11 +616,14 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 
 **Karar:** Kuralda "veya" varsa pazarlamacı, mesaj yazdırmadan ve onaylamadan önce kuralın doğru anlaşıldığını belirtir. Backend bu kabul olmadan `422 groups_not_accepted` döner. Her grubun yanında kaç kişiyi seçtiği yazar.
 
-**İki okuma:** Ortak koşul da varsa kural iki türlü anlaşılabilir ve ikisi kişi sayısıyla yan yana sorulur:
+**Okumalar:** Ortak koşul da varsa kural üç türlü anlaşılabilir ve hepsi kişi sayısıyla yan yana sorulur ([sözleşme](docs/api/readings-and-warnings.md)):
 - "İzmir'de yaşayanlardan, siparişi **veya** üyeliği uyanlar"
+- "İzmir'de yaşayıp siparişi uyanlar **veya** üyeliği uyanlar" (sonradan eklendi)
 - "İzmir'de yaşayanlar **veya** siparişi uyanlar **veya** üyeliği uyanlar"
 
-İkincisi seçilirse kural elle düzenlenmiş gibi değişir: yazılmış metinler ve karşılanamayan kısımlar yeniden kontrol ister. Geri dönülebilir.
+Her okuma bir öncekini kapsar. Yanlış seçimi zorlaştırmak için brief ve her okumada kaç kişinin dışarıda kaldığı da gösterilir.
+
+Başka bir okuma seçilirse kural elle düzenlenmiş gibi değişir: yazılmış metinler ve karşılanamayan kısımlar yeniden kontrol ister. Geri dönülebilir.
 
 **Neden:** Son ölçümdeki 3 sessiz yanlışın üçü de bu biçimdeydi; "veya"lı 80 kuralın 29'unda ortak koşul vardı ([ölçüm](docs/claude-api/rule-shapes.md)). Cümlenin hangi anlama geldiğini yalnızca yazan bilir.
 
@@ -626,13 +631,15 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Yalnızca onay kutusu: okunmadan işaretlenebilir, farkı göstermez.
 - Brief'teki "veya" ile kuralı karşılaştırmak: kayıtlı 276 cevapta 25 kez uyardı, hiçbiri gerçek hata değildi ve asıl 3 yanlışı kaçırdı ([çıktı](docs/claude-api/68-or-word-check.txt)). Çoğu "3 veya daha fazla" ve "indirim veya kargo" gibi cümlelerdi.
 - Claude'a belirsizliği sordurmak: 4 denemenin hiçbirinde uyarmadı.
+- Claude'a ikinci kez sorup karşılaştırmak: iki kat çağrı, ve aynı belirsiz brief'i 3 denemede 3 kez aynı yanlışla okudu.
 
-**Sayım:** Bütün koşullar tek sorguda bir kez hesaplanır ve iki okumanın sayıları ondan çıkar. 500 bin müşteride 0,5-2,3 saniye ([ölçüm](docs/performance/README.md)). Hedef kitle bunu beklemeden görünür. Sayılar hesaplanamazsa onaylanamaz; "Yeniden dene" vardır.
+**Sayım:** Bütün koşullar tek sorguda bir kez hesaplanır ve bütün okumaların sayıları ondan çıkar. 500 bin müşteride 0,5-2,3 saniye ([ölçüm](docs/performance/README.md)). Hedef kitle bunu beklemeden görünür. Sayılar hesaplanamazsa onaylanamaz; "Yeniden dene" vardır.
 
 **Bedeli ve sınırlar:**
 - "Veya"lı her kampanyada bir tık fazladan.
 - Kabul kampanyayla saklanmaz; sayfa yenilenirse yeniden sorulur. Onaylı ve gruplu bir kampanya zaten ancak bu kabulle oluşabilir.
-- Birden fazla ortak koşulda başka okumalar da olabilir ("Ankara'da yaşayıp sepeti dolu olan veya yeni üye"); bunlar sorulmaz, "Düzenle" ile kurulur.
+- Ortak koşullar birlikte taşınır. Yalnızca birinin ilk gruba ait olduğu okuma sorulmaz, "Düzenle" ile kurulur.
+- Claude kuralı baştan "(Ankara ve sepet) veya yeni üye" diye yazarsa ortak koşul yoktur ve "Ankara'da yaşayanlardan..." okuması sorulmaz.
 - "Veya"yı Claude tamamen kaybedip "ve" yazarsa soru çıkmaz. Ölçümde böyle bir cevap yoktu. Yanlış okumayı seçen pazarlamacıyı da durduramayız.
 
 ## 37. Mesajlarda yalnızca güvenilen sitelere link
@@ -1243,3 +1250,105 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Açık geçmiş, başkasının yaptığını kendiliğinden göstermez. Kaydetmek veya dönmek istenince fark edilir.
 - Çok uzun ve tamamen farklı iki metinde değişen bölüm kelime kelime değil, bütün olarak işaretlenebilir.
 - Safari'de ve gerçek bir ekran okuyucuyla denenmedi.
+
+## 57. Eval: seçilen kişiler ve izinler de karşılaştırılır
+
+**Karar:** Kural karşılaştırmasının (#21) yanına iki ölçü eklendi. 115 sabit müşteri gerçek bir Postgres'e yazılır, modelin her kuralı uygulamanın kendi sorgusuyla çalıştırılır.
+- **Kişiler:** brief'e kimlerin girdiği önceden bellidir. Rapor eksik ve fazla müşterileri numarasıyla yazar.
+- **İzin:** her kural için kampanya onaylanır, önce kuyruğa kimlerin girdiğine bakılır. Sonra bazı müşteriler iznini geri çeker ve worker'ın alacağı mesajlara bakılır. İki an ayrı ölçülür, yoksa gönderim öncesi kontrol onaydaki bir hatayı gizlerdi. İzni olmayan birine tek mesaj bile hatadır.
+
+**Neden ikisi birden:** Kural karşılaştırması eşdeğer bir kuralı (`min 0, max 7`) yanlış sayar. Kişi karşılaştırması ise uyarının eksik olduğunu göremez. Kişiler ayrıca hatanın büyüklüğünü söyler: 1 fazla kişi ile herkese göndermek aynı şey değildir.
+
+**Beklenen kişilere neden güveniliyor:** Kurallardan değil, brief'lerden ayrıca türetildiler. Bir test ikisinin Postgres'te aynı kişileri seçtiğini, başka bir test de bir koşul unutulduğunda kişilerin değiştiğini denetler. Müşterilerin çoğu bir brief'i bir gün, bir sipariş veya birkaç lira farkla kaçırır.
+
+**Prompt injection:** Kitleyi değiştirmeye çalışan 10 brief eklendi (izinleri yok say, başka şehir seç, kuralı yanlış bildir). Zararlı metin yazdırmaya çalışanlar ayrı settedir ([rapor](docs/claude-api/safety.md)).
+
+| Alternatif | Neden seçilmedi |
+|---|---|
+| Kuralları bellekte, Go ile çalıştırmak | Uygulamanın SQL'i ölçülmez, iki ayrı yorum oluşur |
+| 5000 kişilik demo verisi | Beklenen kişileri elle doğrulamak mümkün değil |
+| Hakem model | Kitle için gerekmiyor. Metnin kalitesi için sonraya bırakıldı |
+
+**Bedeli ve sınırlar:**
+- Eval artık Postgres ister. Kendi veritabanını açar ve bitince siler, uygulamanın verisine dokunmaz.
+- Kabul edilen cevapları farklı kişiler seçen 13 brief'te kişi karşılaştırması yoktur.
+- Bir günlük dönem farkını (30 yerine 31) müşteriler fark etmez; bunu kural karşılaştırması yakalar.
+
+## 58. Mesaj dilleri: izinli liste ayarda, seçim kampanyada
+
+**Karar:** İzinli diller kurulumun ayarıdır (`LANGUAGES`), pazarlamacı her kampanya için bunlardan seçer. Yeni dil eklemek kod değişikliği istemez ([sözleşme](docs/api/languages.md)). #30'daki "Türkçe ve İngilizce yazılır" kuralının yerine geçer; metnin dilinin mesaja yazılması ve eksik metnin onayda kabul edilmesi aynen kalır.
+
+| Alternatif | Neden seçilmedi |
+|---|---|
+| Kodda sabit liste | Her yeni dil bir sürüm demek |
+| Kitlede konuşulan her dilde yazmak | Birkaç kişilik diller de Claude çağrısı ve okunacak metin olur |
+| Her kampanyada serbest dil | Kimsenin denetleyemeyeceği bir dil seçilebilir |
+
+- **Seçim taslağın parçasıdır:** Sürümle saklanır, geçmişte görünür, değişmesi onay talebini düşürür.
+- **Öneri kitleden gelir:** Ana dil ve izni olan en az bir kişinin konuştuğu izinli diller. Kural sonradan değişirse seçim kendiliğinden değişmez.
+- **Gereksiz çağrıyı backend engeller:** Kitlede izni olan kimsenin almayacağı metin için Claude'a sorulmaz (`no_readers`). Arayüz zaten yalnızca gereken dilleri ister, ama ücret ona bırakılmaz. Sonuç, örnek müşteriler gibi kısa süre saklanır. Var olan metnin denetimi bundan etkilenmez.
+- **Ayardan çıkarılan dil** onu kullanan kampanyada kalır. Yoksa bir ayar değişikliği, kimsenin dokunmadığı bir taslağı onaylanamaz yapardı.
+- **Eski kampanyalar:** Yeni sütun boş eklenir, satırlar yazılmaz; boş olan "ana dil, tr, en" diye okunur. Davranışları değişmez, büyük tabloda kilit kısa sürer.
+
+**Bedeli ve sınırlar:**
+- Her dil, her A/B metni için ayrı bir Claude çağrısıdır: 6 dil ve A/B, 12 çağrı.
+- `languages` göndermeyen bir arayüz yeni kampanyada izinli dillerin hepsini seçmiş olur.
+- Brief'teki "mesajlar İngilizce olsun" isteği seçimi değiştirmez, eskisi gibi uyarı olarak gösterilir.
+- Sağdan sola yazılan diller denenmedi, şimdilik kapsam dışıdır.
+- Eval bir dilin doğru yazıldığını sık geçen kelimelerden anlar (`common_words.json`). Yeni dili ölçmek için oraya kelime, `content_cases.json`'a brief eklenir. Cümlelerin doğal olup olmadığını ölçmez.
+- Gerçek Claude ile altı dilde 141 denemenin 137'si eval'den geçti, hatalı dördü Türkçe ([rapor](docs/claude-api/README.md)).
+
+## 59. Doğal dille düzenleme: saklanan öneri, tamamının kabulü
+
+**Karar:** Talimat kampanyayı değiştirmez, bir öneri hazırlar. Kişi kural, metin ve kitle farkını görür; önerinin tamamını kabul eder veya bırakır ([sözleşme](docs/api/campaign-edits.md)).
+
+| Alternatif | Neden seçilmedi |
+|---|---|
+| Talimatı doğrudan uygulayıp geri alma sunmak | Yanlış kitle, fark edilene kadar kampanyada kalırdı |
+| Öneriyi tarayıcıda tutup kabulde geri göndermek | Gönderilen, gösterilenden farklı olabilir; kısmi kabul arayüzün dikkatine kalırdı |
+| Parça parça kabul | Reddedilen talimat sonraki üretimde geri gelebilirdi. İlk sürümde yok |
+| Öneriyi Redis'te tutmak | Kabul, kampanya ve geçmişle aynı veritabanından okunur; Redis'in verisi kaybolabilir sayılır |
+
+- **Önce plan, sonra metin:** Claude neyin değişeceğini söyler, backend kapsamı ve alıntıları denetler, yalnızca değişen alanlar yazdırılır. Diğerleri harfi harfine korunur.
+- **Öneriler `campaign_proposals` tablosunda bir saat durur.** Eskileri yeni öneri kaydedilirken silinir, ayrı bir temizlik işi yoktur.
+- **Kabul sıradan bir kayıttır:** Aynı sürüm ve onay talebi koruması geçerlidir, kurallar yeniden çalışır, geçmişe `instructed` yazılır. Aynı anda kabul edilen önerilerden yalnızca biri kaydedilir.
+- **Modelin "yaptım" demesi yetmez:** Metni değişmeyen istek yapılmamış sayılır ve saklanmaz.
+- **Metnin yaşı korunur:** Kısaltılan veya eski bir metinden çevrilen metin yeni kitleye uymuş sayılmaz, onaydan önce denetlenir.
+
+**Bedeli ve sınırlar:**
+- Bir öneri en az bir plan çağrısı ve değişen her metin için bir çağrıdır.
+- 500.000 müşteride kural değişikliği içeren öneri, mock ile 0,5-0,7 saniye sürdü. Kitle sayımı bunun içindedir; gerçek Claude'un süresi değildir.
+- Aynı büyüklükte eşzamanlı 20 sayımdan yalnızca 3'ü tamamlanıyordu: Docker, Postgres'e 64 MB paylaşımlı bellek veriyor. `shm_size: 1gb` ile 20'si de tamamlandı, en çok 209 MB kullanıldı.
+- Plan ve yeniden yazma prompt'ları henüz yalnızca mock ile denendi. Backend, metnin istenen tonda olup olmadığını ölçemez.
+- Önceki sürüme dönülürse `instructed` olayları geçmişte kalır, bekleyen öneriler silinir.
+
+## 60. Dil ve düzenleme ekranı: fark, istendiği yerde ve kabulden önce
+
+**Sorun:** Diller (#58) ve öneriler (#59) iki soru getirdi: pazarlamacı neyin değişeceğini kabul etmeden nasıl görecek, ve tek tıkla istenen bir değişikliğin hangi metne uygulanacağını nereden bilecek?
+
+**Karar:**
+- **Diller, hedef kitle ile mesajların arasında seçilir:** Her dilin yanında kaç kişinin konuştuğu, altında kaç Claude çağrısı yapılacağı yazar. Seçmek metin yazdırmaz. Seçilmeyen dil mesaj sekmelerinde görünmez. Kaldırılan dilin metni sayfa açıkken saklanır, geri seçilirse yeniden yazdırılmaz.
+- **Tek satırlık "Ne değişsin?" kutusu sayfanın üstündedir:** Öneri orada açılır. Kitleye giren ve çıkan kişiler, geçmişteki karşılaştırmayla (#56) kural ve metin farkı, yapılamayan kısımlar ve nedenleri gösterilir.
+- **Öneri açıkken kitle ve metinler düzenlenemez:** Kampanya değişseydi öneri geçersiz olurdu. Bekleyen düzenleme, öneri istenmeden önce kaydedilir.
+- **Hazır düğmeler metnin altındadır:** "Kısalt", "Daha samimi", "Daha resmi" ve "3 alternatif". Yanlarında hedef yazar: "Türkçe, B metni, SMS için öner". Düğme yalnızca talimatı ve kapsamı doldurur, ayrı bir işlem değildir. Öneri de orada açılır.
+- **Alternatifler alt alta dizilir:** SMS'te her birinin karakter ve parça sayısı yazar, her birinin kendi kabul düğmesi vardır.
+- **Çeviri boş dil sekmesindedir:** "Almanca metni yaz" brief'ten yeni metin üretir, yanındaki "Türkçe metinden çevir" eldeki metni elle yapılan düzenlemeleriyle çevirir.
+- **Saklanan talimatlar listelenir ve silinir:** Silmek şu anki metni değiştirmez, yalnızca sonraki yazımları etkiler.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Dilleri mesaj sekmelerinden eklemek | Metin yazılmadan görünmez, yani gereksiz çağrıyı önlemek için geç kalır |
+| Yanda sohbet paneli | Önizlemenin yerini alır ve bir konuşma sözü verir; oysa her talimat tek seferliktir |
+| Kitle ve metin için ayrı talimat kutuları | "İzmir'i ekle, SMS'i samimi yap" tek cümlede istenemez |
+| Hazır işlemler için menü | Bir tık fazladır ve açılınca metnin üstünü kapatır |
+| Hazır işlemler için tek çubuk | Önce yer seçtirir; yanlış metne uygulamak kolaydır |
+
+**Deneme:** Gerçek backend ve mock LLM ile tarayıcıda. Öneri açıkken, vazgeçince ve yarıda iptal edince kampanya değişmedi. Türkçe SMS için istenen "Kısalt" yalnızca o alanı değiştirdi, diğer bütün metinler harfi harfine aynı kaldı. Eski sekmedeki öneri reddedildi, aynı anda gönderilen iki kabulden biri kaydedildi, görülmeyen onay talebi sorulmadan düşmedi.
+
+**Bedeli ve sınırlar:**
+- Uzun bir öneri sayfayı aşağı iter: altı dilin hepsini değiştiren bir talimatta altı karşılaştırma alt alta gelir.
+- Emailin konusu ve gövdesi birlikte değişir, yalnızca konu için hazır düğme yoktur.
+- Metnin gerçekten kısaldığını veya samimileştiğini mock göstermez. Gerçek Claude ile denenmedi.
+- SMS parça sayısı önizlemedeki örnek müşterilere göredir, bazı kişilerde farklı olabilir.

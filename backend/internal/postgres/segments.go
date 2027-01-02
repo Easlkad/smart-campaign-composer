@@ -58,6 +58,24 @@ func (s *Segments) CountAudience(ctx context.Context, rule segment.Rule) (segmen
 	return audience, nil
 }
 
+// ListCustomers returns the IDs of the audience. It reads all of them at once,
+// so it is for small databases such as that of the eval.
+func (s *Segments) ListCustomers(ctx context.Context, rule segment.Rule) ([]string, error) {
+	filter, args, err := buildSegmentFilter(rule, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.pool.Query(ctx, "SELECT c.id::text FROM customers c WHERE "+filter+" ORDER BY c.id", args...)
+	if err != nil {
+		return nil, fmt.Errorf("list customers: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("list customers: %w", err)
+	}
+	return ids, nil
+}
+
 // CountOverlaps splits all customers by which of the groups they meet, so that
 // every condition is checked only once. It expects validated conditions.
 func (s *Segments) CountOverlaps(ctx context.Context, groups []segment.Group) ([]segment.Overlap, error) {
@@ -76,6 +94,45 @@ func (s *Segments) CountOverlaps(ctx context.Context, groups []segment.Group) ([
 		return nil, fmt.Errorf("count overlaps: %w", err)
 	}
 	return overlaps, nil
+}
+
+// CountDifference reads the customers once. It expects validated rules.
+func (s *Segments) CountDifference(ctx context.Context, before, after segment.Rule) (joined, left segment.Reach, err error) {
+	filter := &segmentFilter{asOf: time.Now()}
+	old, err := filter.rule(before)
+	if err != nil {
+		return joined, left, err
+	}
+	changed, err := filter.rule(after)
+	if err != nil {
+		return joined, left, err
+	}
+	query := `
+		SELECT joins, count(*), count(*) FILTER (WHERE ` + consented("sms") + `), count(*) FILTER (WHERE ` + consented("email") + `)
+		FROM (SELECT c.id, (` + changed + `) AS joins, (` + old + `) AS was FROM customers c) c
+		WHERE joins <> was GROUP BY joins`
+	rows, err := s.pool.Query(ctx, query, filter.args...)
+	if err != nil {
+		return joined, left, fmt.Errorf("compare audiences: %w", err)
+	}
+	var joins bool
+	var count segment.Reach
+	_, err = pgx.ForEachRow(rows, []any{&joins, &count.Total, &count.SMS, &count.Email}, func() error {
+		if joins {
+			joined = count
+		} else {
+			left = count
+		}
+		return nil
+	})
+	if err != nil {
+		return joined, left, fmt.Errorf("compare audiences: %w", err)
+	}
+	return joined, left, nil
+}
+
+func consented(channel string) string {
+	return "EXISTS (SELECT FROM channel_consents WHERE customer_id = c.id AND granted AND channel = '" + channel + "')"
 }
 
 // LongestValues returns the longest value of each variable in the audience.
@@ -122,7 +179,7 @@ func (s *Segments) SampleRecipients(
 	if err != nil {
 		return nil, err
 	}
-	args = append(args, limit-1, content.LanguagesOf(readers.MainLanguage), readers.MainLanguage, readers.Language)
+	args = append(args, limit-1, readers.Languages, readers.MainLanguage, readers.Language)
 	places := len(args)
 	filter = fmt.Sprintf("(%s) AND %s = $%d", filter, textLanguage(places-2, places-1), places)
 
@@ -151,6 +208,26 @@ func (s *Segments) SampleRecipients(
 		return nil, fmt.Errorf("read sample recipients: %w", err)
 	}
 	return samples, nil
+}
+
+// HasReaders stops at the first customer it finds. It expects a validated rule.
+func (s *Segments) HasReaders(ctx context.Context, rule segment.Rule, readers content.Readers) (bool, error) {
+	filter, args, err := buildSegmentFilter(rule, time.Now())
+	if err != nil {
+		return false, err
+	}
+	args = append(args, readers.Languages, readers.MainLanguage, readers.Language)
+	places := len(args)
+	query := fmt.Sprintf(`SELECT EXISTS (
+		SELECT FROM customers c WHERE (%s) AND %s = $%d
+			AND EXISTS (SELECT FROM channel_consents WHERE customer_id = c.id AND granted)
+	)`, filter, textLanguage(places-2, places-1), places)
+
+	var exists bool
+	if err := s.pool.QueryRow(ctx, query, args...).Scan(&exists); err != nil {
+		return false, fmt.Errorf("look for readers: %w", err)
+	}
+	return exists, nil
 }
 
 // textLanguage is content.LanguageFor as SQL, for the customer c. The places

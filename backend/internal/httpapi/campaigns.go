@@ -10,6 +10,7 @@ import (
 
 	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/campaign"
+	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
@@ -23,6 +24,7 @@ type CampaignService interface {
 	Creators(ctx context.Context) ([]campaign.Person, error)
 	Update(ctx context.Context, id string, by account.UserID, version int, known campaign.KnownRequest, draft campaign.Draft) (campaign.Campaign, error)
 	Restore(ctx context.Context, id string, by account.UserID, restoration campaign.Restoration) (campaign.Campaign, error)
+	AcceptProposal(ctx context.Context, id string, by account.UserID, proposalID string, known campaign.KnownRequest) (campaign.Campaign, error)
 	History(ctx context.Context, id string, request campaign.HistoryRequest) (campaign.History, error)
 	Revision(ctx context.Context, id string, version int) (campaign.Revision, error)
 	RequestApproval(ctx context.Context, id string, by account.UserID, version int) (campaign.Campaign, error)
@@ -43,6 +45,11 @@ type draftRequest struct {
 	Texts []campaign.Text `json:"texts"`
 	// AngleB is empty or missing without an A/B test.
 	AngleB content.Angle `json:"angle_b"`
+	// Languages may be missing. A new campaign then gets all that are offered,
+	// and a saved one keeps its own.
+	Languages []string `json:"languages"`
+	// Instructions may be missing, which keeps them. Others can only be removed.
+	Instructions []compose.Instruction `json:"instructions"`
 }
 
 func (r draftRequest) draft() (campaign.Draft, error) {
@@ -53,7 +60,7 @@ func (r draftRequest) draft() (campaign.Draft, error) {
 		// Without an A/B test nobody has to know about variants.
 		r.Texts[i].Variant = cmp.Or(text.Variant, content.A)
 	}
-	return campaign.Draft{Rule: *r.Rule, Texts: r.Texts, AngleB: r.AngleB}, nil
+	return campaign.Draft{Rule: *r.Rule, Texts: r.Texts, AngleB: r.AngleB, Languages: r.Languages, Instructions: r.Instructions}, nil
 }
 
 type createCampaignRequest struct {
