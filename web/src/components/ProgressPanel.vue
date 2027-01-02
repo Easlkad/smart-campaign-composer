@@ -3,6 +3,8 @@ import { computed } from 'vue'
 
 import type { Campaign } from '../campaign/campaign.ts'
 import { useVariantCounts } from '../content/useVariantCounts.ts'
+import { formatNumber } from '../format.ts'
+import { nameLanguage } from '../segment/languages.ts'
 import { useStop } from '../campaign/useStop.ts'
 import { askToStop, describeStatus } from '../progress/describeStatus.ts'
 import { useProgress } from '../progress/useProgress.ts'
@@ -30,8 +32,14 @@ function confirmStop() {
 
 <template>
   <section class="panel" aria-labelledby="progress-title">
-    <h2 id="progress-title">Gönderim durumu</h2>
+    <h2 id="progress-title" tabindex="-1">Gönderim durumu</h2>
     <p role="status">{{ status }}</p>
+    <p class="queued">
+      Onayda {{ formatNumber(campaign.messages.sms) }} SMS ve {{ formatNumber(campaign.messages.email) }} email kuyruğa alındı.
+      <template v-if="campaign.fallbacks_accepted.length > 0">
+        Kendi dilinde metni olmayanlar ({{ campaign.fallbacks_accepted.map(nameLanguage).join(', ') }}) ana dildeki metni alır.
+      </template>
+    </p>
     <p v-if="connectionLost" class="notice notice-warning">
       Bağlantı koptu, yeniden bağlanılıyor. Gönderim bundan etkilenmez, sayılar eski olabilir.
     </p>

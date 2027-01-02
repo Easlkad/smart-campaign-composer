@@ -7,3 +7,12 @@
   justify-self: start;
   color: var(--color-danger-text);
 }
+
+.queued {
+  color: var(--color-text-muted);
+}
+
+/* The focus comes here after the approval, not by the keyboard. */
+h2:focus {
+  outline: none;
+}

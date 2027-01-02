@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { describeRefusal } from '../api/errorMessage.ts'
 import { getInfo, type Info } from '../api/info.ts'
@@ -24,7 +24,7 @@ import { planRewrite } from '../content/planRewrite.ts'
 import { needsCheck } from '../content/textDraft.ts'
 import type { Angle, Variant } from '../content/variants.ts'
 import { useTexts } from '../content/useTexts.ts'
-import { guardLeaving, openRoute, replaceRoute } from '../navigation/navigation.ts'
+import { guardLeaving, replaceRoute } from '../navigation/navigation.ts'
 import { planLanguages } from '../segment/languages.ts'
 import { findObstacle } from '../segment/obstacle.ts'
 import { groupsOf, type Reading, type Rule } from '../segment/rule.ts'
@@ -84,7 +84,7 @@ const readiness = computed(() =>
   }),
 )
 
-const canDecide = computed(() => proposal.value !== undefined && finished.value.length > 0 && !obstacle.value && !declined.value)
+const canDecide = computed(() => proposal.value !== undefined && finished.value.length > 0 && !obstacle.value && !locked.value)
 const saveStatus = computed(() => {
   if (locked.value) return ''
   if (campaign.unsaved.value === undefined) return saved.value ? 'Kaydedildi' : ''
@@ -124,8 +124,17 @@ function hasUnfinishedWork(): boolean {
   return neverSaved || saveFailed || briefChanged.value || segment.editing.value || writing.value
 }
 
-function showApproval() {
-  const heading = document.getElementById('approval-title')
+// The approval takes its panel away, and what counts from now on is at the top.
+watch(saved, async (now, before) => {
+  if (now?.approved_at && before?.approved_at === null) {
+    await nextTick()
+    showPanel('progress-title')
+    window.scrollTo(0, 0)
+  }
+})
+
+function showPanel(titleId: string) {
+  const heading = document.getElementById(titleId)
   heading?.scrollIntoView()
   heading?.focus({ preventScroll: true })
 }
@@ -263,13 +272,15 @@ function mayDiscardEdits(): boolean {
       <div v-if="proposal" class="actions">
         <CampaignStateLabel v-if="!approved" :state="declined ? 'declined' : 'draft'" />
         <span v-if="saveStatus" class="save-status">{{ saveStatus }}</span>
-        <button v-if="canDecide" class="secondary" type="button" @click="showApproval">{{ approved ? 'Gönderime geç' : 'Onaya geç' }}</button>
+        <button v-if="canDecide" class="secondary" type="button" @click="showPanel('approval-title')">Onaya geç</button>
       </div>
     </PageHeader>
     <AudienceNumbers v-if="proposal" :audience="proposal.audience" prominent />
     <div class="frame">
       <div :class="{ split: current }">
         <div class="part">
+          <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" />
+
           <p v-if="id === undefined" class="intro">Kime ne söylemek istediğinizi yazın, hedef kitleyi birlikte kontrol edelim.</p>
 
           <ClosableNotice v-if="info?.llm === 'mock'" id="mock" tone="info">
@@ -368,14 +379,11 @@ function mayDiscardEdits(): boolean {
             :missingVariants="missingVariants"
             :saved="saved"
             :gaps="proposal.unsupported"
-            :approved="approved ? saved : undefined"
             :readiness="readiness"
             :groupsAccepted="question.accepted.value"
             @approve="campaign.approve"
             @change="campaign.changeDecision"
-            @restart="openRoute({ screen: 'compose' })"
           />
-          <ProgressPanel v-if="approved && saved" :key="saved.id" :campaign="saved" />
         </div>
       </div>
     </div>

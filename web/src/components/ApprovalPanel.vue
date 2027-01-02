@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import type { Readiness } from '../campaign/readiness.ts'
 import type { Campaign, Decision } from '../campaign/campaign.ts'
 import { findStartProblem, fromTurkeyClock } from '../campaign/schedule.ts'
-import { formatDateTime, formatNumber } from '../format.ts'
+import { formatNumber } from '../format.ts'
 import { assignTexts, nameLanguage, planLanguages } from '../segment/languages.ts'
 import { selectsEveryone as hasNoConditions, type Audience, type Gap, type Rule } from '../segment/rule.ts'
 import { useVariantCounts } from '../content/useVariantCounts.ts'
@@ -30,13 +30,11 @@ const props = defineProps<{
   saved?: Campaign
   /** The parts of the brief that the marketer has to accept as missing. */
   gaps: Gap[]
-  /** The approved campaign, undefined before the approval. */
-  approved?: Campaign
   readiness: Readiness
   /** Whether the "or" of the rule was accepted, which is asked next to the rule. */
   groupsAccepted: boolean
 }>()
-const emit = defineEmits<{ approve: [decision: Decision]; change: []; restart: [] }>()
+const emit = defineEmits<{ approve: [decision: Decision]; change: [] }>()
 
 const gapsAccepted = ref(false)
 // What was accepted for the old rule says nothing about an edited one.
@@ -66,7 +64,7 @@ const mustDecide = computed(
     props.missingVariants.length > 0,
 )
 
-const { counts, failed: countFailed } = useVariantCounts(() => (props.approved ? undefined : props.saved))
+const { counts, failed: countFailed } = useVariantCounts(() => props.saved)
 const variantRows = computed(() =>
   (['a', 'b'] as const).map((variant) => {
     const count = counts.value?.[variant]
@@ -107,74 +105,60 @@ const status = computed(() => explanations[props.readiness])
 
 <template>
   <section class="approval" aria-labelledby="approval-title">
-    <template v-if="approved">
-      <h2 id="approval-title" tabindex="-1">Kampanya onaylandı</h2>
-      <p role="status">
-        {{ formatNumber(approved.messages.sms) }} SMS ve {{ formatNumber(approved.messages.email) }} email kuyruğa alındı.
-        <template v-if="approved.scheduled_at">Başlama saati: {{ formatDateTime(approved.scheduled_at) }} (Türkiye saati).</template>
+    <h2 id="approval-title" tabindex="-1">Onay</h2>
+    <p>
+      Yaklaşık <strong>{{ formatNumber(audience.sms) }} kişiye SMS</strong>,
+      <strong>{{ formatNumber(audience.email) }} kişiye email</strong> gönderilecek. Kesin sayı onay anında belirlenir.
+    </p>
+    <RecipientTable :groups="recipients" />
+    <template v-if="angle !== ''">
+      <ClosableNotice v-if="countFailed" :id="noticeId('count-failed', saved?.id ?? '')" tone="info">
+        A ve B metnini kaçar kişinin alacağı hesaplanamadı. Bu, gönderimi etkilemez.
+      </ClosableNotice>
+      <VariantTable v-else caption="A/B testi: metinleri alacak kişiler" :angle="angle" :rows="variantRows" />
+      <p class="status">
+        Kimin hangi metni alacağı kampanyaya ve kişiye göre hesaplanır; aynı kişi SMS ve emailde aynı metni alır. Bölünme yaklaşık yarı
+        yarıyadır, küçük kitlelerde belirgin biçimde kayabilir.
       </p>
-      <p v-if="approved.fallbacks_accepted.length > 0">
-        Kendi dilinde metni olmayanlar ({{ approved.fallbacks_accepted.map(nameLanguage).join(', ') }}) ana dildeki metni alır.
+      <ClosableNotice v-if="emptyVariant" :id="noticeId('empty-variant', saved?.id ?? '', emptyVariant, JSON.stringify(rule))" tone="attention">
+        Bu kitle çok küçük: {{ emptyVariant.toUpperCase() }} metnini alacak kimse yok. Karşılaştırma yapılamaz.
+      </ClosableNotice>
+      <p v-if="missingVariants.length > 0" class="notice notice-warning">
+        B metni ({{ nameAngle(angle) }}) şu dillerde eksik: {{ missingVariants.map(nameLanguage).join(', ') }}. Onaylamak için yukarıdan eksik
+        metni yazdırın veya B’yi kaldırın.
       </p>
-      <button type="button" @click="$emit('restart')">Yeni kampanya oluştur</button>
     </template>
-
-    <template v-else>
-      <h2 id="approval-title" tabindex="-1">Onay</h2>
+    <div v-for="language in missingLanguages" :key="language" class="notice notice-warning gaps">
+      <p>{{ nameLanguage(language) }} metin yok. Yukarıdan yazdırabilirsiniz.</p>
+      <label v-if="!mainMissing">
+        <input v-model="fallbacksAccepted" type="checkbox" :value="language" />
+        Bu kişilere {{ nameLanguage(mainLanguage) }} metnin gitmesini kabul ediyorum.
+      </label>
+    </div>
+    <div v-if="gaps.length > 0" class="notice notice-warning gaps">
+      <p>Brief’in şu kısmı tam karşılanamadı:</p>
+      <GapList :gaps="gaps" :rule="rule" />
+      <label>
+        <input v-model="gapsAccepted" type="checkbox" />
+        Bunu gördüm, bu kitleye gönderilmesini kabul ediyorum.
+      </label>
+    </div>
+    <div v-if="selectsEveryone" class="notice notice-warning gaps">
       <p>
-        Yaklaşık <strong>{{ formatNumber(audience.sms) }} kişiye SMS</strong>,
-        <strong>{{ formatNumber(audience.email) }} kişiye email</strong> gönderilecek. Kesin sayı onay anında belirlenir.
+        Hedef kitlede hiç koşul yok: kampanya, izni olan <strong>bütün müşterilere</strong> gider. Brief’te bir koşul yazdıysanız hedef
+        kitleyi düzenleyin.
       </p>
-      <RecipientTable :groups="recipients" />
-      <template v-if="angle !== ''">
-        <ClosableNotice v-if="countFailed" :id="noticeId('count-failed', saved?.id ?? '')" tone="info">
-          A ve B metnini kaçar kişinin alacağı hesaplanamadı. Bu, gönderimi etkilemez.
-        </ClosableNotice>
-        <VariantTable v-else caption="A/B testi: metinleri alacak kişiler" :angle="angle" :rows="variantRows" />
-        <p class="status">
-          Kimin hangi metni alacağı kampanyaya ve kişiye göre hesaplanır; aynı kişi SMS ve emailde aynı metni alır. Bölünme yaklaşık yarı
-          yarıyadır, küçük kitlelerde belirgin biçimde kayabilir.
-        </p>
-        <ClosableNotice v-if="emptyVariant" :id="noticeId('empty-variant', saved?.id ?? '', emptyVariant, JSON.stringify(rule))" tone="attention">
-          Bu kitle çok küçük: {{ emptyVariant.toUpperCase() }} metnini alacak kimse yok. Karşılaştırma yapılamaz.
-        </ClosableNotice>
-        <p v-if="missingVariants.length > 0" class="notice notice-warning">
-          B metni ({{ nameAngle(angle) }}) şu dillerde eksik: {{ missingVariants.map(nameLanguage).join(', ') }}. Onaylamak için yukarıdan eksik
-          metni yazdırın veya B’yi kaldırın.
-        </p>
-      </template>
-      <div v-for="language in missingLanguages" :key="language" class="notice notice-warning gaps">
-        <p>{{ nameLanguage(language) }} metin yok. Yukarıdan yazdırabilirsiniz.</p>
-        <label v-if="!mainMissing">
-          <input v-model="fallbacksAccepted" type="checkbox" :value="language" />
-          Bu kişilere {{ nameLanguage(mainLanguage) }} metnin gitmesini kabul ediyorum.
-        </label>
-      </div>
-      <div v-if="gaps.length > 0" class="notice notice-warning gaps">
-        <p>Brief’in şu kısmı tam karşılanamadı:</p>
-        <GapList :gaps="gaps" :rule="rule" />
-        <label>
-          <input v-model="gapsAccepted" type="checkbox" />
-          Bunu gördüm, bu kitleye gönderilmesini kabul ediyorum.
-        </label>
-      </div>
-      <div v-if="selectsEveryone" class="notice notice-warning gaps">
-        <p>
-          Hedef kitlede hiç koşul yok: kampanya, izni olan <strong>bütün müşterilere</strong> gider. Brief’te bir koşul yazdıysanız hedef
-          kitleyi düzenleyin.
-        </p>
-        <label>
-          <input v-model="everyoneAccepted" type="checkbox" />
-          Evet, herkese gönderilsin.
-        </label>
-      </div>
-      <StartPicker v-model="start" />
-      <p v-if="startProblem" class="notice notice-danger" role="alert">{{ startProblem }}</p>
-      <p class="status" role="status">{{ status }}</p>
-      <button type="button" :disabled="readiness !== 'ready' || mustDecide" @click="approve">
-        {{ start === undefined ? 'Onayla ve gönder' : 'Onayla ve zamanla' }}
-      </button>
-    </template>
+      <label>
+        <input v-model="everyoneAccepted" type="checkbox" />
+        Evet, herkese gönderilsin.
+      </label>
+    </div>
+    <StartPicker v-model="start" />
+    <p v-if="startProblem" class="notice notice-danger" role="alert">{{ startProblem }}</p>
+    <p class="status" role="status">{{ status }}</p>
+    <button type="button" :disabled="readiness !== 'ready' || mustDecide" @click="approve">
+      {{ start === undefined ? 'Onayla ve gönder' : 'Onayla ve zamanla' }}
+    </button>
   </section>
 </template>
 
