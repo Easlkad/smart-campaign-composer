@@ -45,7 +45,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	for _, route := range listRoutes(deps) {
 		mux.HandleFunc(route.pattern, guard.protect(route.access, route.handler))
 	}
-	return metrics.MeasureHTTP(deps.Metrics, refuseOtherSites(mux, deps.Logger))
+	return metrics.MeasureHTTP(deps.Metrics, limitBodyTime(refuseOtherSites(mux, deps.Logger)))
 }
 
 func listRoutes(deps Dependencies) []route {

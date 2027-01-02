@@ -1,0 +1,28 @@
+up exit 0
+no session, list:             401 not_signed_in
+marketer and approver:        200 200
+cookie:                       Set-Cookie: campaign_session=...; Path=/; Max-Age=43200; HttpOnly; SameSite=Strict
+approved by the marketer:     403 not_allowed
+approved from another site:   403 cross_origin
+messages until now:           0
+approved by the approver:     200
+stopped by the marketer:      200
+people:                       "created_by":{"username":"demo-pazarlama","name":"Demo Pazarlamacı"} "approved_by":{"username":"demo-onay","name":"Demo Onaylayıcı"} "stopped_by":{"username":"demo-pazarlama","name":"Demo Pazarlamacı"} 
+stored token is a hash:       t
+20 wrong passwords at once:   5 x 401  15 x 429  
+then the right one:           429 too_many_attempts
+the open session still works: 200
+seconds, known and unknown:   0.082248 0.082757 0.081823 0.082109
+a body that never arrives:    HTTP/1.1 400 Bad Request after 10 s
+events of an open panel:       30
+panel closed after:           30 s, signed out after 3 s
+signed out:                   401 not_signed_in
+a new user signs in:          200
+and is disabled:              401 not_signed_in
+demo switched off:            401 not_signed_in, active users 0
+to look for in the log:       password of 26 and token of 26 characters
+found in the log:             0
+the log of sign-ins:
+      9 "msg":"sign-in failed","reason":"the username or the password is wrong"
+     16 "msg":"sign-in failed","reason":"too many attempts, try again later"
+      4 "msg":"signed in","user_id":"..."

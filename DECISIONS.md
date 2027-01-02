@@ -159,7 +159,7 @@ Her kayıt: ne seçildi, neden, neyden vazgeçildi, ne olursa yeniden bakılır.
 
 **Alternatif:** ID'yi tarayıcının üretip kampanyayı yalnızca onayda kaydetmek de çift tıklamayı çözerdi ve daha az kod isterdi. Ama taslak sayfa yenilenince kaybolur, iki sekmede hazırlanan aynı kampanya iki kez gidebilirdi.
 
-**Bedeli:** Sürüm çakışmasını arayüzün anlatması gerekir. Onaylanmayan taslaklar veritabanında birikir. Kullanıcı girişi olmadığı için onaylayan kişi kaydedilmez.
+**Bedeli:** Sürüm çakışmasını arayüzün anlatması gerekir. Onaylanmayan taslaklar veritabanında birikir. Onaylayan kişi #48 ile kaydedilmeye başladı.
 
 **Çok büyük kampanya:** Onay yalnızca alıcı listesini yazar, mesajları worker'lar hazırlar (#39).
 
@@ -353,7 +353,7 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 
 **Neden ortak:** Korunan şey bütçe. Kullanıcı girişi olmadığı için kişi başı sınır IP'ye dayanırdı; IP hem kolay değişir hem de aynı ofisi tek kişi sayar.
 
-**Bedeli:** Bir kişi herkesin payını bitirebilir. Kullanıcı girişi gelirse kişi başı sınır eklenmeli.
+**Bedeli:** Bir kişi herkesin payını bitirebilir. Artık giriş olduğu için (#48) kişi başı sınır eklenebilir; henüz yok.
 
 **Redis kapalıysa** Claude çağrılmaz. Sayılamayan harcamaya izin vermektense beklemek doğru.
 
@@ -371,7 +371,7 @@ Sayılar 500 bin müşterili geçici bir veritabanından: [docs/performance](doc
 
 **Liste:** En yeni 50 kampanya, durumu ve gönderilen mesaj sayısı. Gönderilen kampanya varken 5 saniyede bir yenilenir, sonra durur. Kampanya ekranındaki gibi SSE kullanmadık: listede saniyelik kesinlik gerekmez.
 
-**Sınır:** Süren kampanyaların sayıları her istekte mesajlardan sayılır; 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19). Bitenlerin sayıları sonradan saklanmaya başladı (#47). Sayfalama ve arama yok. Kullanıcı girişi olmadığı için herkes bütün kampanyaları görür.
+**Sınır:** Süren kampanyaların sayıları her istekte mesajlardan sayılır; 1 milyon mesajlık bir kampanya için bu tek başına yaklaşık 100 ms sürer (#19). Bitenlerin sayıları sonradan saklanmaya başladı (#47). Sayfalama ve arama yok. Giriş yapan herkes bütün kampanyaları görür (#48).
 
 **Örnek brief'ler:** Boş brief kutusunun altında 4 örnek durur. Tıklamak yalnızca metni yazar; göndermek Claude çağrısı harcadığı için kullanıcıya kalır. Örnekler backend'dedir ve `/info` ile gelir. Böylece bir test, her birinin mock ile beklenen kuralı verdiğini denetler. Arayüzde dursalardı mock'un kalıpları değişince sessizce bozulabilirlerdi.
 
@@ -648,7 +648,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Liste boşsa hiçbir linke izin verilmez. Yanlış yazılmış bir listeyle API açılmaz.
 
 **Alternatifler:**
-- Listeyi ekrandan yönetmek: kullanıcı girişi olmadığı için herkes kendi sitesini ekleyebilirdi.
+- Listeyi ekrandan yönetmek: bu karar verildiğinde giriş yoktu, herkes kendi sitesini ekleyebilirdi.
 - Uyarıp onay istemek: alışkanlıkla geçilir, hatanın bedeli ise yüksektir.
 - Linki Claude'a hiç yazdırmayıp ayrı bir alandan eklemek: daha kesin, ama metnin içindeki yerini ve dilini pazarlamacıya bırakır; elle yazılan linki yine denetlemek gerekirdi.
 - Linki açıp bakmak: sunucudan istenen adrese istek atmak ayrı bir güvenlik açığıdır (SSRF).
@@ -757,7 +757,7 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 - Tekrar silmek hiçbir şeyi değiştirmez, ilk silme tarihi kalır. Aynı anda gelen isteklerden yalnızca biri siler.
 - Migration geri alınıp yeniden uygulanırsa silinenler yine silinmiş sayılır; yalnızca tarihleri yenilenir.
 
-**Nasıl yapılır?** `docker compose run --rm --build delete-customer <müşteri-id>`. HTTP ucu bilerek yok: uygulamada giriş olmadığı için adrese ulaşan herkes müşteri silebilirdi.
+**Nasıl yapılır?** `docker compose run --rm --build delete-customer <müşteri-id>`. HTTP ucu bilerek yok: bu karar verildiğinde uygulamada giriş yoktu, adrese ulaşan herkes müşteri silebilirdi. Silmek için ayrı bir rol de hâlâ yok.
 
 **Alternatifler:**
 - `ON DELETE SET NULL`: satır gerçekten gider, ama A/B testindeki kişi sayıları sonradan azalır, yabancı anahtar gevşer ve hazırlığı yaklaşık %6 yavaşlatan bir indeks gerekir.
@@ -953,3 +953,42 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 **Geri alma:** Migration geri alınınca yalnızca sayılar silinir. Yeniden uygulanınca worker tekrar sayar.
 
 **Kanıt:** [süreler](docs/performance/README.md#kampanya-listesi), [tutarlılık](docs/delivery/README.md#biten-kampanyanın-sayıları).
+
+## 48. Giriş ve yetki: kendi oturumumuz, iki rol
+
+**Sorun:** Adrese ulaşan herkes kampanya onaylayabiliyordu ve onaylayan kaydedilmiyordu. "İnsan onayı" adımı bir kişiye bağlı değildi.
+
+**Karar 1, oturum bizde:** Tarayıcıda rastgele bir anahtar taşıyan çerez, Postgres'te onun özeti durur. Her istekte kullanıcı ve rol veritabanından okunur; çıkış, kapatma ve rol değişikliği hemen geçerlidir.
+
+**Karar 2, iki sabit rol:** Pazarlamacı yazar ve düzenler, onaylayıcı ayrıca onaylar. Durdurmayı ikisi de yapar: yanlış bir gönderimde onaylayıcı beklenmemeli.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| nginx'te ortak parola | API portu açıkta kalır, kimin onayladığı güvenilir biçimde bilinmez |
+| JWT | Çalınan anahtar süresi bitene kadar iptal edilemez; canlı panel header gönderemediği için yine çerez gerekir |
+| Google veya Keycloak (OIDC) | Gerçek bir şirkette doğrusu budur. Burada dış hesap veya ek servis ister |
+| Oturumu Redis'te tutmak | Redis'imiz kalıcı değil; yeniden başlayınca herkes çıkış yapmış olurdu |
+| Son düzenleyen onaylayamasın | Daha güvenli, ama tek başına deneyen biri iki hesap arasında geçmek zorunda kalır. Sonradan eklenebilir |
+
+**Korumalar** (yeni kütüphane yok, hepsi Go'nun standart kütüphanesi):
+- **Varsayılan kapalı:** Korumasız uçlar tek listede açıkça yazılıdır. Yeni eklenen bir uç, hiçbir şey yazılmazsa giriş ister.
+- **Çerez:** `HttpOnly`, `SameSite=Strict`; HTTPS'te ayrıca `Secure` ve `__Host-` adı. Kodun varsayılanı güvenli olandır, yalnızca `compose.yaml` localhost için kapatır.
+- **CSRF:** `http.CrossOriginProtection`. `SameSite` tek başına yetmez: tarayıcı, localhost'taki bütün programları aynı site sayar.
+- **Parola:** PBKDF2-SHA256, 600 bin tur. Aynı anda en fazla 2 parola kontrol edilir, yoksa giriş seli işlemciyi bitirirdi. Bilinmeyen kullanıcıda da aynı iş yapılır; cevap ve süre aynıdır.
+- **Deneme sınırı:** Kullanıcı adı başına 5 dakikada 5 deneme. Deneme, paroladan önce sayılır; aynı anda 20 deneme de 5 hak kullanır. Sayaç Postgres'tedir, çünkü Redis kapalıyken ya sınır kalkar ya kimse giremezdi.
+- **Zaman sınırları:** Oturum 1 saat kullanılmazsa veya 12 saat sonra biter. Açık panel oturum bitince en geç 30 saniyede kapanır. Gövdesi 10 saniyede gelmeyen istek kesilir.
+- **SSRF:** API, kullanıcıdan gelen hiçbir adrese istek atmaz; mesajlardaki linkler de açılmaz (#37). Müşteri verisi giden tek adres olan `PROVIDER_URL` açılışta doğrulanır. Provider başka bir adrese yönlendirirse izlenmez; bu, yanlış anahtar gibi ayar hatası sayılır ve mesaj kaybolmaz.
+- **Log:** Başarısız girişte kullanıcı adı yazılmaz, çünkü bazen oraya parola yazılır.
+
+**Demo hesapları:** Parolaları README'de olduğu için yalnızca istendiğinde oluşur. Kodun varsayılanı kapalıdır, demo ortamı olan `compose.yaml` açar. `DEMO_USERS=false` ile yeniden başlatmak var olanları kapatır ve oturumlarını bitirir. `demo-` ile başlayan ad başka kimseye verilemez.
+
+**Bedeli ve sınırlar:**
+- Kullanıcı adını bilen biri, sürekli yanlış deneyerek o kişinin girişini engelleyebilir. Açık oturumlar etkilenmez. IP başına sınır yok: istekler nginx'in arkasından geldiği için güvenilir bir IP bilmiyoruz. Tek parolayı çok sayıda kullanıcıda denemek de bu yüzden sınırlanmaz.
+- Her istek bir veritabanı sorgusu daha yapar.
+- Parola değiştirme ekranı yok; yönetici komutu yeni parola verir.
+
+**Geri alma:** Kullanıcılar ve kampanyadaki üç sütun bilerek yerinde kalır, çünkü kimin onayladığı başka yerden öğrenilemez. Oturumlar silinir, herkes yeniden giriş yapar.
+
+**Kanıt:** [deneme](docs/security/auth.sh), [çıktı](docs/security/auth.txt).
