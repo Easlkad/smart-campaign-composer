@@ -112,7 +112,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
         @edit="(text) => emit('edit', field.name, text)"
       >
         <p v-if="field.name === 'sms' && smsParts > 1">
-          Kişi başına {{ smsParts }} SMS olarak ücretlendirilir.
+          Önizlemedeki örnek müşterilere göre kişi başına {{ smsParts }} SMS olarak ücretlendirilir, bazı kişilerde farklı olabilir.
           <template v-if="current.review?.sms_size.encoding === 'UCS-2'">
             ş, ğ, ı gibi harfler veya emoji varsa bir SMS’e yalnızca 70 karakter sığar.
           </template>
