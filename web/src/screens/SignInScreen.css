@@ -1,0 +1,26 @@
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.error {
+  color: var(--color-danger-text);
+}
+
+/* It stays in the page, so that a new error in it is read aloud, but takes no row. */
+.error:empty {
+  position: absolute;
+}
+
+.form button {
+  justify-self: start;
+}

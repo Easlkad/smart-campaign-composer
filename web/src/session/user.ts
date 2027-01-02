@@ -1,0 +1,13 @@
+// The JSON shapes of backend/internal/httpapi/session.go.
+
+export interface User {
+  username: string
+  name: string
+  role: 'marketer' | 'approver'
+  /** What the role allows is decided by the backend, so ask this instead of the role. */
+  can_approve: boolean
+}
+
+export interface Session {
+  user: User
+}

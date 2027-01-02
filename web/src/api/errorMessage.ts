@@ -22,6 +22,8 @@ const messages: Record<string, string> = {
   groups_not_accepted: 'Onaylamadan önce hedef kitledeki “veya”nın doğru anlaşıldığını belirtmelisiniz.',
   invalid_rule: 'Hedef kitle kuralında hata var. Koşulları kontrol edip yeniden deneyin.',
   unclear_segment: 'Hedef kitle anlaşılamadığı için kampanya onaylanamaz.',
+  wrong_credentials: 'Kullanıcı adı veya parola yanlış.',
+  sign_in_busy: 'Şu anda çok fazla kişi giriş yapıyor. Biraz sonra yeniden deneyin.',
   unreachable: 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.',
   interrupted: 'Bağlantı yarıda kesildi. Yeniden deneyin.',
 }
