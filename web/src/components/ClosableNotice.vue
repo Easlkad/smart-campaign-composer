@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { X } from '@lucide/vue'
 import { onUnmounted, watch } from 'vue'
 
 import { dismissals } from '../notices/dismissals.ts'
@@ -20,7 +21,9 @@ onUnmounted(() => present.delete(self))
 <template>
   <div v-if="!isDismissed(id)" class="notice closable" :class="tone === 'info' ? 'notice-info' : 'notice-warning'">
     <div><slot /></div>
-    <button class="close" type="button" aria-label="Bu uyarıyı gizle" title="Gizle" @click="dismiss(id)">×</button>
+    <button class="close" type="button" aria-label="Bu uyarıyı gizle" title="Gizle" @click="dismiss(id)">
+      <X class="icon" :size="16" aria-hidden="true" />
+    </button>
   </div>
 </template>
 

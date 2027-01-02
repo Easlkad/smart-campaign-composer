@@ -184,22 +184,24 @@ progress::-moz-progress-bar {
   background: var(--color-primary);
 }
 
+/* The line says how serious it is, so that the text stays easy to read. */
 .notice {
-  padding: var(--space-3);
-  border-radius: var(--radius);
+  padding: 12px var(--space-3);
+  border-left: 3px solid var(--notice-tone);
+  background: var(--color-subtle);
 }
 
 .notice-warning {
-  background: var(--color-warning-surface);
-  color: var(--color-warning-text);
+  --notice-tone: var(--color-warning-text);
 }
 
 .notice-info {
-  background: var(--color-info-surface);
-  color: var(--color-info-text);
+  --notice-tone: var(--color-info-text);
 }
 
 .notice-danger {
+  --notice-tone: var(--color-danger-text);
+
   background: var(--color-danger-surface);
   color: var(--color-danger-text);
 }

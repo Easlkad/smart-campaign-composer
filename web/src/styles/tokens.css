@@ -20,9 +20,7 @@
   /* Behind the place that is open in the menu. */
   --color-selected: light-dark(#dfeae3, #26382e);
   --color-warning-text: light-dark(#7a4b00, #e9b872);
-  --color-warning-surface: light-dark(#fff4dc, #33270f);
   --color-info-text: light-dark(#27466b, #a9c4e6);
-  --color-info-surface: light-dark(#e8f0fa, #1c2938);
   --color-danger-text: light-dark(#9b1c1c, #f3a59c);
   --color-danger-surface: light-dark(#fdecec, #3a1d1a);
 
