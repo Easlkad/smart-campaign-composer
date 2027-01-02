@@ -28,8 +28,13 @@ func NewClient(baseURL string) *Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.MaxIdleConnsPerHost = idleConnections
 	return &Client{
-		url:  baseURL + "/messages",
-		http: &http.Client{Transport: transport, Timeout: delivery.SendTimeout},
+		url: baseURL + "/messages",
+		http: &http.Client{
+			Transport: transport, Timeout: delivery.SendTimeout,
+			// The data of customers goes to the configured address only, wherever
+			// the answer points to.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 	}
 }
 
@@ -92,6 +97,9 @@ func explainStatus(status int) delivery.OutcomeKind {
 	switch {
 	case status >= 200 && status < 300:
 		return delivery.Delivered
+	case status >= 300 && status < 400:
+		// A wrong address, like a wrong key, is not the fault of the message.
+		return delivery.Unauthorized
 	case status == http.StatusTooManyRequests:
 		return delivery.Throttled
 	case status == http.StatusServiceUnavailable:

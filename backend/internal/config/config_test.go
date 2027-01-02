@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"reflect"
+	"strings"
 	"testing"
 
 	"smart-campaign-composer/internal/content"
@@ -109,6 +110,22 @@ func TestLoadWorker(t *testing.T) {
 		delete(incomplete, name)
 		if _, err := LoadWorker(lookupIn(incomplete)); !errors.Is(err, errMissing) {
 			t.Errorf("without %s: got error %v", name, err)
+		}
+	}
+}
+
+// Customer data goes to this address, so a strange one is a mistake.
+func TestLoadWorkerChecksTheProvider(t *testing.T) {
+	for address, right := range map[string]bool{
+		"http://mock-provider:8080": true, "https://provider.example": true,
+		"mock-provider:8080": false, "file:///etc/passwd": false, "http://": false, "https://user:secret@provider.example": false,
+	} {
+		_, err := LoadWorker(lookupIn(map[string]string{"DATABASE_URL": "x", "REDIS_ADDR": "x", "PROVIDER_URL": address}))
+		if (err == nil) != right {
+			t.Errorf("%s: got error %v", address, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "secret") {
+			t.Errorf("the error shows the password: %v", err)
 		}
 	}
 }

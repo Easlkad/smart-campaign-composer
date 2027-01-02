@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 
 	"smart-campaign-composer/internal/content"
@@ -85,7 +86,7 @@ type Worker struct {
 func LoadWorker(getenv func(string) string) (Worker, error) {
 	databaseURL, databaseErr := DatabaseURL(getenv)
 	redisAddr, redisErr := required(getenv, "REDIS_ADDR")
-	providerURL, providerErr := required(getenv, "PROVIDER_URL")
+	providerURL, providerErr := loadProviderURL(getenv)
 	idempotent, idempotentErr := ProviderIsIdempotent(getenv)
 	trustedSites, trustedErr := loadTrustedSites(getenv)
 	if err := errors.Join(databaseErr, redisErr, providerErr, idempotentErr, trustedErr); err != nil {
@@ -99,6 +100,19 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 		ProviderIdempotent: idempotent,
 		TrustedSites:       trustedSites,
 	}, nil
+}
+
+// loadProviderURL is the only address that customer data is sent to.
+func loadProviderURL(getenv func(string) string) (string, error) {
+	value, err := required(getenv, "PROVIDER_URL")
+	if err != nil {
+		return "", err
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil {
+		return "", errors.New("PROVIDER_URL must be an http or https address without a password")
+	}
+	return value, nil
 }
 
 // MockProvider holds the settings of the mock-provider process.
