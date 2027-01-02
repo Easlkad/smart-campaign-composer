@@ -12,7 +12,7 @@ function channel(sent: number, waiting: number): ChannelProgress {
 
 const all = channel(0, 0)
 const running: Progress = {
-  started: true, finished: false, stopped: false, sms: all, email: all,
+  started: true, finished: false, stopped: false, stopped_at: null, stopped_by: null, finished_at: null, sms: all, email: all,
   variants: { a: { sms: channel(1100, 99), email: channel(0, 9) }, b: { sms: channel(5, 0), email: channel(6, 0) } },
 }
 

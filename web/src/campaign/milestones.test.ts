@@ -20,7 +20,7 @@ function list(...[campaign, progress]: [typeof draft | typeof approved | typeof 
 
 function progressWith(started: boolean): Progress {
   const channel = { preparing: 5, waiting: 100, sent: 1000, failed: 1, skipped: 2, unknown: 3, reasons: {} }
-  return { started, sms: channel, email: channel, variants: null, finished: false, stopped: false }
+  return { started, sms: channel, email: channel, variants: null, finished: false, stopped: false, stopped_at: null, stopped_by: null, finished_at: null }
 }
 
 test('only what has happened is listed', () => {
@@ -37,6 +37,14 @@ test('a stop before the start is a cancellation', () => {
 test('the messages are counted from the start on', () => {
   assert.equal(list(approved, progressWith(false)).at(-1), 'Onaylayan: Mehmet 2 Oca 13:32')
   assert.equal(list(approved, progressWith(true)).at(-1), 'Gönderilen: 2.000 / 2.222 mesaj')
+})
+
+test('the end of the sending, and a stop by somebody else, come with the numbers', () => {
+  const done = { ...progressWith(true), finished: true, finished_at: '2027-01-02T10:40:00Z' }
+  assert.equal(list(approved, done).at(-2), 'Tamamlanma: 2 Oca 13:40 ')
+
+  const ended = { ...done, stopped: true, stopped_at: '2027-01-02T10:39:00Z', stopped_by: mehmet }
+  assert.deepEqual(list(approved, ended).slice(-2), ['Durduran: Mehmet 2 Oca 13:39', 'Gönderilen: 2.000 / 2.222 mesaj'])
 })
 
 test('a campaign from before there were users, and from another year', () => {

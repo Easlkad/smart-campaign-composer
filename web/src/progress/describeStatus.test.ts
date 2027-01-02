@@ -15,7 +15,7 @@ const channel: ChannelProgress = { preparing: 0, waiting: 0, sent: 0, failed: 0,
 
 function progress(sms: Partial<ChannelProgress>, email: Partial<ChannelProgress>): Progress {
   const all = { sms: { ...channel, ...sms }, email: { ...channel, ...email } }
-  return { started: true, ...all, variants: null, finished: countOpen(all.sms) + countOpen(all.email) === 0, stopped: false }
+  return { started: true, ...all, variants: null, stopped_at: null, stopped_by: null, finished_at: null, finished: countOpen(all.sms) + countOpen(all.email) === 0, stopped: false }
 }
 
 test('a stopped campaign shows what was really cancelled and sent', () => {
