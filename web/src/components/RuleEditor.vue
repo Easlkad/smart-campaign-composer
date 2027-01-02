@@ -34,9 +34,9 @@ const canApply = computed(() => !props.busy && vocabulary.value !== undefined &&
 const { phase, audience: preview } = useAudiencePreview(() => edited.value, props.language, props.audience)
 const hint = computed(() => {
   if (hasGroups.value) {
-    return 'Buradaki koşullara herkes uymalı. Boş bırakılırsa yalnızca aşağıdaki gruplar geçerlidir.'
+    return form.value.conditions.length > 0 ? 'Herkes şu koşulların hepsine uymalı:' : 'Herkes için ortak koşul yok. İsterseniz ekleyin:'
   }
-  return form.value.conditions.length > 0 ? 'Müşteriler bütün koşullara uymalı.' : 'Koşul yokken bütün müşteriler seçilir.'
+  return form.value.conditions.length > 0 ? 'Müşteriler şu koşulların hepsine uymalı:' : 'Koşul yokken bütün müşteriler seçilir.'
 })
 const previewStatus = computed(() => {
   const before = formatNumber(props.audience.total)
@@ -74,19 +74,22 @@ function apply() {
       {{ loadError }} <button type="button" @click="loadVocabulary">Yeniden dene</button>
     </p>
     <template v-if="vocabulary">
-      <p class="hint">{{ hint }}</p>
+      <p class="lead">{{ hint }}</p>
       <ConditionsEditor v-model="form.conditions" :vocabulary="vocabulary" label="Herkes için" :full="isFull" />
-      <p v-if="hasGroups" class="or">{{ form.conditions.length > 0 ? 've ayrıca şunlardan en az birine uyanlar:' : 'Şunlardan en az birine uyanlar:' }}</p>
+      <p v-if="hasGroups" class="lead">{{ form.conditions.length > 0 ? 'Ayrıca şu gruplardan en az birine uymalı:' : 'Şu gruplardan en az birine uymalı:' }}</p>
       <template v-for="(group, index) in form.groups" :key="group.id">
         <p v-if="index > 0" class="or">veya</p>
         <fieldset class="group">
           <legend>{{ index + 1 }}. grup</legend>
           <ConditionsEditor v-model="group.conditions" :vocabulary="vocabulary" :label="`${index + 1}. grup`" :full="isFull" />
           <p v-if="group.conditions.length === 0" class="problem">Bu gruba en az bir koşul ekleyin veya grubu silin.</p>
-          <button class="secondary" type="button" @click="form = removeGroup(form, group.id)">{{ index + 1 }}. grubu sil</button>
+          <button class="remove-group" type="button" @click="form = removeGroup(form, group.id)">{{ index + 1 }}. grubu sil</button>
         </fieldset>
       </template>
-      <button v-if="!isFull" class="secondary alternative" type="button" @click="form = addAlternative(form)">+ “Veya” grubu ekle</button>
+      <div v-if="!isFull">
+        <button class="secondary" type="button" @click="form = addAlternative(form)">+ “Veya” grubu ekle</button>
+        <p v-if="!hasGroups && form.conditions.length > 0" class="hint">Yukarıdaki koşullar 1. grup olur. Müşterinin iki gruptan birine uyması yeter.</p>
+      </div>
     </template>
 
     <div>

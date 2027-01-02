@@ -1,0 +1,145 @@
+.frame {
+  container-type: inline-size;
+}
+
+.campaigns {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+caption {
+  padding: var(--space-4) var(--page-gutter) var(--space-1);
+  font-size: var(--text-heading);
+  font-weight: 600;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 12px var(--space-3) 12px 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+th:first-child {
+  padding-left: var(--page-gutter);
+}
+
+thead th {
+  padding-block: var(--space-1);
+  font-size: var(--text-small);
+}
+
+.brief-column {
+  width: 46%;
+}
+
+.number {
+  padding-right: var(--page-gutter);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.number b {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.created,
+.start {
+  font-variant-numeric: tabular-nums;
+}
+
+.start {
+  font-size: var(--text-small);
+}
+
+/* Says what the column does, for when there are no columns. */
+.heading {
+  display: none;
+}
+
+/* The link covers its whole row. */
+tbody tr {
+  position: relative;
+  transition: background-color var(--transition);
+}
+
+tbody tr:hover {
+  background: var(--color-subtle);
+}
+
+.brief {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.brief::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.brief:focus-visible {
+  outline: none;
+}
+
+.brief:focus-visible::after {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* Too narrow for columns: every row becomes a small block. The sidebar takes
+   room as well, so the width of the window would say too little. */
+@container (max-width: 860px) {
+  .campaigns,
+  caption,
+  tbody {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-1) var(--space-3);
+    padding: 12px var(--page-gutter);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .heading {
+    display: inline;
+  }
+
+  .campaigns tbody tr > * {
+    padding: 0;
+    border: 0;
+  }
+
+  tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .created {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    font-size: var(--text-small);
+  }
+}

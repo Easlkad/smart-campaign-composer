@@ -24,11 +24,13 @@ const types = Object.keys(conditionLabels) as Condition['type'][]
       v-model="conditions[index]!"
       :vocabulary="vocabulary"
       :problem="findProblem(condition)"
+      :joined="index > 0"
       @remove="conditions.splice(index, 1)"
     />
     <div v-if="!full" class="add" role="group" :aria-label="`${label}: koşul ekle`">
-      <button v-for="type in types" :key="type" class="secondary" type="button" @click="conditions.push(newCondition(type))">
-        + {{ conditionLabels[type] }}
+      <span class="hint" aria-hidden="true">Koşul ekle:</span>
+      <button v-for="type in types" :key="type" class="type" type="button" @click="conditions.push(newCondition(type))">
+        {{ conditionLabels[type] }}
       </button>
     </div>
   </div>

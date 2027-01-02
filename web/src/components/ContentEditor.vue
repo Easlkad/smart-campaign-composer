@@ -56,6 +56,8 @@ const status = computed(() => {
   if (waiting.value) return 'Mesajlar hazırlanıyor…'
   if (props.writing) return 'Yazılıyor…'
   if (props.locked) return 'Bu kampanyanın metinleri artık değiştirilemez.'
+  // What to do instead is said where the text would be.
+  if (props.current.phase === 'empty') return ''
   return 'Metinleri düzenleyebilirsiniz.'
 })
 const smsParts = computed(() => props.current.review?.sms_size.parts ?? 1)
@@ -66,7 +68,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
 </script>
 
 <template>
-  <section class="card editor" aria-labelledby="content-title" :aria-busy="writing">
+  <section class="editor" aria-labelledby="content-title" :aria-busy="writing">
     <header>
       <h2 id="content-title">Mesajlar</h2>
       <p class="status" role="status">{{ status }}</p>
@@ -112,7 +114,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
         @edit="(text) => emit('edit', field.name, text)"
       >
         <p v-if="field.name === 'sms' && smsParts > 1">
-          Kişi başına {{ smsParts }} SMS olarak ücretlendirilir.
+          Önizlemedeki örnek müşterilere göre kişi başına {{ smsParts }} SMS olarak ücretlendirilir, bazı kişilerde farklı olabilir.
           <template v-if="current.review?.sms_size.encoding === 'UCS-2'">
             ş, ğ, ı gibi harfler veya emoji varsa bir SMS’e yalnızca 70 karakter sığar.
           </template>
@@ -124,7 +126,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
       </button>
       <p class="hint">
         <code v-pre>{{first_name}}</code>, <code v-pre>{{last_name}}</code> ve <code v-pre>{{city}}</code>
-        gönderirken her müşterinin adı, soyadı ve şehriyle değişir. Karakter sayısı en uzun değerlerle hesaplanır.
+        gönderirken her müşterinin adı, soyadı ve şehriyle değişir. Sayaç en uzun ad, soyad ve şehirle hesaplanır, çoğu müşteride metin daha kısadır.
       </p>
       <p v-if="trustedSites && !locked" class="hint">
         {{ trustedSites.length > 0 ? `Yalnızca şu adreslere, https:// ile link verilebilir: ${trustedSites.join(', ')}` : 'Mesajlarda link kullanılamaz.' }}

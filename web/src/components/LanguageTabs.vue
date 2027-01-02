@@ -12,7 +12,7 @@ defineEmits<{ select: [language: string] }>()
     <button
       v-for="state in states"
       :key="state.language"
-      class="secondary tab"
+      class="tab"
       type="button"
       :aria-pressed="state === current"
       @click="$emit('select', state.language)"

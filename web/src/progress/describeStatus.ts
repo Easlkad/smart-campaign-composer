@@ -1,6 +1,6 @@
 import type { Campaign } from '../campaign/campaign.ts'
 import { formatDateTime, formatNumber } from '../format.ts'
-import { countOpen, type Progress } from './progress.ts'
+import { countCancelled, countOpen, type Progress } from './progress.ts'
 
 export function describeStatus(campaign: Campaign, progress: Progress | undefined, stopped: boolean): string {
   if (!progress) {
@@ -22,12 +22,8 @@ function describeSending({ sms, email }: Progress): string {
 
 function describeCancellation(progress: Progress): string {
   return progress.finished
-    ? `Kampanya başlamadan iptal edildi. ${formatNumber(countCancelled(progress))} mesajın hiçbiri gönderilmedi.`
+    ? `Kampanya başlamadan iptal edildi. ${formatNumber(countCancelled(progress.sms) + countCancelled(progress.email))} mesajın hiçbiri gönderilmedi.`
     : 'İptal ediliyor…'
-}
-
-function countCancelled({ sms, email }: Progress): number {
-  return (sms.reasons.campaign_stopped ?? 0) + (email.reasons.campaign_stopped ?? 0)
 }
 
 /** These numbers are final, unlike the estimate that was shown before the stop. */
@@ -36,7 +32,7 @@ function describeStop(progress: Progress): string {
   const unknown = sms.unknown + email.unknown
   const sentences = [
     'Kampanya durduruldu.',
-    `${formatNumber(countCancelled(progress))} mesaj iptal edildi, ${formatNumber(sms.sent + email.sent)} mesaj zaten gönderilmişti.`,
+    `${formatNumber(countCancelled(sms) + countCancelled(email))} mesaj iptal edildi, ${formatNumber(sms.sent + email.sent)} mesaj zaten gönderilmişti.`,
   ]
   if (unknown > 0) {
     sentences.push(`${formatNumber(unknown)} mesajın ulaşıp ulaşmadığı belirsiz.`)

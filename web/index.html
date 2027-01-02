@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
+    <script>
+      // Before the first paint, or the page would flash in the other colors. See src/theme/theme.ts.
+      try {
+        const theme = localStorage.getItem('theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch {
+        // The browser keeps nothing, so the system decides.
+      }
+    </script>
     <title>Smart Campaign Composer</title>
   </head>
   <body>

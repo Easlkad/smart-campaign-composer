@@ -12,12 +12,7 @@
 
 h3 {
   margin: 0;
-  font-size: 1rem;
-}
-
-progress {
-  width: 100%;
-  accent-color: var(--color-primary);
+  font-size: var(--text-body);
 }
 
 .numbers {
@@ -28,11 +23,11 @@ progress {
 
 .numbers dt {
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .numbers dd {
-  font-size: 1.25rem;
+  font-size: var(--text-large);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

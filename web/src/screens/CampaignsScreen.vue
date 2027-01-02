@@ -1,32 +1,38 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
+import { groupCampaigns } from '../campaign/groups.ts'
 import { useCampaignList } from '../campaign/useCampaignList.ts'
+import ActiveCampaigns from '../components/ActiveCampaigns.vue'
 import AppLink from '../components/AppLink.vue'
-import CampaignRow from '../components/CampaignRow.vue'
+import CampaignTable from '../components/CampaignTable.vue'
+import PageHeader from '../components/PageHeader.vue'
+
+defineProps<{ title: string }>()
 
 const { campaigns, error, load } = useCampaignList()
+const groups = computed(() => groupCampaigns(campaigns.value ?? []))
 </script>
 
 <template>
-  <main class="screen">
-    <header>
-      <h1>Kampanyalar</h1>
-      <p class="intro">En yeni 50 kampanya. Açıp düzenleyebilir veya gönderim durumunu izleyebilirsiniz.</p>
-    </header>
+  <main>
+    <PageHeader :title="title">
+      <AppLink class="button create" :to="{ screen: 'compose' }">Yeni kampanya</AppLink>
+    </PageHeader>
 
     <div v-if="error" class="notice notice-danger failure" role="alert">
       <p>{{ error }}</p>
       <button type="button" @click="load">Yeniden dene</button>
     </div>
-    <p v-else-if="!campaigns" role="status">Kampanyalar yükleniyor…</p>
-    <p v-else-if="campaigns.length === 0" class="card">
+    <p v-else-if="!campaigns" class="content" role="status">Kampanyalar yükleniyor…</p>
+    <p v-else-if="campaigns.length === 0" class="content">
       Henüz kampanya yok. <AppLink :to="{ screen: 'compose' }">İlk kampanyayı oluşturun</AppLink>.
     </p>
 
-    <ul v-if="campaigns && campaigns.length > 0" class="list">
-      <li v-for="campaign in campaigns" :key="campaign.id">
-        <CampaignRow :campaign="campaign" />
-      </li>
-    </ul>
+    <ActiveCampaigns v-if="groups.active.length > 0" :campaigns="groups.active" />
+    <CampaignTable v-if="groups.waiting.length > 0" title="Bekleyenler" :campaigns="groups.waiting" />
+    <CampaignTable v-if="groups.past.length > 0" title="Geçmiş" :campaigns="groups.past" />
+    <p v-if="campaigns && campaigns.length > 0" class="limit">En yeni 50 kampanya gösterilir.</p>
   </main>
 </template>
 
