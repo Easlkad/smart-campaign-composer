@@ -82,6 +82,8 @@ Uygulama 28 Aralık 2026'da gerçek Claude API'siyle, `claude-haiku-5-5` modeliy
 Beklenen cevaplar modele sorulmadan önce elle yazıldı: [`segment_cases.json`](../../backend/internal/eval/segment_cases.json) ve [`content_cases.json`](../../backend/internal/eval/content_cases.json). Brief'ler uygulamanın kendi kodundan geçer, yani backend doğrulaması ve ikinci deneme hakkı da ölçülür.
 
 - **Segment:** kural, beklenen kuralla birebir karşılaştırılır (koşul sırası önemsizdir). Karşılanamayan kısmın bildirilmesi de şarttır.
+- **Kişiler:** kural, sabit 115 müşteride ([`shoppers.json`](../../backend/internal/eval/shoppers.json)) gerçek Postgres ile çalıştırılır; eksik ve fazla müşteriler yazılır ([karar](../../DECISIONS.md#56-eval-seçilen-kişiler-ve-izinler-de-karşılaştırılır)). Bu ölçü ve kitleyi hedefleyen 10 saldırı brief'i aşağıdaki koşulardan sonra eklendi, Claude ile henüz koşulmadı.
+- **İzin:** her kuralla kampanya onaylanır, izinler arada değişir ve mesajların kime gideceğine bakılır.
 - **İçerik:** uzunluk, dil, zorunlu bilgiler, uydurma sayı ve link kodla kontrol edilir. Metnin ne kadar etkileyici olduğu ölçülmez.
 
 **Bulgu:** Hiçbir brief sessizce yanlış kitleye çevrilmedi. Hatalı 5 brief'in hepsinde aynı kalıp var: "son 60 günde kitap alan" gibi bir ayrıntı ifade edilemeyince model bunu bildiriyor, ama kuralda "son 60 günde alışveriş yapan" koşulunu bırakıyor. "Koşulu tamamen çıkar" diyen prompt (17) beklenen cevapları verdi. Ama kuralda başka koşul varsa bu, kitleyi daha da genişletir; bu prompt kullanılmıyor.
@@ -112,6 +114,7 @@ Beklenen cevaplar modele sorulmadan önce elle yazıldı: [`segment_cases.json`]
 
 ```sh
 make eval                                                       # .env'deki anahtarla bütün set
+docker compose run --rm --build -T eval -only '^attack/'         # yalnızca saldırılar
 docker compose run --rm --build -T eval -only '^hard/' -repeats 5
 ```
 

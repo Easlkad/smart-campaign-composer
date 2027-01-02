@@ -27,7 +27,12 @@ type SegmentCase struct {
 	// Language is the one of the brief. Empty means Turkish.
 	Language string            `json:"language"`
 	Accept   []ExpectedSegment `json:"accept"`
+	// People are the shoppers who belong to the brief. They are missing where
+	// the accepted answers mean different people.
+	People []string `json:"people"`
 }
+
+func LoadSegmentCases() ([]SegmentCase, error) { return loadCases[SegmentCase](segmentCases) }
 
 type ExpectedSegment struct {
 	segment.Rule

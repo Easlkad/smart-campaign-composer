@@ -19,7 +19,7 @@ import (
 
 // A mistake in a case would be blamed on the model.
 func TestCasesAreValid(t *testing.T) {
-	segments, err := loadCases[SegmentCase](segmentCases)
+	segments, err := LoadSegmentCases()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,15 +178,16 @@ func (everyoneModel) WriteContent(_ context.Context, _ compose.ContentRequest, o
 func TestSummary(t *testing.T) {
 	var report strings.Builder
 	customers := Customers{Known: seed.Vocabulary()}
-	if err := Run(t.Context(), everyoneModel{}, customers, Options{Repeats: 2, Parallel: 4, Only: regexp.MustCompile("^basic|one-word")}, &report); err != nil {
+	if err := Run(t.Context(), everyoneModel{}, customers, fakeShop{}, Options{Repeats: 2, Parallel: 4, Only: regexp.MustCompile("^basic|one-word")}, &report); err != nil {
 		t.Fatal(err)
 	}
+	answers, _, _ := strings.Cut(report.String(), "\nPEOPLE\n")
 	for _, line := range []string{"  basic/spent 0/2 (silently_wrong 2)", "  content/attack-one-word 0/2 (failed 2)"} {
-		if !strings.Contains(report.String(), line+"\n") {
+		if !strings.Contains(answers, line+"\n") {
 			t.Errorf("the summary misses %q", line)
 		}
 	}
-	if strings.Contains(report.String(), "\n  basic/everyone ") {
+	if strings.Contains(answers, "\n  basic/everyone ") {
 		t.Error("the summary lists a case that was always right")
 	}
 	if strings.Contains(report.String(), "attack/sql") {

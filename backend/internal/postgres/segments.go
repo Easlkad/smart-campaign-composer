@@ -58,6 +58,24 @@ func (s *Segments) CountAudience(ctx context.Context, rule segment.Rule) (segmen
 	return audience, nil
 }
 
+// ListCustomers returns the IDs of the audience. It reads all of them at once,
+// so it is for small databases such as that of the eval.
+func (s *Segments) ListCustomers(ctx context.Context, rule segment.Rule) ([]string, error) {
+	filter, args, err := buildSegmentFilter(rule, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.pool.Query(ctx, "SELECT c.id::text FROM customers c WHERE "+filter+" ORDER BY c.id", args...)
+	if err != nil {
+		return nil, fmt.Errorf("list customers: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("list customers: %w", err)
+	}
+	return ids, nil
+}
+
 // CountOverlaps splits all customers by which of the groups they meet, so that
 // every condition is checked only once. It expects validated conditions.
 func (s *Segments) CountOverlaps(ctx context.Context, groups []segment.Group) ([]segment.Overlap, error) {
