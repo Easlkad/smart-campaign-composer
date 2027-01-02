@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -105,10 +106,20 @@ type searchQuery struct {
 	oldestFirst bool
 }
 
+// hasTrigram tells whether the text index can find a text. It knows three
+// letters in a row, where the beginning of a word counts as two and its end as one.
+var hasTrigram = regexp.MustCompile(`[\pL\pN]{3}|[^\pL\pN][\pL\pN]|[\pL\pN]{2}[^\pL\pN]`)
+
 func newSearchQuery(search campaign.Search) searchQuery {
 	query := searchQuery{conditions: []string{"true"}, oldestFirst: search.OldestFirst}
 	if search.Text != "" {
-		query.add("c.brief_folded LIKE '%' || fold_letters(?) || '%'", escapeLike(search.Text))
+		column := "c.brief_folded"
+		if !hasTrigram.MatchString(search.Text) {
+			// The index cannot help, and Postgres might read all of it. It does
+			// not fit an expression, so the briefs are read instead.
+			column = "(c.brief_folded || '')"
+		}
+		query.add(column+" LIKE '%' || fold_letters(?) || '%'", escapeLike(search.Text))
 	}
 	if len(search.States) > 0 {
 		query.conditions = append(query.conditions, anyStateOf(search.States))

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"smart-campaign-composer/internal/campaign"
@@ -272,6 +273,31 @@ func TestSearchesReadFewPages(t *testing.T) {
 		query := newSearchQuery(wanted)
 		if pages := countPages(t, pool, query.matchesSQL(1001), query.args...); pages > 100 {
 			t.Errorf("%s: reads %d pages", name, pages)
+		}
+	}
+}
+
+func TestTheTextIndexIsUsedOnlyWhereItHelps(t *testing.T) {
+	pool := newTestPool(t)
+	// Any index looks better than reading the table.
+	execute(t, pool, "ALTER DATABASE "+pool.Config().ConnConfig.Database+" SET enable_seqscan = off")
+	cleanUp(t, pool, "ALTER DATABASE "+pool.Config().ConnConfig.Database+" RESET enable_seqscan")
+	pool.Reset()
+	for text, want := range map[string]bool{
+		"indirim": true, "çay": true, "%30": true, "30%": true, "a bc": true,
+		"zq": false, "ş": false, "30": false, "a%%": false, "---": false,
+	} {
+		query := newSearchQuery(campaign.Search{Text: text})
+		rows, err := pool.Query(t.Context(), "EXPLAIN "+query.matchesSQL(1001), query.args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if plan := strings.Join(lines, "\n"); strings.Contains(plan, "campaigns_brief_idx") != want {
+			t.Errorf("%q: want the index %t, got\n%s", text, want, plan)
 		}
 	}
 }
