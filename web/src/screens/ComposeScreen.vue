@@ -60,6 +60,7 @@ const requested = computed(() => saved.value !== undefined && isRequested(saved.
 const requestLost = ref(false)
 /** It changes its words instead of going away, or the fields would jump below the cursor. */
 const requestWarning = computed(() => {
+  if (campaign.requestInTheWay.value) return 'Kampanya siz düzenlerken onaya gönderildi. Son değişikliğiniz kaydedilmedi, sayfanın sonunda ne yapılacağını seçin.'
   if (requested.value) return 'Onay bekliyor. Metni değiştirirseniz onay talebi düşer.'
   return requestLost.value ? 'Onay talebi düştü. Hazır olunca yeniden onaya gönderin.' : ''
 })
@@ -455,6 +456,7 @@ function mayDiscardEdits(): boolean {
             v-if="campaign.error.value"
             :message="campaign.error.value"
             :outdated="campaign.outdated.value"
+            :endsRequest="campaign.requestInTheWay.value"
             @retry="retry"
             @reload="reload"
           />

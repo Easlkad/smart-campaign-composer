@@ -37,6 +37,7 @@ class FakeServer {
       return Response.json({ code: 'version_conflict' }, { status: 409 })
     }
     if (path.endsWith('/restore')) {
+      if (body.approval_requested_at !== campaign.approval_requested_at) return Response.json({ code: 'approval_request_changed' }, { status: 409 })
       if (this.refusal) return Response.json({ code: this.refusal }, { status: 422 })
       this.campaign = { ...campaign, ...draft(`version ${body.from_version}`), approval_requested_at: null, version: campaign.version + 1 }
     } else if (path.endsWith('/approve')) {
@@ -44,6 +45,7 @@ class FakeServer {
     } else if (path.endsWith('/request-approval')) {
       this.campaign = { ...campaign, approval_requested_at: '2026-12-28T09:00:00Z' }
     } else if (options.method === 'PUT') {
+      if (body.approval_requested_at !== campaign.approval_requested_at) return Response.json({ code: 'approval_request_changed' }, { status: 409 })
       this.campaign = { ...campaign, ...body, approval_requested_at: null, version: campaign.version + 1 }
     }
     const answer = Response.json(this.campaign)
@@ -367,4 +369,59 @@ test('a refresh does not mistake the own edit for one of somebody else', async (
   answer()
   assert.equal(await refreshing, '')
   assert.equal(campaign.outdated.value, false)
+})
+
+test('a restore ends only the request that the page shows', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+  // A Date would lose the microseconds, and the server would not know the time again.
+  const requestedAt = '2026-12-28T09:00:00.123456Z'
+  server.campaign = { ...server.campaign!, approval_requested_at: requestedAt }
+
+  const result = await campaign.restore(1)
+  assert.match(result.error, /onaya gönderildi/)
+  assert.equal(server.campaign.version, 1)
+  assert.equal(campaign.saved.value?.approval_requested_at, requestedAt)
+  assert.equal(campaign.outdated.value, false)
+
+  assert.deepEqual(await campaign.restore(1), { error: '', changed: true })
+  assert.equal(server.campaign.approval_requested_at, null)
+})
+
+test('an edit does not end a request that the person has not seen', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+  server.campaign = { ...server.campaign!, approval_requested_at: '2026-12-28T09:00:00.123456Z' }
+
+  campaign.saveSoon(draft('b'))
+  await campaign.save()
+  assert.equal(campaign.requestInTheWay.value, true)
+  assert.equal(campaign.saved.value?.approval_requested_at, '2026-12-28T09:00:00.123456Z')
+  assert.equal(server.campaign.version, 1)
+
+  // Neither more typing nor leaving the page decides for the person.
+  const requestsSoFar = server.requests.length
+  campaign.saveSoon(draft('c'))
+  assert.equal(await campaign.saveNow(), false)
+  assert.equal(server.requests.length, requestsSoFar)
+  assert.equal(campaign.unsaved.value?.texts[0]?.sms, 'c')
+
+  await campaign.retry()
+  assert.equal(server.campaign.texts[0]?.sms, 'c')
+  assert.equal(server.campaign.approval_requested_at, null)
+  assert.equal(campaign.requestInTheWay.value, false)
+  assert.equal(campaign.upToDate.value, true)
+})
+
+test('leaving the page does not end a request that the person has not decided about', async () => {
+  const campaign = newCampaign()
+  await campaign.create(origin, draft('a'))
+  server.campaign = { ...server.campaign!, approval_requested_at: '2026-12-28T09:00:00Z' }
+  campaign.saveSoon(draft('b'))
+  await campaign.save()
+
+  const requestsSoFar = server.requests.length
+  scope.stop()
+  await settle()
+  assert.equal(server.requests.length, requestsSoFar)
 })

@@ -20,17 +20,11 @@ onMounted(async () => {
 
 async function confirm() {
   if (phase.value !== 'asking' || props.restore.obstacle) return
-  const knewRequest = props.restore.requested
   phase.value = 'running'
-  // The question may have been open for a while.
-  error.value = await props.restore.prepare()
-  await nextTick()
-  if (!error.value && props.restore.requested && !knewRequest) {
-    error.value = 'Kampanya bu sırada onaya gönderildi. Geri getirirseniz bu talep düşer.'
-  }
-  const result = error.value ? undefined : await props.restore.run(props.version)
-  if (result === undefined || result.error) {
-    error.value ||= result?.error ?? ''
+  error.value = ''
+  const result = await props.restore.run(props.version)
+  if (result.error) {
+    error.value = result.error
     phase.value = 'asking'
     await keepFocus()
     return

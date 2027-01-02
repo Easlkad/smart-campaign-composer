@@ -37,8 +37,9 @@ export async function listCreators(): Promise<Person[]> {
   return (await getJSON<{ creators: Person[] }>('/campaigns/creators')).creators
 }
 
-export function updateCampaign(id: string, version: number, draft: Draft): Promise<Campaign> {
-  return putJSON(campaignPath(id), { version, ...draft })
+/** Ends the request for approval that the page shows, and is refused when there is another one. */
+export function updateCampaign({ id, version, approval_requested_at }: Campaign, draft: Draft): Promise<Campaign> {
+  return putJSON(campaignPath(id), { version, approval_requested_at, ...draft })
 }
 
 /** Asks for an approval of this version. Asking twice is safe and keeps the first request. */
@@ -74,9 +75,9 @@ export function listHistory(id: string, grouped: boolean, cursor: string | undef
   return getJSON(`${campaignPath(id)}/history?${query}`, signal)
 }
 
-/** Saves an old version once more, as the newest one. It ends a request for approval. */
-export function restoreCampaign(id: string, version: number, from: number): Promise<Campaign> {
-  return postJSON(`${campaignPath(id)}/restore`, { version, from_version: from })
+/** Saves an old version once more, as the newest one. For a request it does the same as an update. */
+export function restoreCampaign({ id, version, approval_requested_at }: Campaign, from: number): Promise<Campaign> {
+  return postJSON(`${campaignPath(id)}/restore`, { version, from_version: from, approval_requested_at })
 }
 
 export function getRevision(id: string, version: number): Promise<Revision> {

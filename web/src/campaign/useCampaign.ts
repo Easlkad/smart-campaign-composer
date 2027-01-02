@@ -24,6 +24,9 @@ export function useCampaign() {
   /** The campaign was changed or approved somewhere else. */
   const outdated = ref(false)
 
+  /** Saving would end a request for approval that the person had not seen, so they decide. */
+  const requestInTheWay = ref(false)
+
   const approved = computed(() => typeof saved.value?.approved_at === 'string')
   const upToDate = computed(
     () => saved.value !== undefined && unsaved.value === undefined && !busy.value && !outdated.value,
@@ -48,6 +51,7 @@ export function useCampaign() {
     busy.value = false
     error.value = ''
     outdated.value = false
+    requestInTheWay.value = false
   }
 
   /** Runs one request at a time. The next save needs the version of this one. */
@@ -105,7 +109,7 @@ export function useCampaign() {
 
   async function save(): Promise<void> {
     const draft = unsaved.value
-    if (draft === undefined || busy.value || outdated.value || !(await run(() => send(draft)))) {
+    if (draft === undefined || busy.value || outdated.value || requestInTheWay.value || !(await run(() => send(draft)))) {
       return
     }
     if (unsaved.value === draft) {
@@ -127,7 +131,7 @@ export function useCampaign() {
 
   function send(draft: Draft): Promise<Campaign> {
     if (saved.value) {
-      return updateCampaign(saved.value.id, saved.value.version, draft)
+      return update(saved.value, draft)
     }
     if (origin) {
       return createCampaign(origin, draft)
@@ -135,9 +139,31 @@ export function useCampaign() {
     throw new Error('there is no campaign to save')
   }
 
+  async function update(before: Campaign, draft: Draft): Promise<Campaign> {
+    try {
+      return await updateCampaign(before, draft)
+    } catch (reason) {
+      if (hasOtherRequest(reason)) {
+        await showRequest(before)
+        requestInTheWay.value = saved.value?.id === before.id
+      }
+      throw reason
+    }
+  }
+
+  /** Reads the request for approval that the server has and the page does not. */
+  async function showRequest(before: Campaign) {
+    const now = await getCampaign(before.id)
+    // Taking another version over would let the next save overwrite what somebody else has done.
+    if (now.approved_at !== before.approved_at) throw new ApiError('already_approved')
+    if (now.version !== before.version) throw new ApiError('version_conflict')
+    if (saved.value === before) saved.value = now
+  }
+
   /** Repeats what has failed, unless another step has become the right one. */
   async function retry(step?: RepeatableStep) {
     if (unsaved.value) {
+      requestInTheWay.value = false
       await save()
     } else if (step === undefined || step !== lastStep) {
       error.value = ''
@@ -176,16 +202,11 @@ export function useCampaign() {
     const before = saved.value
     if (before === undefined) return ''
     try {
-      const now = await getCampaign(before.id)
-      if (saved.value !== before || busy.value || unsaved.value) return '' // An edit on this page was faster.
-      if (now.version === before.version && now.approved_at === before.approved_at) {
-        saved.value = now
-        return ''
-      }
-      // Taking it over would let the next save overwrite what somebody else has done.
-      return stopSaving(new ApiError(now.approved_at === null ? 'version_conflict' : 'already_approved'))
+      await showRequest(before)
+      return ''
     } catch (reason) {
-      return errorMessage(reason)
+      if (saved.value !== before || busy.value || unsaved.value) return '' // An edit on this page was faster.
+      return isOutdated(reason) ? stopSaving(reason) : errorMessage(reason)
     }
   }
 
@@ -194,22 +215,26 @@ export function useCampaign() {
     if (!(await saveNow())) return { error: whyNotSaved(), changed: false }
     const before = saved.value
     if (before === undefined || !upToDate.value) return { error: error.value || notSaved, changed: false }
-    let refused = ''
+    let refused: unknown
     const done = await run(async () => {
       try {
-        return await restoreCampaign(before.id, before.version, from)
+        return await restoreCampaign(before, from)
       } catch (reason) {
         if (isOutdated(reason)) throw reason
         // The campaign is as it was, so only the question has to say so.
-        refused = restoreErrorMessage(reason)
+        refused = reason
         return before
       }
     })
-    return { error: done ? refused : error.value, changed: done && saved.value?.version !== before.version }
+    if (!done) return { error: error.value, changed: false }
+    if (refused === undefined) return { error: '', changed: saved.value?.version !== before.version }
+    // The person has to see the new request before they can end it.
+    const problem = hasOtherRequest(refused) ? await refresh() : ''
+    return { error: problem || restoreErrorMessage(refused), changed: false }
   }
 
   function whyNotSaved(): string {
-    return outdated.value ? error.value : notSaved
+    return outdated.value || requestInTheWay.value ? error.value : notSaved
   }
 
   function stopSaving(reason: unknown): string {
@@ -239,7 +264,11 @@ export function useCampaign() {
     void save()
   })
 
-  return { saved, unsaved, busy, error, outdated, approved, upToDate, load, create, changeOrigin, saveSoon, save, saveNow, request, approve, refresh, restore, replace, changeDecision, retry, clear }
+  return { saved, unsaved, busy, error, outdated, requestInTheWay, approved, upToDate, load, create, changeOrigin, saveSoon, save, saveNow, request, approve, refresh, restore, replace, changeDecision, retry, clear }
+}
+
+function hasOtherRequest(reason: unknown): boolean {
+  return reason instanceof ApiError && reason.code === 'approval_request_changed'
 }
 
 function isOutdated(reason: unknown): boolean {
