@@ -17,6 +17,7 @@ async function turn(cursor: string | null) {
   emit('turn', cursor)
   await nextTick()
   top.value?.scrollIntoView()
+  top.value?.querySelector('h2')?.focus({ preventScroll: true }) // The button waits for the answer.
 }
 </script>
 

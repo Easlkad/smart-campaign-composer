@@ -10,7 +10,7 @@ defineProps<{ title: string; campaigns: CampaignSummary[] }>()
 <template>
   <div class="frame">
     <table class="campaigns">
-      <caption>{{ title }}</caption>
+      <caption><h2 tabindex="-1">{{ title }}</h2></caption>
       <thead>
         <tr>
           <th class="brief-column" scope="col">Brief</th>

@@ -10,8 +10,6 @@
 
 caption {
   padding: var(--space-4) var(--page-gutter) var(--space-1);
-  font-size: var(--text-heading);
-  font-weight: 600;
   text-align: left;
 }
 

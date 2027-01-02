@@ -16,8 +16,3 @@
 .people {
   font-size: var(--text-small);
 }
-
-/* The focus comes here after the approval, not by the keyboard. */
-h2:focus {
-  outline: none;
-}

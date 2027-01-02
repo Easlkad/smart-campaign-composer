@@ -10,7 +10,7 @@ defineProps<{ campaigns: CampaignSummary[] }>()
 
 <template>
   <section class="active" aria-labelledby="active-title">
-    <h2 id="active-title">Şu an gönderilenler</h2>
+    <h2 id="active-title" tabindex="-1">Şu an gönderilenler</h2>
     <ul>
       <li v-for="campaign in campaigns" :key="campaign.id">
         <AppLink class="campaign" :to="{ screen: 'campaign', id: campaign.id }">

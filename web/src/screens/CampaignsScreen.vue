@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
 import { readQuery, turnPage, writeFilters } from '../campaign/filters.ts'
 import { groupCampaigns } from '../campaign/groups.ts'
@@ -15,6 +15,7 @@ import PageHeader from '../components/PageHeader.vue'
 import { formatNumber } from '../format.ts'
 import { pushRoute, replaceRoute } from '../navigation/navigation.ts'
 import { campaignsRoute } from '../navigation/routes.ts'
+import { useKeptFocus } from '../navigation/useKeptFocus.ts'
 
 const props = defineProps<{ title: string; search?: string }>()
 
@@ -36,6 +37,9 @@ const status = computed(() => {
   return shown.value?.page ? `${formatNumber(shown.value.page.total)} kampanya bulundu` : ''
 })
 const groups = computed(() => groupCampaigns(shown.value?.campaigns ?? []))
+
+const results = useTemplateRef('results')
+useKeptFocus(results, [shown, error], () => results.value?.querySelector<HTMLElement>('.failure button, h2') ?? document.getElementById('title'))
 </script>
 
 <template>
@@ -56,28 +60,30 @@ const groups = computed(() => groupCampaigns(shown.value?.campaigns ?? []))
       @clear="clear"
     />
 
-    <div v-if="error" class="notice notice-danger failure" role="alert">
-      <p>{{ error }}</p>
-      <button type="button" :disabled="loading" @click="retry">{{ loading ? 'Deneniyor…' : 'Yeniden dene' }}</button>
-    </div>
-    <p class="status" :class="{ quiet: shown || error }" role="status">{{ status }}</p>
+    <div ref="results">
+      <div v-if="error" class="notice notice-danger failure" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" :aria-disabled="loading" @click="loading || retry()">{{ loading ? 'Deneniyor…' : 'Yeniden dene' }}</button>
+      </div>
+      <p class="status" :class="{ quiet: shown || error }" role="status">{{ status }}</p>
 
-    <div v-if="shown" class="list" :class="{ outdated: loading }" :aria-busy="loading">
-      <p v-if="shown.campaigns.length === 0" class="content">
-        <template v-if="shown.query">Bu filtrelere uyan kampanya yok. Filtreleri değiştirin veya temizleyin.</template>
-        <template v-else>Henüz kampanya yok. <AppLink :to="{ screen: 'compose' }">İlk kampanyayı oluşturun</AppLink>.</template>
-      </p>
-      <CampaignResults v-else-if="shown.page" :page="shown.page" :busy="loading" @turn="(cursor) => history.push(turnPage(search, cursor))" />
-      <template v-else>
-        <ActiveCampaigns v-if="groups.active.length > 0" :campaigns="groups.active" />
-        <CampaignTable v-if="groups.requested.length > 0" title="Onay bekleyenler" :campaigns="groups.requested" />
-        <CampaignTable v-if="groups.waiting.length > 0" title="Taslaklar ve zamanlananlar" :campaigns="groups.waiting" />
-        <CampaignTable v-if="groups.past.length > 0" title="Geçmiş" :campaigns="groups.past" />
-        <p class="limit">
-          En yeni 50 kampanya ve en uzun süredir onay bekleyen 50 kampanya gösterilir.
-          <AppLink :to="campaignsRoute('view=all')">Bütün kampanyalar</AppLink>
+      <div v-if="shown" class="list" :class="{ outdated: loading }" :aria-busy="loading">
+        <p v-if="shown.campaigns.length === 0" class="content">
+          <template v-if="shown.query">Bu filtrelere uyan kampanya yok. Filtreleri değiştirin veya temizleyin.</template>
+          <template v-else>Henüz kampanya yok. <AppLink :to="{ screen: 'compose' }">İlk kampanyayı oluşturun</AppLink>.</template>
         </p>
-      </template>
+        <CampaignResults v-else-if="shown.page" :page="shown.page" :busy="loading" @turn="(cursor) => history.push(turnPage(search, cursor))" />
+        <template v-else>
+          <ActiveCampaigns v-if="groups.active.length > 0" :campaigns="groups.active" />
+          <CampaignTable v-if="groups.requested.length > 0" title="Onay bekleyenler" :campaigns="groups.requested" />
+          <CampaignTable v-if="groups.waiting.length > 0" title="Taslaklar ve zamanlananlar" :campaigns="groups.waiting" />
+          <CampaignTable v-if="groups.past.length > 0" title="Geçmiş" :campaigns="groups.past" />
+          <p class="limit">
+            En yeni 50 kampanya ve en uzun süredir onay bekleyen 50 kampanya gösterilir.
+            <AppLink :to="campaignsRoute('view=all')">Bütün kampanyalar</AppLink>
+          </p>
+        </template>
+      </div>
     </div>
   </main>
 </template>
