@@ -1,6 +1,6 @@
 // The JSON shapes of docs/api/campaign-history.md.
 
-import type { Person } from '../campaign/campaign.ts'
+import type { Draft, Person } from '../campaign/campaign.ts'
 import type { Variant } from '../content/variants.ts'
 
 export type EventKind =
@@ -45,6 +45,13 @@ export interface HistoryEvent {
     scheduled_at?: string
     from_version?: number
   }
+}
+
+/** A version of the draft as it was saved. */
+export interface Revision extends Draft {
+  version: number
+  at: string
+  by: Person | null
 }
 
 /** The newest events first. */

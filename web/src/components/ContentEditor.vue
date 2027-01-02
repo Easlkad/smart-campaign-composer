@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { FieldName } from '../content/content.ts'
+import { fieldLabels, type FieldName } from '../content/content.ts'
 import type { TextState } from '../content/textDraft.ts'
 import type { Angle, Variant } from '../content/variants.ts'
 import { nameLanguage } from '../segment/languages.ts'
@@ -10,11 +10,7 @@ import LanguageTabs from './LanguageTabs.vue'
 import VariantPicker from './VariantPicker.vue'
 import VariantTabs from './VariantTabs.vue'
 
-const fields: { name: FieldName; label: string; rows?: number }[] = [
-  { name: 'sms', label: 'SMS', rows: 4 },
-  { name: 'email_subject', label: 'Email konusu' },
-  { name: 'email_body', label: 'Email metni', rows: 9 },
-]
+const fields: { name: FieldName; rows?: number }[] = [{ name: 'sms', rows: 4 }, { name: 'email_subject' }, { name: 'email_body', rows: 9 }]
 
 const props = defineProps<{
   /** One for each language, and in an A/B test one more for text B. */
@@ -109,7 +105,7 @@ function findingsOf(kind: 'problems' | 'warnings', name: FieldName) {
         :key="field.name"
         :name="field.name"
         :subject="[brief, current.language, current.variant]"
-        :label="field.label"
+        :label="fieldLabels[field.name]"
         :rows="field.rows"
         :text="current.content[field.name]"
         :size="current.sizes[field.name]"

@@ -1,7 +1,7 @@
 import type { Campaign, Decision, Draft, Origin, Person } from '../campaign/campaign.ts'
 import type { CampaignSummary } from '../campaign/summary.ts'
 import type { VariantCounts } from '../content/variants.ts'
-import type { HistoryPage } from '../history/history.ts'
+import type { HistoryPage, Revision } from '../history/history.ts'
 import { getJSON, postJSON, putJSON } from './http.ts'
 
 export function createCampaign(origin: Origin, draft: Draft): Promise<Campaign> {
@@ -72,6 +72,10 @@ export function stopCampaign(id: string): Promise<Campaign> {
 export function listHistory(id: string, grouped: boolean, cursor: string | undefined, signal: AbortSignal): Promise<HistoryPage> {
   const query = new URLSearchParams({ grouped: String(grouped), ...(cursor && { cursor }) })
   return getJSON(`${campaignPath(id)}/history?${query}`, signal)
+}
+
+export function getRevision(id: string, version: number): Promise<Revision> {
+  return getJSON(`${campaignPath(id)}/revisions/${version}`)
 }
 
 function campaignPath(id: string): string {

@@ -7,6 +7,7 @@ const messages: Record<string, string> = {
   llm_limit_reached: 'Bu saat için yapay zekâ kullanım sınırı doldu. Bir sonraki saatte yeniden deneyin.',
   llm_unavailable: 'Yapay zekâ servisine ulaşılamıyor. Biraz sonra yeniden deneyin.',
   campaign_not_found: 'Bu kampanya bulunamadı.',
+  revision_not_found: 'Bu sürüm saklanmamış.',
   version_conflict: 'Bu kampanya başka bir yerde değiştirildi. Ekrandaki hali güncel değil.',
   already_approved: 'Bu kampanya başka bir yerde onaylandı. Ekrandaki hali güncel değil.',
   approval_not_requested: 'Bu kampanya onay beklemiyor: onaya gönderilmemiş veya sonradan değiştirilmiş. Ekrandaki hali güncel değil.',

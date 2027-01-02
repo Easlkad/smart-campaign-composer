@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { Ban, CircleAlert, CircleCheck, CircleDot, CircleStop, CircleX, Clock, History, Pencil, Plus, Undo2, UserCheck } from '@lucide/vue'
-import { computed, type Component } from 'vue'
+import { computed, ref, type Component } from 'vue'
 
 import { formatMoments } from '../format.ts'
 import { describeEvent } from '../history/describeEvent.ts'
 import type { EventKind, HistoryEvent } from '../history/history.ts'
+import type { LoadRevision } from '../history/useRevisions.ts'
+import RevisionComparison from './RevisionComparison.vue'
 
-const props = defineProps<{ event: HistoryEvent; testing: boolean }>()
+const props = defineProps<{ event: HistoryEvent; testing: boolean; currentVersion: number; loadRevision: LoadRevision }>()
+
+const open = ref(false)
 
 const looks: Record<EventKind, { icon: Component; tone?: 'good' | 'warning' | 'danger' }> = {
   created: { icon: Plus },
@@ -27,15 +31,27 @@ const description = computed(() => describeEvent(props.event, props.testing))
 </script>
 
 <template>
-  <li class="line">
-    <component :is="look.icon" class="icon" :class="look.tone" :size="18" aria-hidden="true" />
-    <div class="what">
-      <p>
-        <strong v-if="description.subject">{{ description.subject }}</strong> {{ description.text }}
-      </p>
-      <p v-if="description.detail" class="detail">{{ description.detail }}</p>
+  <li>
+    <div class="line">
+      <component :is="look.icon" class="icon" :class="look.tone" :size="18" aria-hidden="true" />
+      <div class="what">
+        <p>
+          <strong v-if="description.subject">{{ description.subject }}</strong> {{ description.text }}
+        </p>
+        <p v-if="description.detail" class="detail">{{ description.detail }}</p>
+      </div>
+      <time class="when" :datetime="event.at">{{ formatMoments(event.began_at, event.at) }}</time>
+      <button v-if="event.previous_version !== null" class="compare" type="button" :aria-expanded="open" @click="open = !open">
+        {{ open ? 'Karşılaştırmayı kapat' : 'Karşılaştır' }}
+      </button>
     </div>
-    <time class="when" :datetime="event.at">{{ formatMoments(event.began_at, event.at) }}</time>
+    <RevisionComparison
+      v-if="open && event.previous_version !== null"
+      :before="event.previous_version"
+      :after="event.version"
+      :currentVersion="currentVersion"
+      :load="loadRevision"
+    />
   </li>
 </template>
 

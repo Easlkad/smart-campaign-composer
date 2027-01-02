@@ -3,6 +3,7 @@ import { nextTick, ref, useTemplateRef } from 'vue'
 
 import type { Campaign } from '../campaign/campaign.ts'
 import { keyOf, useHistory } from '../history/useHistory.ts'
+import { createRevisions } from '../history/useRevisions.ts'
 import HistoryLine from './HistoryLine.vue'
 
 /** The list follows one campaign, so its parent sets the ID as the key. */
@@ -10,6 +11,8 @@ const props = defineProps<{ campaign: Campaign }>()
 
 const everySave = ref(false)
 const { shown, error, loading, loadOlder, retry } = useHistory(props.campaign.id, () => !everySave.value, () => props.campaign)
+
+const loadRevision = createRevisions(props.campaign.id)
 
 const list = useTemplateRef('list')
 
@@ -33,7 +36,15 @@ async function press(load: () => Promise<void>) {
       <label class="choice"><input v-model="everySave" type="checkbox" /> Her kaydı ayrı göster</label>
     </div>
     <ol v-if="shown" ref="list" :class="{ outdated: shown.grouped === everySave }">
-      <HistoryLine v-for="event in shown.events" :key="keyOf(event, shown.grouped)" tabindex="-1" :event="event" :testing="campaign.angle_b !== ''" />
+      <HistoryLine
+        v-for="event in shown.events"
+        :key="keyOf(event, shown.grouped)"
+        tabindex="-1"
+        :event="event"
+        :testing="campaign.angle_b !== ''"
+        :currentVersion="campaign.version"
+        :loadRevision="loadRevision"
+      />
     </ol>
     <p v-else-if="loading" class="bottom" role="status">Geçmiş yükleniyor…</p>
     <div v-if="error" class="bottom">
