@@ -39,8 +39,9 @@ export function useCampaignFilters(search: () => string, history: History) {
     else history.push(address)
   }
 
+  /** The plain list stays, when it was open without filters. */
   function clear() {
-    change(noFilters)
+    change({ ...noFilters, all: filters.value.all })
     text.value = ''
   }
 

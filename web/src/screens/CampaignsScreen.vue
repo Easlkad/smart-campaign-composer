@@ -34,7 +34,8 @@ const { shown, error, loading, retry } = useCampaignList(
 /** Read aloud, and on the screen only as long as there is nothing else to see. */
 const status = computed(() => {
   if (loading.value) return 'Kampanyalar yükleniyor…'
-  return shown.value?.page ? `${formatNumber(shown.value.page.total)} kampanya bulundu` : ''
+  if (shown.value?.page) return `${formatNumber(shown.value.page.total)} kampanya bulundu`
+  return shown.value?.campaigns.length ? 'Kampanyalar gruplar hâlinde gösteriliyor' : ''
 })
 const groups = computed(() => groupCampaigns(shown.value?.campaigns ?? []))
 

@@ -84,3 +84,12 @@ test('a closed list applies nothing', () => {
   mock.timers.tick(1000)
   assert.deepEqual(steps, [])
 })
+
+test('clearing the filters stays in the plain list, or goes back to the groups', () => {
+  search.value = 'status=draft&view=all'
+  const list = open()
+  list.clear()
+  list.change({ states: ['draft'], all: false })
+  list.clear()
+  assert.deepEqual(steps, ['push view=all', 'push status=draft', 'push '])
+})
