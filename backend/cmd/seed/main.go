@@ -27,7 +27,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	pool, err := postgres.Connect(ctx, databaseURL)
+	pool, err := postgres.Connect(ctx, databaseURL, 1)
 	if err != nil {
 		return fmt.Errorf("connect to postgres: %w", err)
 	}

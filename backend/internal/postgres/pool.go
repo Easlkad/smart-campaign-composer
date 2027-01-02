@@ -8,13 +8,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// maxConnections of one process. The default grows with the processors of the
-// machine, so nobody could tell how many processes fit below the 100
-// connections that Postgres accepts.
-const maxConnections = 10
-
-// Connect opens a connection pool and checks that the database answers.
-func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
+// Connect opens a connection pool and checks that the database answers. Every
+// process says how many connections it needs at most, because Postgres accepts
+// only 100 for all of them. The default of the pool grows with the processors
+// of the machine, so nobody could tell how many processes fit.
+func Connect(ctx context.Context, databaseURL string, maxConnections int32) (*pgxpool.Pool, error) {
 	settings, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("read database url: %w", err)

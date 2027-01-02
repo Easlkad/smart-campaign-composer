@@ -832,3 +832,29 @@ Son satırdaki mesaj müşteriye ulaşmış olabilir; "iptal edildi" demek yanl�
 **Bedeli:** Her kayıt için Redis'e bir küçük soru daha. Her silme bütün kuralların kaydını geçersiz kılar; toplu silmede bir sonraki kontrol yavaştır.
 
 **Kanıt:** [ölçüm](docs/performance/README.md#metin-kontrolünün-cachei).
+
+## 44. Bağlantı havuzu: API 10, worker 4
+
+**Sorun:** Her süreç 10 bağlantı açabiliyordu. 20 worker, Postgres'in kabul ettiği 100 bağlantıyı dolduruyordu.
+
+**Karar:** Sayıyı her süreç kendisi söyler: API 10, worker 4, tek seferlik komutlar 1.
+
+| 5 milyon müşteri | Gönderim | Açık bağlantı | Sırasını kaçıran |
+|---|---|---|---|
+| 2 worker, havuz 10 | 173/sn | 15 | 0 |
+| 2 worker, havuz 4 | 174/sn | 11 | 0 |
+| 2 worker, havuz 2 | 171/sn | 7 | 0 |
+| 2 worker, havuz 1 | 166/sn | 5 | **120** |
+| 20 worker, havuz 10 | 173/sn | **95** | 10 |
+| 20 worker, havuz 4 | 172/sn | 74 | 0 |
+
+Worker'a iki bağlantı yetiyor; kalan ikisi paydır. API'de ağır sorgular paylaşıldığı için (#45) 50 kişi yazarken en çok 6 bağlantı kullanıldı.
+
+**Alternatifler:**
+- Havuzu büyütmek: ağır sorguyu hızlandırmaz. Havuz 40 iken bile metin kontrolünün ortancası 22 saniyeydi.
+- PgBouncer: çok sayıda süreç için doğru araç, ama yeni bir servis. Bu ölçekte gerekmiyor; denenmedi.
+- `max_connections` değerini artırmak: her bağlantı Postgres'te bellek tutar ve asıl ihtiyaç bu değil.
+
+**Bedeli:** Bir API ile yaklaşık 20 worker'dan fazlası yine `max_connections` veya PgBouncer ister.
+
+**Kanıt:** [ham çıktı](docs/performance/pool.txt).

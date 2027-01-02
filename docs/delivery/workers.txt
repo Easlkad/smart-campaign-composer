@@ -13,3 +13,12 @@ messages are being written       97      98            124       0
 20 workers, worst case 4 x       98      98            120     378
 provider: {"delivered":24814,"delivered_twice":0,"repeated":249,"over_limit":2,"throttled":578,"failed":1354,"rejected":287}
 messages: failed rejected 287|pending - 474826|pending no_answer 1|pending throttled 6|pending unavailable 8|sending - 30|sent - 24842
+
+# with 4 connections per worker, and the normal limit of 100 in Postgres
+up exit 0
+phase                         leave  arrive    sms+email/s  missed
+messages are being written       98     103            189       0
+20 workers, nothing is wrong     96      96            190       0
+20 workers, worst case 4 x       98      98            118     394
+provider: {"delivered":6863,"delivered_twice":0,"repeated":67,"over_limit":9,"throttled":138,"failed":347,"rejected":89}
+messages: failed rejected 89|pending - 492983|pending no_answer 5|pending throttled 5|pending unavailable 8|sending - 38|sending unavailable 1|sent - 6871

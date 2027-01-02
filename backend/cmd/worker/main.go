@@ -30,6 +30,10 @@ import (
 // messages of one second closer together.
 const messagesPerSecond = 95
 
+// maxConnections is small, because there may be many workers. Two are enough
+// for the full speed. With a single one, messages miss their turn.
+const maxConnections = 4
+
 func main() { process.Main(run) }
 
 func run(ctx context.Context, logger *slog.Logger) error {
@@ -38,7 +42,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	pool, err := postgres.Connect(ctx, cfg.DatabaseURL)
+	pool, err := postgres.Connect(ctx, cfg.DatabaseURL, maxConnections)
 	if err != nil {
 		return fmt.Errorf("connect to postgres: %w", err)
 	}
