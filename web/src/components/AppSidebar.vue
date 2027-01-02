@@ -3,6 +3,7 @@ import { menu } from '../navigation/menu.ts'
 import { currentRoute } from '../navigation/navigation.ts'
 import { sectionOf, type Route } from '../navigation/routes.ts'
 import AppLink from './AppLink.vue'
+import ThemePicker from './ThemePicker.vue'
 
 /** An open campaign belongs to the list, but is not the page that the link opens. */
 function describeCurrent(to: Route): 'page' | 'true' | undefined {
@@ -29,6 +30,7 @@ function describeCurrent(to: Route): 'page' | 'true' | undefined {
         </AppLink>
       </div>
     </nav>
+    <ThemePicker class="themes" />
   </div>
 </template>
 
