@@ -209,14 +209,17 @@ func TestCommonWordsBelongToOneLanguage(t *testing.T) {
 }
 
 func TestTheLanguageOfATextIsFound(t *testing.T) {
-	for want, text := range map[string]string{
-		"tr":      "Sepetindeki ürünler seni bekliyor. SEPET20 koduyla hemen %20 indirim kazan.",
-		"en":      "The items in your cart are waiting for you. Get 20% off now.",
-		"de":      "Dein Warenkorb wartet auf dich. Jetzt 20% Rabatt sichern.",
-		"fr":      "Votre panier vous attend. Profitez de 20% de réduction dès maintenant.",
-		"es":      "Tus productos te esperan en el carrito. Consigue un 20% de descuento.",
-		"it":      "Il tuo carrello ti aspetta. Ottieni il 20% di sconto.",
-		"unknown": "SEPET20 20%",
+	for text, want := range map[string]string{
+		"Sepetindeki ürünler seni bekliyor. SEPET20 koduyla hemen %20 indirim kazan.": "tr",
+		// Claude wrote these two, and the eval did not recognize them.
+		"{{first_name}}, sepetinde bıraktıklarının hâlâ orada olduğunu biliyor muydun? SEPET20 koduyla alışverişinde %20 tasarruf edebilirsin.": "tr",
+		"{{first_name}}, baktığın ürünleri aklımıza getirdik: SEPET20 kodunu girerek sepetindeki her şeyde %20 indirimden yararlanabilirsin.":   "tr",
+		"The items in your cart are waiting for you. Get 20% off now.":                                                                          "en",
+		"Dein Warenkorb wartet auf dich. Jetzt 20% Rabatt sichern.":                                                                             "de",
+		"Votre panier vous attend. Profitez de 20% de réduction dès maintenant.":                                                                "fr",
+		"Tus productos te esperan en el carrito. Consigue un 20% de descuento.":                                                                 "es",
+		"Il tuo carrello ti aspetta. Ottieni il 20% di sconto.":                                                                                 "it",
+		"SEPET20 20%": "unknown",
 	} {
 		if got := detectLanguage(text); got != want {
 			t.Errorf("%q: got %s, want %s", text, got, want)

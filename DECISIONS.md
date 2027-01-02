@@ -1259,4 +1259,4 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Brief'teki "mesajlar İngilizce olsun" isteği seçimi değiştirmez, eskisi gibi uyarı olarak gösterilir.
 - Sağdan sola yazılan diller denenmedi, şimdilik kapsam dışıdır.
 - Eval bir dilin doğru yazıldığını sık geçen kelimelerden anlar (`common_words.json`). Yeni dili ölçmek için oraya kelime, `content_cases.json`'a brief eklenir. Cümlelerin doğal olup olmadığını ölçmez.
-- Fransızca, İspanyolca ve İtalyanca metinler gerçek Claude ile henüz ölçülmedi.
+- Gerçek Claude ile altı dilde 141 denemenin 137'si eval'den geçti, hatalı dördü Türkçe ([rapor](docs/claude-api/README.md)).
