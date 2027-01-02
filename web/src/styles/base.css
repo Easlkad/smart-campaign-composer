@@ -229,3 +229,30 @@ progress::-moz-progress-bar {
     --page-gutter: var(--space-3);
   }
 }
+
+/* With the high contrast of the system, backgrounds do not tell anything apart. */
+@media (forced-colors: active) {
+  :is([aria-current], [aria-pressed='true']) {
+    background: Highlight !important;
+    color: HighlightText !important;
+    forced-color-adjust: none;
+  }
+
+  progress {
+    border: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+
+  progress,
+  progress::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  progress::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  progress::-moz-progress-bar {
+    background: Highlight;
+  }
+}
