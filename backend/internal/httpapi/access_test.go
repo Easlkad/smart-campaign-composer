@@ -24,7 +24,7 @@ type fakeAccounts struct {
 	endsAfter int
 	checks    int
 	// uses is the number of requests that have extended the session.
-	uses int
+	uses      int
 	signedOut []string
 }
 
@@ -144,6 +144,7 @@ func TestWhoMayApproveAndStop(t *testing.T) {
 		// by is the field that must name the user.
 		by string
 	}{
+		{account.Marketer, "/campaigns/7/request-approval", `{"version":1}`, http.StatusOK, "approval_requested_by"},
 		{account.Marketer, "/campaigns/7/approve", `{"version":1}`, http.StatusForbidden, ""},
 		{account.Approver, "/campaigns/7/approve", `{"version":1}`, http.StatusOK, "approved_by"},
 		{account.Marketer, "/campaigns/7/stop", "", http.StatusOK, "stopped_by"},

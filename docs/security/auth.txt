@@ -5,16 +5,23 @@ cookie:                       Set-Cookie: campaign_session=...; Path=/; Max-Age=
 approved by the marketer:     403 not_allowed
 approved from another site:   403 cross_origin
 messages until now:           0
+approved before the request:  409 approval_not_requested
+approval requested:           200  "version":1 "approval_requested_at":"2027-01-02T09:46:35.230054Z" "approval_requested_by":{"username":"demo-pazarlama"
+saved without a change:       200  "version":1 "approval_requested_at":"2027-01-02T09:46:35.230054Z" "approval_requested_by":{"username":"demo-pazarlama"
+saved with another text:      200  "version":2 "approval_requested_at":null "approval_requested_by":null}
+approved after the edit:      409 approval_not_requested
+requested for the old text:   409 version_conflict
+requested again:              200
 approved by the approver:     200
 stopped by the marketer:      200
-people:                       "created_by":{"username":"demo-pazarlama","name":"Demo Pazarlamacı"} "approved_by":{"username":"demo-onay","name":"Demo Onaylayıcı"} "stopped_by":{"username":"demo-pazarlama","name":"Demo Pazarlamacı"} 
+people:                       "created_by":{"username":"demo-pazarlama","name":"Demo Pazarlamacı"} "approved_by":{"username":"demo-onay","name":"Demo Onaylayıcı"} "stopped_by":{"username":"demo-pazarlama","name":"Demo Pazarlamacı"}
 minutes left after the list:  30, its creator "created_by":{"username":"demo-pazarlama","name":"Demo Pazarlamacı"}
 after opening a campaign:     60
 stored token is a hash:       t
-20 wrong passwords at once:   5 x 401  15 x 429  
+20 wrong passwords at once:   5 x 401  15 x 429
 then the right one:           429 too_many_attempts
 the open session still works: 200
-seconds, known and unknown:   0.084715 0.086049 0.084177 0.083536
+seconds, known and unknown:   0.079759 0.079751 0.080678 0.080387
 a body that never arrives:    HTTP/1.1 400 Bad Request after 10 s
 events of an open panel:       30
 panel closed after:           30 s, signed out after 3 s

@@ -45,6 +45,11 @@ func (s *fakeStore) Update(_ context.Context, _ string, _ int, draft Draft, unsu
 	return s.saved, nil
 }
 
+func (s *fakeStore) RequestApproval(context.Context, string, account.UserID, int) (Campaign, error) {
+	s.changes++
+	return s.saved, nil
+}
+
 func (s *fakeStore) Approve(context.Context, string, account.UserID, Approval) (Campaign, error) {
 	s.changes++
 	return s.saved, nil
@@ -71,6 +76,8 @@ func (fakeAudience) LongestValues(context.Context, segment.Rule) (content.Recipi
 }
 
 var (
+	someone      = account.User{ID: "someone", Username: "someone", Role: account.Approver}
+	bySomeone    = &Person{Username: "someone"}
 	validContent = content.Content{SMS: "Merhaba {{first_name}}", EmailSubject: "Konu", EmailBody: "Metin"}
 	validTexts   = []Text{{Language: "tr", Variant: content.A, Content: validContent}}
 	unknownCity  = segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Atlantis"}}}}
@@ -186,9 +193,9 @@ func TestApprove(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tt.saved.Language = "tr"
+			tt.saved.Language, tt.saved.CreatedBy = "tr", bySomeone
 			store := &fakeStore{saved: tt.saved}
-			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", "someone", Approval{Version: 3, GapsAccepted: tt.gapsAccepted, EveryoneAccepted: true})
+			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", someone, Approval{Version: 3, GapsAccepted: tt.gapsAccepted, EveryoneAccepted: true})
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("got error %v, want %v", err, tt.wantErr)
 			}
@@ -203,7 +210,7 @@ func TestADeclinedCampaignIsNeverApproved(t *testing.T) {
 	store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}, Version: 1, Declined: "fraud"}}
 	everythingAccepted := Approval{Version: 1, GapsAccepted: true, EveryoneAccepted: true, FallbacksAccepted: []string{"en"}}
 
-	_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", "someone", everythingAccepted)
+	_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", someone, everythingAccepted)
 	var declined *compose.DeclinedError
 	if !errors.As(err, &declined) || declined.Reason != "fraud" {
 		t.Errorf("got error %v, want the reason", err)
@@ -234,10 +241,84 @@ func TestANameOutsideTheAudienceDoesNotStopAnApproval(t *testing.T) {
 		rule segment.Rule
 		want error
 	}{{"ankara", ankara, nil}, {"everybody", segment.Rule{}, ErrInvalidContent}} {
-		store := &fakeStore{saved: Campaign{Version: 1, Draft: Draft{Rule: tt.rule, Texts: texts}}}
-		_, err := NewService(store, farAwayName{}, nil).Approve(t.Context(), "id", "someone", Approval{Version: 1, EveryoneAccepted: true})
+		store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Draft: Draft{Rule: tt.rule, Texts: texts}}}
+		_, err := NewService(store, farAwayName{}, nil).Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true})
 		if !errors.Is(err, tt.want) {
 			t.Errorf("%s: got error %v, want %v", tt.name, err, tt.want)
+		}
+	}
+}
+
+func TestOnlyRequestedWorkOfOthersIsApproved(t *testing.T) {
+	requested := ApprovalRequest{RequestedAt: new(time.Now()), RequestedBy: &Person{Username: "another"}}
+	for _, tt := range []struct {
+		name    string
+		creator *Person
+		request ApprovalRequest
+		want    error
+	}{
+		{"their own", bySomeone, ApprovalRequest{}, nil},
+		{"of somebody else", &Person{Username: "another"}, ApprovalRequest{}, ErrApprovalNotRequested},
+		{"of somebody unknown", nil, ApprovalRequest{}, ErrApprovalNotRequested},
+		{"requested", &Person{Username: "another"}, requested, nil},
+	} {
+		store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: tt.creator, ApprovalRequest: tt.request, Draft: Draft{Texts: validTexts}}}
+		_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true})
+		if !errors.Is(err, tt.want) || (store.changes == 1) != (tt.want == nil) {
+			t.Errorf("%s: got error %v and %d changes, want %v", tt.name, err, store.changes, tt.want)
+		}
+	}
+}
+
+func TestOnlyReadyCampaignsWaitForApproval(t *testing.T) {
+	invalid := []Text{{Language: "tr", Variant: content.A}}
+	outdated := []Text{{Language: "tr", Variant: content.A, Content: validContent, WrittenFor: &unknownCity}}
+	gap := []segment.Gap{{Quote: "kadın", Reason: segment.NotSelectable}}
+	var declined *compose.DeclinedError
+	var old *OutdatedTextsError
+	for name, tt := range map[string]struct {
+		saved Campaign
+		check func(error) bool
+	}{
+		"ready":         {Campaign{Version: 1, Draft: Draft{Texts: validTexts}}, func(err error) bool { return err == nil }},
+		"another one":   {Campaign{Version: 2, Draft: Draft{Texts: validTexts}}, func(err error) bool { return errors.Is(err, ErrVersionConflict) }},
+		"approved":      {Campaign{Version: 1, ApprovedAt: new(time.Now())}, func(err error) bool { return errors.Is(err, ErrAlreadyApproved) }},
+		"declined":      {Campaign{Version: 1, Declined: "fraud", Draft: Draft{Texts: validTexts}}, func(err error) bool { return errors.As(err, &declined) }},
+		"unclear":       {Campaign{Version: 1, Origin: Origin{Unsupported: gap}, Draft: Draft{Texts: validTexts}}, func(err error) bool { return errors.Is(err, ErrUnclearSegment) }},
+		"invalid text":  {Campaign{Version: 1, Draft: Draft{Texts: invalid}}, func(err error) bool { return errors.Is(err, ErrInvalidContent) }},
+		"outdated text": {Campaign{Version: 1, Draft: Draft{Texts: outdated}}, func(err error) bool { return errors.As(err, &old) }},
+	} {
+		store := &fakeStore{saved: tt.saved}
+		_, err := NewService(store, fakeAudience{}, nil).RequestApproval(t.Context(), "id", "someone", 1)
+		if !tt.check(err) || (store.changes == 1) != (err == nil) {
+			t.Errorf("%s: got error %v and %d changes", name, err, store.changes)
+		}
+	}
+}
+
+func TestSavingTheSameDraftChangesNothing(t *testing.T) {
+	ankara := segment.Rule{Conditions: []segment.Condition{segment.City{Cities: []string{"Ankara"}}}}
+	english := Text{Language: "en", Variant: content.A, Content: validContent}
+	longer := validTexts[0]
+	longer.SMS += "!"
+	for _, tt := range []struct {
+		name    string
+		draft   Draft
+		changes int
+	}{
+		{"the same", Draft{Texts: []Text{validTexts[0], english}}, 0},
+		{"another order", Draft{Texts: []Text{english, validTexts[0]}}, 0},
+		{"another text", Draft{Texts: []Text{longer, english}}, 1},
+		{"one text less", Draft{Texts: validTexts}, 1},
+		{"another rule", Draft{Rule: ankara, Texts: []Text{validTexts[0], english}}, 1},
+		{"a test", Draft{AngleB: content.Benefit, Texts: []Text{validTexts[0], english}}, 1},
+	} {
+		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: []Text{validTexts[0], english}}}}
+		if _, err := NewService(store, fakeAudience{}, nil).Update(t.Context(), "id", 1, tt.draft); err != nil {
+			t.Errorf("%s: %v", tt.name, err)
+		}
+		if store.changes != tt.changes {
+			t.Errorf("%s: got %d changes, want %d", tt.name, store.changes, tt.changes)
 		}
 	}
 }

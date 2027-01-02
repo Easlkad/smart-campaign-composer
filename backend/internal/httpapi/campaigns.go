@@ -19,7 +19,8 @@ type CampaignService interface {
 	Get(ctx context.Context, id string) (campaign.Campaign, error)
 	List(ctx context.Context) ([]campaign.Summary, error)
 	Update(ctx context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error)
-	Approve(ctx context.Context, id string, by account.UserID, approval campaign.Approval) (campaign.Campaign, error)
+	RequestApproval(ctx context.Context, id string, by account.UserID, version int) (campaign.Campaign, error)
+	Approve(ctx context.Context, id string, by account.User, approval campaign.Approval) (campaign.Campaign, error)
 	Stop(ctx context.Context, id string, by account.UserID) (campaign.Campaign, error)
 	CountVariants(ctx context.Context, id string) (campaign.VariantCounts, error)
 }
@@ -109,13 +110,25 @@ func (h campaignHandler) update(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, updated, err)
 }
 
+func (h campaignHandler) requestApproval(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Version int `json:"version"`
+	}
+	if err := readJSON(w, r, &request); err != nil {
+		writeInvalidJSON(w, err)
+		return
+	}
+	requested, err := h.service.RequestApproval(r.Context(), r.PathValue("id"), currentUser(r).ID, request.Version)
+	h.respond(w, r, http.StatusOK, requested, err)
+}
+
 func (h campaignHandler) approve(w http.ResponseWriter, r *http.Request) {
 	var approval campaign.Approval
 	if err := readJSON(w, r, &approval); err != nil {
 		writeInvalidJSON(w, err)
 		return
 	}
-	approved, err := h.service.Approve(r.Context(), r.PathValue("id"), currentUser(r).ID, approval)
+	approved, err := h.service.Approve(r.Context(), r.PathValue("id"), currentUser(r), approval)
 	h.respond(w, r, http.StatusOK, approved, err)
 }
 

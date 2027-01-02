@@ -20,6 +20,12 @@ func personColumn(campaigns, column string) string {
 	return `(SELECT jsonb_build_object('username', username, 'name', name) FROM users WHERE users.id = ` + campaigns + `.` + column + `)`
 }
 
+// requestColumns are NULL when the request was for an older version.
+func requestColumns(campaigns string) string {
+	current := `CASE WHEN ` + campaigns + `.approval_requested_version = ` + campaigns + `.version THEN `
+	return current + campaigns + `.approval_requested_at END, ` + current + personColumn(campaigns, "approval_requested_by") + ` END`
+}
+
 var campaignColumns = `
 	id::text, brief, language, unsupported, rule,
 	(
@@ -28,9 +34,13 @@ var campaignColumns = `
 	),
 	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined,
 	` + personColumn("campaigns", "created_by") + `, ` +
-	personColumn("campaigns", "approved_by") + `, ` + personColumn("campaigns", "stopped_by")
+	personColumn("campaigns", "approved_by") + `, ` + personColumn("campaigns", "stopped_by") + `, ` +
+	requestColumns("campaigns")
 
 var getCampaignQuery = `SELECT ` + campaignColumns + ` FROM campaigns WHERE id = $1`
+
+// awaitsApproval is the condition of an index.
+const awaitsApproval = `approval_requested_version = version AND approved_at IS NULL AND declined = ''`
 
 // hasStarted stays false when a campaign was stopped before its start.
 const hasStarted = `(scheduled_at IS NULL OR scheduled_at <= coalesce(stopped_at, now()))`
@@ -82,15 +92,22 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 	return found, err
 }
 
-// List counts only the messages of listed campaigns that are not finished. The
+// List adds the requests that wait longest, which may be for old campaigns. It
+// counts only the messages of listed campaigns that are not finished. The
 // others have their numbers, see CountFinished. IDs are ordered by the time they
 // were made.
 func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, error) {
 	query := `
 		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, c.declined, ` + hasStarted + `,
 			coalesce(c.final_messages, count.all_messages) + unprepared.size, count.waiting + unprepared.open,
-			coalesce(c.final_sent, count.sent), ` + personColumn("c", "created_by") + `
-		FROM (SELECT * FROM campaigns ORDER BY id DESC LIMIT $1) c
+			coalesce(c.final_sent, count.sent), ` + personColumn("c", "created_by") + `, ` + requestColumns("c") + `
+		FROM (
+			SELECT * FROM campaigns WHERE id IN (
+				(SELECT id FROM campaigns ORDER BY id DESC LIMIT $1)
+				UNION
+				(SELECT id FROM campaigns WHERE ` + awaitsApproval + ` ORDER BY approval_requested_at LIMIT $1)
+			)
+		) c
 		CROSS JOIN LATERAL (
 			SELECT
 				count(*) AS all_messages,
@@ -209,6 +226,30 @@ func (c *Campaigns) Decline(ctx context.Context, id string, reason compose.Decli
 	return nil
 }
 
+// RequestApproval may meet an edit, an approval or another request. Whichever
+// locks the row first wins.
+func (c *Campaigns) RequestApproval(ctx context.Context, id string, by account.UserID, version int) (campaign.Campaign, error) {
+	campaignID, err := parseID(id)
+	if err != nil {
+		return campaign.Campaign{}, err
+	}
+	const query = `
+		UPDATE campaigns SET approval_requested_at = now(), approval_requested_by = $3, approval_requested_version = version
+		WHERE id = $1 AND version = $2 AND approved_at IS NULL AND declined = ''
+			AND approval_requested_version IS DISTINCT FROM version`
+	if _, err := c.pool.Exec(ctx, query, campaignID, version, by); err != nil {
+		return campaign.Campaign{}, fmt.Errorf("request approval: %w", err)
+	}
+	current, err := c.Get(ctx, id)
+	if err != nil {
+		return campaign.Campaign{}, err
+	}
+	if err := current.ConfirmRequest(version); err != nil {
+		return campaign.Campaign{}, err
+	}
+	return current, nil
+}
+
 // Approve marks the campaign and saves its recipients in one transaction, so
 // there is never an approved campaign without recipients or the other way
 // round. The workers turn the recipients into messages.
@@ -257,7 +298,7 @@ func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
 	err := row.Scan(&c.ID, &c.Brief, &c.Language, &c.Unsupported, &c.Rule, &c.Texts,
 		&c.AngleB, &c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt, &c.Declined,
-		&c.CreatedBy, &c.ApprovedBy, &c.StoppedBy)
+		&c.CreatedBy, &c.ApprovedBy, &c.StoppedBy, &c.RequestedAt, &c.RequestedBy)
 	return c, err
 }
 

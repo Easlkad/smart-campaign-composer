@@ -17,11 +17,23 @@ echo "no session, list:             $(status $api/campaigns)"
 echo "marketer and approver:        $(sign_in demo-pazarlama) $(sign_in demo-onay)"
 echo "cookie:                       $(curl -s -D - -o /dev/null $api/session -d '{"username":"demo-onay","password":"demo-onay"}' | grep -i '^set-cookie' | sed 's/=[A-Z0-9]*;/=...;/' | tr -d '\r')"
 text='"sms":"Selam","email_subject":"Konu","email_body":"Metin"'
-id=$(curl -s -b "$work/demo-pazarlama" $api/campaigns -d '{"brief":"b","unsupported":[],"language":"tr","rule":{"conditions":[{"type":"city","cities":["Adana"]}]},"texts":[{"language":"tr",'"$text"'},{"language":"en",'"$text"'}]}' | sed 's/^{"id":"\([^"]*\)".*/\1/')
+draft='"rule":{"conditions":[{"type":"city","cities":["Adana"]}]},"texts":[{"language":"tr",'"$text"'},{"language":"en",'"$text"'}]'
+id=$(curl -s -b "$work/demo-pazarlama" $api/campaigns -d '{"brief":"b","unsupported":[],"language":"tr",'"$draft"'}' | sed 's/^{"id":"\([^"]*\)".*/\1/')
 approval='{"version":1,"fallbacks_accepted":["de","fr","ar","ru"]}'
 echo "approved by the marketer:     $(status -b "$work/demo-pazarlama" $api/campaigns/$id/approve -d "$approval")"
 echo "approved from another site:   $(status -b "$work/demo-onay" -H 'Sec-Fetch-Site: cross-site' $api/campaigns/$id/approve -d "$approval")"
 echo "messages until now:           $(sql 'SELECT count(*) FROM recipient_parts')"
+echo "approved before the request:  $(status -b "$work/demo-onay" $api/campaigns/$id/approve -d "$approval")"
+request() { status -b "$work/demo-pazarlama" $api/campaigns/$id/request-approval -d '{"version":'"$1"'}'; }
+save() { status -b "$work/demo-pazarlama" -X PUT $api/campaigns/$id -d '{"version":1,'"$1"'}'; }
+asked() { curl -s -b "$work/demo-onay" $api/campaigns/$id | grep -o '"version":[0-9]*\|"approval_requested_[a-z]*":[^,]*' | tr "\n" " "; }
+echo "approval requested:           $(request 1)  $(asked)"
+echo "saved without a change:       $(save "$draft")  $(asked)"
+echo "saved with another text:      $(save "${draft/Selam/Merhaba}")  $(asked)"
+echo "approved after the edit:      $(status -b "$work/demo-onay" $api/campaigns/$id/approve -d "${approval/1/2}")"
+echo "requested for the old text:   $(request 1)"
+echo "requested again:              $(request 2)"
+approval=${approval/1/2}
 echo "approved by the approver:     $(status -b "$work/demo-onay" $api/campaigns/$id/approve -d "$approval")"
 echo "stopped by the marketer:      $(status -b "$work/demo-pazarlama" -X POST $api/campaigns/$id/stop)"
 echo "people:                       $(grep -o '"[a-z]*_by":{[^}]*}' "$work/body" | tr '\n' ' ')"

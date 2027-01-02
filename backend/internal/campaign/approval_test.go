@@ -25,8 +25,8 @@ func TestTheStartMustBeInTheNextDays(t *testing.T) {
 			"on the limit":   {now.Add(30 * 24 * time.Hour), nil},
 			"over the limit": {now.Add(30*24*time.Hour + time.Second), ErrInvalidSchedule},
 		} {
-			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}}}
-			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", "someone", Approval{Version: 1, EveryoneAccepted: true, ScheduledAt: &tt.at})
+			store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}}}
+			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true, ScheduledAt: &tt.at})
 			if !errors.Is(err, tt.wantErr) || (store.changes == 1) != (tt.wantErr == nil) {
 				t.Errorf("%s: got error %v and %d changes, want %v", name, err, store.changes, tt.wantErr)
 			}
@@ -50,7 +50,7 @@ func TestApprovingAgainNeedsTheSameTime(t *testing.T) {
 		"a time instead of at once": {nil, &at, ErrOtherSchedule},
 	} {
 		store := &fakeStore{saved: Campaign{Version: 1, ApprovedAt: &at, ScheduledAt: tt.saved}}
-		_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", "someone", Approval{Version: 1, EveryoneAccepted: true, ScheduledAt: tt.again})
+		_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true, ScheduledAt: tt.again})
 		if !errors.Is(err, tt.wantErr) || store.changes != 0 {
 			t.Errorf("%s: got error %v and %d changes, want %v", name, err, store.changes, tt.wantErr)
 		}
@@ -63,8 +63,8 @@ func TestTheReadingOfAnOrMustBeAccepted(t *testing.T) {
 	}
 	rule := segment.Rule{AnyOf: []segment.Group{city("Ankara"), city("İzmir")}}
 	for accepted, want := range map[bool]error{false: ErrGroupsNotAccepted, true: nil} {
-		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: rule, Texts: validTexts}}}
-		_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", "someone", Approval{Version: 1, GroupsAccepted: accepted})
+		store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: rule, Texts: validTexts}}}
+		_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", someone, Approval{Version: 1, GroupsAccepted: accepted})
 		if !errors.Is(err, want) {
 			t.Errorf("accepted %v: got error %v, want %v", accepted, err, want)
 		}
@@ -88,8 +88,8 @@ func TestSendingToEveryoneMustBeAccepted(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: tt.rule, Texts: validTexts}}}
-			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", "someone", Approval{Version: 1, EveryoneAccepted: tt.accepted})
+			store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Rule: tt.rule, Texts: validTexts}}}
+			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: tt.accepted})
 			if !errors.Is(err, tt.want) {
 				t.Errorf("got error %v, want %v", err, tt.want)
 			}
@@ -105,10 +105,10 @@ func TestEveryTextMayOnlyLinkToTrustedSites(t *testing.T) {
 		texts := slices.Clone(validTexts)
 		last := &texts[len(texts)-1]
 		last.EmailBody += " " + link
-		store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: texts}}}
+		store := &fakeStore{saved: Campaign{Version: 1, CreatedBy: bySomeone, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: texts}}}
 
 		_, err := NewService(store, fakeAudience{}, content.Sites{"magaza.example"}).
-			Approve(t.Context(), "id", "someone", Approval{Version: 1, EveryoneAccepted: true})
+			Approve(t.Context(), "id", someone, Approval{Version: 1, EveryoneAccepted: true})
 		_, refused := errors.AsType[*validation.Error](err)
 		if refused == allowed || (store.changes == 1) != allowed {
 			t.Errorf("%s: got error %v and %d changes", link, err, store.changes)

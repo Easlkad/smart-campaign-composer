@@ -25,6 +25,9 @@ type Store interface {
 	// Update fails with ErrVersionConflict or ErrAlreadyApproved when the
 	// campaign is no longer the draft that the caller has read.
 	Update(ctx context.Context, id string, version int, draft Draft, unsupported []segment.Gap) (Campaign, error)
+	// RequestApproval asks for the approval of this version. Asking again
+	// changes nothing and returns the campaign with the first request.
+	RequestApproval(ctx context.Context, id string, by account.UserID, version int) (Campaign, error)
 	// Approve freezes the campaign and queues its messages. Approving the
 	// same version for the same time again changes nothing and returns the
 	// campaign, with the person who has approved it first.
@@ -96,6 +99,7 @@ func (s *Service) List(ctx context.Context) ([]Summary, error) {
 	return s.store.List(ctx, listLength)
 }
 
+// Update ends a request for approval, unless the draft is the same as before.
 func (s *Service) Update(ctx context.Context, id string, version int, draft Draft) (Campaign, error) {
 	if err := s.checkRule(ctx, draft.Rule); err != nil {
 		return Campaign{}, err
@@ -108,6 +112,9 @@ func (s *Service) Update(ctx context.Context, id string, version int, draft Draf
 		return Campaign{}, err
 	}
 	draft.rememberOrigins(saved.Draft)
+	if saved.ApprovedAt == nil && saved.Version == version && draft.sameAs(saved.Draft) {
+		return saved, nil
+	}
 	unsupported := saved.Unsupported
 	if !reflect.DeepEqual(draft.Rule, saved.Rule) {
 		unsupported = segment.UncheckGaps(unsupported)
@@ -116,9 +123,31 @@ func (s *Service) Update(ctx context.Context, id string, version int, draft Draf
 	return s.store.Update(ctx, id, version, draft, unsupported)
 }
 
-// Approve accepts exactly the version that the marketer has seen. When the
-// rule misses a part of the brief, the marketer must have accepted that.
-func (s *Service) Approve(ctx context.Context, id string, by account.UserID, approval Approval) (Campaign, error) {
+// RequestApproval refuses what nobody could approve. What the rule misses is
+// for the approver to accept.
+func (s *Service) RequestApproval(ctx context.Context, id string, by account.UserID, version int) (Campaign, error) {
+	saved, err := s.store.Get(ctx, id)
+	if err != nil {
+		return Campaign{}, err
+	}
+	if saved.Version != version {
+		return Campaign{}, ErrVersionConflict
+	}
+	if saved.ApprovedAt != nil {
+		return Campaign{}, ErrAlreadyApproved
+	}
+	if err := saved.checkPurpose(); err != nil {
+		return Campaign{}, err
+	}
+	if err := s.checkContent(ctx, saved); err != nil {
+		return Campaign{}, err
+	}
+	return s.store.RequestApproval(ctx, id, by, version)
+}
+
+// Approve accepts exactly the version that the approver has seen. When the
+// rule misses a part of the brief, the approver must have accepted that.
+func (s *Service) Approve(ctx context.Context, id string, by account.User, approval Approval) (Campaign, error) {
 	saved, err := s.store.Get(ctx, id)
 	if err != nil {
 		return Campaign{}, err
@@ -129,16 +158,16 @@ func (s *Service) Approve(ctx context.Context, id string, by account.UserID, app
 	if saved.ApprovedAt != nil {
 		return saved, saved.ConfirmApproval(approval)
 	}
-	if saved.Declined != "" {
-		return Campaign{}, &compose.DeclinedError{Reason: saved.Declined}
+	if err := saved.checkPurpose(); err != nil {
+		return Campaign{}, err
+	}
+	if !saved.mayBeApprovedBy(by) {
+		return Campaign{}, ErrApprovalNotRequested
 	}
 	if err := approval.checkSchedule(time.Now()); err != nil {
 		return Campaign{}, err
 	}
 
-	if segment.SelectsEveryoneByAccident(saved.Rule, saved.Unsupported) {
-		return Campaign{}, ErrUnclearSegment
-	}
 	if len(saved.Unsupported) > 0 && !approval.GapsAccepted {
 		return Campaign{}, ErrGapsNotAccepted
 	}
@@ -156,20 +185,38 @@ func (s *Service) Approve(ctx context.Context, id string, by account.UserID, app
 	if missing := saved.findMissingTexts(audience, approval.FallbacksAccepted); len(missing) > 0 {
 		return Campaign{}, &MissingTextsError{Languages: missing}
 	}
+	if err := s.checkContent(ctx, saved); err != nil {
+		return Campaign{}, err
+	}
+	return s.store.Approve(ctx, id, by.ID, approval)
+}
+
+// checkPurpose stops campaigns whose brief was refused or not understood.
+func (c Campaign) checkPurpose() error {
+	if c.Declined != "" {
+		return &compose.DeclinedError{Reason: c.Declined}
+	}
+	if segment.SelectsEveryoneByAccident(c.Rule, c.Unsupported) {
+		return ErrUnclearSegment
+	}
+	return nil
+}
+
+func (s *Service) checkContent(ctx context.Context, saved Campaign) error {
 	if missing := saved.findMissingVariants(); len(missing) > 0 {
-		return Campaign{}, &MissingVariantError{Languages: missing}
+		return &MissingVariantError{Languages: missing}
 	}
 	if outdated := saved.findOutdatedTexts(); len(outdated) > 0 {
-		return Campaign{}, &OutdatedTextsError{Texts: outdated}
+		return &OutdatedTextsError{Texts: outdated}
 	}
 	longest, err := compose.LongestValuesFor(ctx, s.audience, saved.Rule, saved.contents()...)
 	if err != nil {
-		return Campaign{}, err
+		return err
 	}
 	if err := validateTexts(saved.Texts, longest, s.trusted); err != nil {
-		return Campaign{}, fmt.Errorf("%w: %w", ErrInvalidContent, err)
+		return fmt.Errorf("%w: %w", ErrInvalidContent, err)
 	}
-	return s.store.Approve(ctx, id, by, approval)
+	return nil
 }
 
 // Decline remembers that the model has refused a text, whatever becomes of the

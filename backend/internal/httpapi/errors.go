@@ -103,6 +103,8 @@ func describeError(err error) (int, apiError) {
 		return http.StatusConflict, apiError{Code: "version_conflict", Message: campaign.ErrVersionConflict.Error()}
 	case errors.Is(err, campaign.ErrAlreadyApproved):
 		return http.StatusConflict, apiError{Code: "already_approved", Message: campaign.ErrAlreadyApproved.Error()}
+	case errors.Is(err, campaign.ErrApprovalNotRequested):
+		return http.StatusConflict, apiError{Code: "approval_not_requested", Message: campaign.ErrApprovalNotRequested.Error()}
 	case errors.Is(err, campaign.ErrOtherSchedule):
 		return http.StatusConflict, apiError{Code: "other_schedule", Message: campaign.ErrOtherSchedule.Error()}
 	case errors.Is(err, campaign.ErrInvalidSchedule):

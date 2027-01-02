@@ -27,4 +27,5 @@ type Summary struct {
 	Sent     int `json:"sent"`
 	// CreatedBy is nil for campaigns from before there were users.
 	CreatedBy *Person `json:"created_by"`
+	ApprovalRequest
 }

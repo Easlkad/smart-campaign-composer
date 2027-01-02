@@ -1028,3 +1028,30 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 **Sınırlar:**
 - Önizlemedeki gönderen adı temsilidir; gerçek telefon ve posta kutusu farklı gösterebilir.
 - `light-dark()` 2024'ten eski tarayıcılarda yoktur; orada renkler uygulanmaz.
+
+## 50. Onaya gönderme: talep, kampanyanın bir sürümüne aittir
+
+**Sorun:** Onaylanmamış her kampanya "taslak"tı. Onaylayıcı hangisinin bittiğini göremiyor, başkasının yarım işini de onaylayabiliyordu.
+
+**Karar:** Kampanya açıkça onaya gönderilir; kimin, ne zaman gönderdiği saklanır. Kural, metin veya A/B yaklaşımı değişince talep geçersizleşir. Onaylayıcı başkasının kampanyasını ancak onaya gönderilmişse, kendi oluşturduğunu ise doğrudan onaylar.
+
+**Nasıl:** Talep, kampanyanın o anki sürüm numarasıyla birlikte yazılır ve yalnızca numaralar eşitken geçerlidir. Her düzenleme sürümü zaten artırdığı için talebi ayrıca silmek gerekmez; bir düzenleme yolu bunu unutamaz, aynı anda gelen talep ve düzenleme de yanlış metni onaya taşıyamaz.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Onaylanmamış her kampanyayı "bekliyor" saymak | Yarım taslaklar da onaylayıcının önüne düşer |
+| Hazır olanı backend'in hesaplaması | Her liste yenilemesinde kitle hesabı ister; "hazır" olmak "onaylansın" demek değildir |
+| Gerekçeyle geri gönderme | Daha çok ekran ve durum. Bu kararın üstüne sonradan eklenebilir |
+
+**Ayrıntılar:**
+- Hiçbir şeyi değiştirmeyen kayıt artık sürümü artırmaz, yoksa ekranın kendiliğinden kaydetmesi talebi düşürürdü.
+- Gönderirken metinler onaydaki gibi denetlenir. Eksik koşulu, herkese gönderimi, VEYA gruplarını ve eksik dilleri kabul etmek onaylayıcının işidir; o yüzden bu adımda sorulmaz.
+- Liste, en yeni 50 kampanyaya en uzun süredir bekleyen 50 talebi ekler. Yoksa eski bir talep listeden düşer ve kimse görmezdi.
+
+**Bedeli:** Talebi düzenlemeden geri çekmenin yolu yok. Onaylayıcıya bildirim gitmez, listeye bakması gerekir.
+
+**Geri alma:** Sütunlar yerinde kalır. Eski sürüm talep aramadan onaylar; orada yapılan düzenleme de sürümü artırdığı için sonradan eski talep geçerli sayılmaz.
+
+**Kanıt:** [deneme](docs/security/auth.sh), [çıktı](docs/security/auth.txt).

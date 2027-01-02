@@ -74,6 +74,7 @@ func listRoutes(deps Dependencies) []route {
 		{"GET /campaigns", unattended, campaigns.list},
 		{"GET /campaigns/{id}", signedIn, campaigns.get},
 		{"PUT /campaigns/{id}", signedIn, campaigns.update},
+		{"POST /campaigns/{id}/request-approval", signedIn, campaigns.requestApproval},
 		{"POST /campaigns/{id}/approve", approvers, campaigns.approve},
 		{"POST /campaigns/{id}/stop", signedIn, campaigns.stop},
 		{"GET /campaigns/{id}/variants", signedIn, campaigns.countVariants},

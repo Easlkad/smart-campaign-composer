@@ -37,9 +37,14 @@ func (f fakeCampaigns) Update(_ context.Context, id string, version int, draft c
 	return campaign.Campaign{ID: id, Draft: draft, Version: version + 1}, f.err
 }
 
-func (f fakeCampaigns) Approve(_ context.Context, id string, by account.UserID, approval campaign.Approval) (campaign.Campaign, error) {
+func (f fakeCampaigns) RequestApproval(_ context.Context, id string, by account.UserID, version int) (campaign.Campaign, error) {
+	request := campaign.ApprovalRequest{RequestedAt: new(time.Unix(0, 0).UTC()), RequestedBy: &campaign.Person{Username: string(by)}}
+	return campaign.Campaign{ID: id, Version: version, ApprovalRequest: request}, f.err
+}
+
+func (f fakeCampaigns) Approve(_ context.Context, id string, by account.User, approval campaign.Approval) (campaign.Campaign, error) {
 	return campaign.Campaign{
-		ID: id, ApprovedBy: &campaign.Person{Username: string(by)}, Version: approval.Version, GapsAccepted: approval.GapsAccepted, ScheduledAt: approval.ScheduledAt,
+		ID: id, ApprovedBy: &campaign.Person{Username: string(by.ID)}, Version: approval.Version, GapsAccepted: approval.GapsAccepted, ScheduledAt: approval.ScheduledAt,
 	}, f.err
 }
 
