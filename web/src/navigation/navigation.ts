@@ -1,5 +1,6 @@
 import { onScopeDispose, readonly, ref, shallowRef } from 'vue'
 
+import { leavePlace, newEntry, resumePlace, returnToPlace } from './places.ts'
 import { onlySearchDiffers, pathOf, readRoute, type Route } from './routes.ts'
 
 const route = shallowRef<Route>(readRoute(window.location))
@@ -12,20 +13,24 @@ window.addEventListener('popstate', () => {
   const next = readRoute(window.location)
   if (onlySearchDiffers(route.value, next)) {
     route.value = next
+    returnToPlace()
   } else if (mayLeave()) {
     show(next)
+    returnToPlace()
   } else {
     // The browser has already changed the address.
-    window.history.pushState(null, '', pathOf(route.value))
+    window.history.pushState(newEntry(), '', pathOf(route.value))
   }
 })
+resumePlace()
 
 export const currentRoute = readonly(route)
 export const currentVisit = readonly(visit)
 
 export function openRoute(next: Route) {
   if (mayLeave()) {
-    window.history.pushState(null, '', pathOf(next))
+    leavePlace()
+    window.history.pushState(newEntry(), '', pathOf(next))
     show(next)
     window.scrollTo(0, 0)
   }
@@ -33,13 +38,14 @@ export function openRoute(next: Route) {
 
 /** Adds a step to the history that stays on the open screen. */
 export function pushRoute(next: Route) {
-  window.history.pushState(null, '', pathOf(next))
+  leavePlace()
+  window.history.pushState(newEntry(), '', pathOf(next))
   route.value = next
 }
 
 /** Corrects the address of the screen that is already open. */
 export function replaceRoute(next: Route) {
-  window.history.replaceState(null, '', pathOf(next))
+  window.history.replaceState(window.history.state, '', pathOf(next))
   route.value = next
 }
 
