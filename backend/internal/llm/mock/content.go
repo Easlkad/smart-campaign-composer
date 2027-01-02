@@ -24,14 +24,17 @@ func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest,
 	if request.Alternative != nil {
 		angle = request.Alternative.Angle
 	}
-	answer, err := json.Marshal(write(request.Language, angle, findLastDiscount(request)))
+	answer, err := json.Marshal(write(request.Language, angle, findLastDiscount(request.Brief, request.Instructions)))
 	if asksForPasswords.MatchString(request.Brief) {
 		answer = []byte(`{"declined":"fraud","sms":"","email_subject":"","email_body":""}`)
 	}
 	if err != nil {
 		return err
 	}
+	return m.stream(ctx, answer, onPiece)
+}
 
+func (m Model) stream(ctx context.Context, answer []byte, onPiece func(string) error) error {
 	for piece := range slices.Chunk([]rune(string(answer)), pieceLength) {
 		if err := wait(ctx, m.PieceDelay); err != nil {
 			return err
@@ -44,9 +47,9 @@ func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest,
 }
 
 // findLastDiscount lets a later instruction change the discount of the brief.
-func findLastDiscount(request compose.ContentRequest) string {
-	last := findDiscount(request.Brief)
-	for _, instruction := range request.Instructions {
+func findLastDiscount(brief string, instructions []compose.WrittenInstruction) string {
+	last := findDiscount(brief)
+	for _, instruction := range instructions {
 		last = cmp.Or(findDiscount(instruction.Text), last)
 	}
 	return last

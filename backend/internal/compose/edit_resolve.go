@@ -24,13 +24,15 @@ type textPlace struct {
 type resolver struct {
 	task      EditTask
 	available []string
-	plan      EditPlan
+	// unread are the languages whose text nobody would get.
+	unread []string
+	plan   EditPlan
 	// planned keeps one entry for each text, also when several parts change it.
 	planned map[textPlace]*PlannedText
 }
 
-func resolveEdit(task EditTask, available []string, answer editAnswer) (EditPlan, error) {
-	r := &resolver{task: task, available: available, planned: map[textPlace]*PlannedText{}, plan: EditPlan{
+func resolveEdit(task EditTask, available, unread []string, answer editAnswer) (EditPlan, error) {
+	r := &resolver{task: task, available: available, unread: unread, planned: map[textPlace]*PlannedText{}, plan: EditPlan{
 		Rule: task.Rule, Languages: slices.Clone(task.Languages), Texts: []PlannedText{}, Alternatives: 1,
 		Fulfilled: []string{}, Unfulfilled: []Unfulfilled{},
 	}}
@@ -94,7 +96,7 @@ func (r *resolver) resolve(part editPart, answer editAnswer) (UnfulfilledReason,
 
 func (r *resolver) translate(part editPart) (UnfulfilledReason, error) {
 	source := cmp.Or(part.From, r.task.MainLanguage)
-	reason := OutOfScope
+	reason, done := OutOfScope, false
 	for _, target := range part.Texts {
 		if target.Language == source || !r.hasText(textPlace{source, target.Variant}) {
 			return "", fmt.Errorf("texts: %s cannot be translated from %s %s", target.Language, source, target.Variant)
@@ -114,33 +116,48 @@ func (r *resolver) translate(part editPart) (UnfulfilledReason, error) {
 		if len(fields) == 0 {
 			continue
 		}
+		if slices.Contains(r.unread, target.Language) {
+			reason = NoReaders
+			continue
+		}
 		planned := r.add(target, fields, part)
 		planned.TranslatedFrom = &source
 		if !slices.Contains(r.plan.Languages, target.Language) {
 			r.plan.Languages = append(r.plan.Languages, target.Language)
 		}
-		reason = ""
+		done = true
+	}
+	if done {
+		return "", nil
 	}
 	return reason, nil
 }
 
 func (r *resolver) rewrite(part editPart) (UnfulfilledReason, error) {
-	changed := []editTarget{}
+	// A text that nobody would get is not written now, but when it is needed one
+	// day it has to follow the instruction like the others.
+	wanted, done := []editTarget{}, false
 	for _, target := range part.Texts {
 		place := textPlace{target.Language, target.Variant}
 		if !r.hasText(place) && r.planned[place] == nil {
 			return "", fmt.Errorf("texts: the campaign has no text %s %s", target.Language, target.Variant)
 		}
 		if target.Fields = r.task.Scope.limit(target); len(target.Fields) > 0 {
-			r.add(target, target.Fields, part)
-			changed = append(changed, target)
+			wanted = append(wanted, target)
+			if !slices.Contains(r.unread, target.Language) {
+				r.add(target, target.Fields, part)
+				done = true
+			}
 		}
 	}
-	if len(changed) == 0 {
+	if len(wanted) == 0 {
 		return OutOfScope, nil
 	}
+	if !done {
+		return NoReaders, nil
+	}
 	if part.Kind == Rewrite {
-		r.plan.Kept = append(r.plan.Kept, Instruction{Text: part.Quote, Scope: r.narrow(changed)})
+		r.plan.Kept = append(r.plan.Kept, Instruction{Text: part.Quote, Scope: r.narrow(wanted)})
 	}
 	return "", nil
 }
@@ -163,11 +180,11 @@ func (r *resolver) add(target editTarget, fields []string, part editPart) *Plann
 // narrow remembers which texts an instruction was about. Without that, a wish
 // for the Turkish SMS would change the English one the next time it is written.
 // A limit that the person has set always stays.
-func (r *resolver) narrow(changed []editTarget) *Scope {
+func (r *resolver) narrow(wanted []editTarget) *Scope {
 	var languages []string
 	var variants []content.Variant
 	var fields []string
-	for _, target := range changed {
+	for _, target := range wanted {
 		languages, variants, fields = append(languages, target.Language), append(variants, target.Variant), append(fields, target.Fields...)
 	}
 	allVariants := []content.Variant{content.A}

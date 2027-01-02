@@ -138,6 +138,10 @@ func (m fakeModel) ProposeSegment(context.Context, compose.SegmentRequest) ([]by
 
 func (m fakeModel) PlanEdit(context.Context, compose.EditRequest) ([]byte, error) { return nil, m.err }
 
+func (m fakeModel) RewriteText(_ context.Context, _ compose.RewriteRequest, onPiece func(string) error) error {
+	return errors.Join(onPiece("a"), m.err)
+}
+
 func (m fakeModel) WriteContent(_ context.Context, _ compose.ContentRequest, onPiece func(string) error) error {
 	return errors.Join(onPiece("a"), onPiece("b"), m.err)
 }
@@ -149,13 +153,18 @@ func TestLLMMetrics(t *testing.T) {
 	model.ProposeSegment(t.Context(), compose.SegmentRequest{})
 	model.WriteContent(t.Context(), compose.ContentRequest{}, func(piece string) error { text += piece; return nil })
 
+	model.PlanEdit(t.Context(), compose.EditRequest{})
+	model.RewriteText(t.Context(), compose.RewriteRequest{}, func(string) error { return nil })
+
 	if text != "ab" {
 		t.Errorf("got text %q, want ab", text)
 	}
 	expectMetrics(t, registry,
 		`campaign_llm_request_duration_seconds_count{result="refused",task="segment"} 1`,
 		`campaign_llm_request_duration_seconds_count{result="refused",task="content"} 1`,
-		`campaign_llm_first_text_seconds_count 1`)
+		`campaign_llm_request_duration_seconds_count{result="refused",task="edit"} 1`,
+		`campaign_llm_request_duration_seconds_count{result="refused",task="rewrite"} 1`,
+		`campaign_llm_first_text_seconds_count 2`)
 }
 
 func TestHTTPMetrics(t *testing.T) {

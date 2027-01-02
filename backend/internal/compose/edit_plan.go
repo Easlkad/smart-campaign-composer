@@ -26,6 +26,8 @@ type EditTask struct {
 	// AngleB is empty without an A/B test.
 	AngleB content.Angle
 	Texts  []EditText
+	// Instructions are those that the texts already follow.
+	Instructions []Instruction
 }
 
 // EditText is a text that the campaign already has.
@@ -91,6 +93,7 @@ const (
 	// The backend finds these itself.
 	OutOfScope    UnfulfilledReason = "out_of_scope"
 	NoChange      UnfulfilledReason = "no_change"
+	NoReaders     UnfulfilledReason = "no_readers"
 	NotUnderstood UnfulfilledReason = "not_understood"
 )
 
@@ -114,15 +117,21 @@ func (e *InstructionRefusedError) Error() string {
 	return "the model declined to follow the instruction: " + string(e.Reason)
 }
 
-// EditPlanner turns an instruction into a plan.
-type EditPlanner struct {
-	model      EditModel
-	vocabulary VocabularySource
-	offered    content.Languages
+// EditStore knows the customers that an edit is for.
+type EditStore interface {
+	VocabularySource
+	HasReaders(ctx context.Context, rule segment.Rule, readers content.Readers) (bool, error)
 }
 
-func NewEditPlanner(model EditModel, vocabulary VocabularySource, offered content.Languages) *EditPlanner {
-	return &EditPlanner{model: model, vocabulary: vocabulary, offered: offered}
+// EditPlanner turns an instruction into a plan.
+type EditPlanner struct {
+	model   EditModel
+	store   EditStore
+	offered content.Languages
+}
+
+func NewEditPlanner(model EditModel, store EditStore, offered content.Languages) *EditPlanner {
+	return &EditPlanner{model: model, store: store, offered: offered}
 }
 
 // Plan gives the model one chance to correct an answer that fails verification.
@@ -131,7 +140,7 @@ func (p *EditPlanner) Plan(ctx context.Context, task EditTask) (EditPlan, error)
 	if err := p.check(task); err != nil {
 		return EditPlan{}, err
 	}
-	vocabulary, err := p.vocabulary.Vocabulary(ctx)
+	vocabulary, err := p.store.Vocabulary(ctx)
 	if err != nil {
 		return EditPlan{}, err
 	}
@@ -147,15 +156,19 @@ func (p *EditPlanner) Plan(ctx context.Context, task EditTask) (EditPlan, error)
 	for range maxAttempts {
 		answer, err := p.model.PlanEdit(ctx, request)
 		if err != nil {
-			return EditPlan{}, fmt.Errorf("plan edit: %w", err)
+			return EditPlan{}, fmt.Errorf("plan edit: %w", asInstructionRefused(err))
 		}
 		decoded, err := decodeEdit(answer, task.Instruction, vocabulary)
 		if refused, ok := errors.AsType[*InstructionRefusedError](err); ok {
 			return EditPlan{}, refused
 		}
 		if err == nil {
+			unread, failure := p.findUnread(ctx, task, available, decoded)
+			if failure != nil {
+				return EditPlan{}, failure
+			}
 			var plan EditPlan
-			plan, err = resolveEdit(task, available, decoded)
+			plan, err = resolveEdit(task, available, unread, decoded)
 			if err == nil || errors.Is(err, ErrAlternativesNeedOneText) {
 				return plan, err
 			}
@@ -164,6 +177,41 @@ func (p *EditPlanner) Plan(ctx context.Context, task EditTask) (EditPlan, error)
 		request.Correction = &Correction{RejectedAnswer: string(answer), Problem: problem.Error()}
 	}
 	return EditPlan{}, fmt.Errorf("%w: %w", ErrUnusableAnswer, problem)
+}
+
+// findUnread returns the languages whose text nobody would get after the edit. A
+// call to the model for such a text would be wasted.
+func (p *EditPlanner) findUnread(ctx context.Context, task EditTask, available []string, answer editAnswer) ([]string, error) {
+	rule := task.Rule
+	if task.Scope == nil {
+		rule = *answer.Rule
+	}
+	languages := slices.Clone(task.Languages)
+	var targets []string
+	for _, part := range answer.Parts {
+		for _, target := range part.Texts {
+			if part.Kind == Translate && slices.Contains(available, target.Language) && !slices.Contains(languages, target.Language) {
+				languages = append(languages, target.Language)
+			}
+			if !slices.Contains(targets, target.Language) {
+				targets = append(targets, target.Language)
+			}
+		}
+	}
+	var unread []string
+	for _, language := range targets {
+		if !slices.Contains(languages, language) {
+			continue // Not possible anyway, which the plan reports.
+		}
+		found, err := p.store.HasReaders(ctx, rule, content.Readers{Language: language, MainLanguage: task.MainLanguage, Languages: languages})
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			unread = append(unread, language)
+		}
+	}
+	return unread, nil
 }
 
 // check runs before the model sees anything.

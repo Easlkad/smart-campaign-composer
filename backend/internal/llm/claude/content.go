@@ -3,6 +3,7 @@ package claude
 import (
 	"context"
 	_ "embed"
+	"slices"
 
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/segment"
@@ -39,23 +40,29 @@ func (m *Model) WriteContent(ctx context.Context, request compose.ContentRequest
 	if len(request.Instructions) > 0 {
 		prompt += instructionsPrompt
 	}
-	return m.streamJSON(ctx, prompt, input, contentSchema(), onPiece)
+	return m.streamJSON(ctx, prompt, input, contentSchema(compose.TextFields), onPiece)
 }
 
-// contentSchema describes the JSON shape of a text. The model writes the
-// fields in the order of the schema, so it decides first whether to write. A struct keeps that order, while a
-// map would be sorted by name and put the long email body first.
-func contentSchema() schema {
-	text := schema{"type": "string"}
+// contentSchema describes the JSON shape of a text, or of some of its fields. The
+// model writes them in the order of the schema, so it decides first whether to
+// write. A struct keeps that order, while a map would be sorted by name and put
+// the long email body first.
+func contentSchema(fields []string) schema {
+	text := func(field string) schema {
+		if !slices.Contains(fields, field) {
+			return nil
+		}
+		return schema{"type": "string"}
+	}
 	return schema{
 		"type": "object",
 		"properties": struct {
 			Declined     schema `json:"declined"`
-			SMS          schema `json:"sms"`
-			EmailSubject schema `json:"email_subject"`
-			EmailBody    schema `json:"email_body"`
-		}{schema{"type": "string", "enum": compose.DeclineReasons}, text, text, text},
-		"required":             []string{"declined", "sms", "email_subject", "email_body"},
+			SMS          schema `json:"sms,omitempty"`
+			EmailSubject schema `json:"email_subject,omitempty"`
+			EmailBody    schema `json:"email_body,omitempty"`
+		}{schema{"type": "string", "enum": compose.DeclineReasons}, text("sms"), text("email_subject"), text("email_body")},
+		"required":             append([]string{"declined"}, fields...),
 		"additionalProperties": false,
 	}
 }

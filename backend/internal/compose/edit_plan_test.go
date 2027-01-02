@@ -23,6 +23,13 @@ func (m *planningModel) PlanEdit(_ context.Context, request EditRequest) ([]byte
 	return []byte(m.answers[min(len(m.requests), len(m.answers))-1]), nil
 }
 
+// editStore has nobody who would get an Italian text.
+type editStore struct{ fixedVocabulary }
+
+func (editStore) HasReaders(_ context.Context, _ segment.Rule, readers content.Readers) (bool, error) {
+	return readers.Language != "it", nil
+}
+
 const (
 	istanbulRule = `{"conditions":[{"type":"city","cities":["İstanbul"]}]}`
 	everyoneRule = `{"conditions":[]}`
@@ -58,7 +65,7 @@ func editTask(instruction string) EditTask {
 
 func plan(task EditTask, answers ...string) (EditPlan, *planningModel, error) {
 	model := &planningModel{answers: answers}
-	got, err := NewEditPlanner(model, fixedVocabulary{}, content.Languages{"tr", "en", "de"}).Plan(context.Background(), task)
+	got, err := NewEditPlanner(model, editStore{}, content.Languages{"tr", "en", "de", "it"}).Plan(context.Background(), task)
 	return got, model, err
 }
 
@@ -128,6 +135,16 @@ func TestAPlanSaysWhatChanges(t *testing.T) {
 			name: "a language that is not offered", instruction: "Arapçaya çevir",
 			answer:      editAnswerOf(everyoneRule, part("Arapçaya çevir", "translate", "", target("ar", "a", allFields))),
 			unfulfilled: []Unfulfilled{{"Arapçaya çevir", LanguageNotAvailable}},
+		},
+		{
+			name: "a language that nobody speaks", instruction: "İtalyanca ve Almancaya çevir",
+			answer: editAnswerOf(everyoneRule, part("İtalyanca ve Almancaya çevir", "translate", "", target("it", "a", allFields), target("de", "a", allFields))),
+			texts:  "de.a:" + everything + "<tr", fulfilled: []string{"İtalyanca ve Almancaya çevir"},
+		},
+		{
+			name: "only a language that nobody speaks", instruction: "İtalyancaya çevir",
+			answer:      editAnswerOf(everyoneRule, part("İtalyancaya çevir", "translate", "", target("it", "a", allFields))),
+			unfulfilled: []Unfulfilled{{"İtalyancaya çevir", NoReaders}},
 		},
 		{
 			name: "what the model finds impossible", instruction: "Yarın sabah gönder",
@@ -308,5 +325,16 @@ func TestARefusedInstructionIsNotARefusedBrief(t *testing.T) {
 	refused, ok := errors.AsType[*InstructionRefusedError](err)
 	if !ok || refused.Reason != "fraud" || errors.Is(err, ErrRefused) || len(model.requests) != 1 {
 		t.Errorf("got error %v after %d requests", err, len(model.requests))
+	}
+}
+
+func TestATextThatNobodyGetsFollowsTheInstructionLater(t *testing.T) {
+	task := editTask("x")
+	task.Languages = append(task.Languages, "it")
+	task.Texts = append(task.Texts, EditText{Language: "it", Variant: content.A})
+	got, _, err := plan(task, editAnswerOf(everyoneRule, part("x", "rewrite", "", target("tr", "a", allFields), target("it", "a", allFields))))
+	want := []Instruction{{Text: "x", Scope: &Scope{Languages: []string{"tr", "it"}, Variants: []content.Variant{content.A}}}}
+	if err != nil || describeTexts(got.Texts) != "tr.a:sms+email_subject+email_body" || !reflect.DeepEqual(got.Kept, want) {
+		t.Errorf("got %+v, error %v", got, err)
 	}
 }

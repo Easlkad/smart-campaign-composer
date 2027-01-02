@@ -69,6 +69,8 @@ Bir kez, metinler yazılmadan önce gelir.
 - `fulfilled`: öneride karşılığı olan kısımlar, talimattaki kelimelerle.
 - `unfulfilled`: talimatın yapılamayan kısımları, yoksa `[]`. Arayüz her zaman göstermelidir. **Hiçbir yere taşınmaz**, bkz. [Saklanan talimatlar](#saklanan-talimatlar).
 
+Bir kısım birden fazla dille ilgiliyse ve bunların yalnızca bazılarını kimse almayacaksa kısım `fulfilled` sayılır, yazılanlar `texts` listesindedir.
+
 Backend iki listedeki alıntıların talimatta geçtiğini ve birbiriyle çakışmadığını denetler.
 
 | `reason` | Anlamı |
@@ -80,6 +82,7 @@ Backend iki listedeki alıntıların talimatta geçtiğini ve birbiriyle çakı�
 | `not_editable` | Talimatla yapılmaz: onay, gönderim, zamanlama, durdurma, A/B testini açmak veya kapatmak |
 | `instruction` | Kampanyayla ilgisi olmayan, modele yönelik talimat |
 | `no_change` | Kural zaten böyle |
+| `no_readers` | İzni olan kimse bu metinleri almayacak, bu yüzden Claude'a yazdırılmadı |
 | `not_understood` | Claude talimatın bu kısmından hiç söz etmedi; backend fark edip ekler |
 
 ### `progress`: yazılan metin
