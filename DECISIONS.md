@@ -1055,3 +1055,32 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 **Geri alma:** Sütunlar yerinde kalır. Eski sürüm talep aramadan onaylar; orada yapılan düzenleme de sürümü artırdığı için sonradan eski talep geçerli sayılmaz.
 
 **Kanıt:** [deneme](docs/security/auth.sh), [çıktı](docs/security/auth.txt).
+
+## 52. A/B metinleri dönüşümlü gönderilir
+
+**Sorun:** Alıcılar 1.000 kişilik parçalara ayrılır ve her parça tek metin taşır (#39). Kuyruk, mesajları yazılma sırasıyla aldığı için metinler bloklar halinde çıkıyordu. 800 kişilik bir testte önce bütün A'lar, sonra bütün B'ler gitti. Kampanya yarıda durdurulursa B'yi kimse almamış olur; kısa bir provider arızası da tek metne denk gelip onu kötü gösterir.
+
+**Karar:** Her mesajın kuyruktaki zamanına, kişinin kendi metninin listesindeki sırası kadar mikrosaniye eklenir. A'nın ve B'nin beşinci kişisi aynı ana düşer, böylece metinler sırayla çıkar.
+
+**Korunanlar:**
+- **Zamanlama:** Yalnızca ekleme yapılır, hiçbir mesaj saatinden önce hazır olmaz.
+- **Retry:** Daha önce denenmiş mesajlar kuyrukta ayrı ve öndeki gruptadır. Kendi bekleme süreleri vardır, bu hesap onlara uygulanmaz.
+- **Kampanyaların paylaşımı (#38):** Yerler önce kampanyalara bölünür, sıra ondan sonra kampanyanın içinde geçerlidir.
+- **Kimin hangi metni alacağı (#31):** Onayda kesinleşir, değişmedi.
+
+**Sonuç** ([ölçüm](docs/delivery/README.md#ab-metinlerinin-sırası)): Art arda aynı metin 398 mesajdan 6'ya, büyük kampanyada 999'dan 7'ye indi. Hazırlık süresi değişmedi.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| 100 kişilik parçalar | Prototipte art arda 100-190 aynı metin kaldı, hazırlık iki kattan uzun sürdü |
+| A ve B'yi aynı parçada tutmak | Migration ister; panelin A/B sayımı ve bozuk parçayı ayıklama da değişirdi. Ölçülmedi |
+| Kuyruktan alırken iki metinden eşit almak | Yeni indeks ve her alımda ek sorgu ister. Ölçülmedi |
+
+**Bedeli ve sınırlar:**
+- Kuyruğun indeksi yaklaşık %15 büyür.
+- Listenin milyonuncu kişisi 1 saniye geç hazır sayılır. Kanal saniyede 100 mesaj gönderdiği için sırası zaten çok sonra gelir.
+- Bir parça hata alıp geç hazırlanırsa o bölümde metinler karışmaz. Mesajlar yine gider.
+- Kısa olan liste bitince kalanlar tek metindir.
+- Yayına alınırken hazırlanmış mesajlar eski sıralarıyla gider. Migration yoktur, geri almak için eski sürüme dönmek yeter.

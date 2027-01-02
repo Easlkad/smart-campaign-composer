@@ -87,3 +87,31 @@ Tekrarlamak için: `docs/delivery/trial.sh true 28080`. Ortamı silmek için: `d
 - **Bozulanlar:** Bir worker `SIGKILL` ile öldürüldü. Biri, elindeki mesajlar devralınana kadar donduruldu ve sonra uyandırıldı. Bir kampanya gönderilirken durduruldu. Ayrılmış 839 kişi, kampanyaları bittikten sonra onarıldı.
 - **Sonuç:** Saklanan sayılar koşu boyunca 172 kez mesajların kendisiyle karşılaştırıldı, hiçbiri yanlış değildi. Sonunda API'nin listesi 6 kampanyanın hepsinde mesajlarla aynıydı.
 - **Testlerde** aynı anda gelen sayım, geç sonuç ve onarım ayrıca denenir. Koruyan dört parçadan herhangi biri çıkarılınca en az bir test düşüyor.
+
+## A/B metinlerinin sırası
+Öncesi ve sonrası aynı anda, ayrı ortamlarda, 2'şer worker ile bir kez koştu. Betik: [ab-order.sh](ab-order.sh), çıktı: [ab-order.txt](ab-order.txt). "Büyük" kampanya 20 bin kişi ve ilk dakikası ölçüldü; "küçük" 800 kişi. Sayılar SMS'e aittir, e-posta da benzer.
+
+| | Parçalar sırayla (önce) | Metinler dönüşümlü (sonra) |
+|---|---|---|
+| Küçük: art arda aynı metin, en fazla | 398 | 6 |
+| Küçük: gönderilenlerin ilk yarısında A'nın payı | %100 | %50 |
+| Küçük: B ortalama ne kadar geç | 4,6 sn | 0,1 sn |
+| Büyük: art arda aynı metin, en fazla | 999 | 7 |
+| Büyük: ilk %10, %25, %50'de A'nın payı | %100, %84, %55 | %50, %50, %50 |
+| Zamanlanmış küçük, büyüğün yanında: ilk yarıda A'nın payı | %100 | %50 |
+
+**Değişmeyenler:**
+
+| | Önce | Sonra |
+|---|---|---|
+| Zamanlanmış kampanya: ilk mesaj, saatinden sonra | 0,02 sn | 0,05 sn |
+| Zamanlanmış kampanya: saatinden önce giden | 0 | 0 |
+| Zamanlanmış küçük kampanya, büyüğün yanında biter | 18,4 sn | 18,3 sn |
+| Retry ile giden mesajlar: ortanca, en yavaş | 3,6 / 8,8 sn | 3,5 / 8,2 sn |
+| İki kez giden, sınırı aşan | 0, 0 | 0, 0 |
+| 500 bin mesajı hazırlama, dönüşümlü 5 turun ortancası ([ab-prepare.sh](ab-prepare.sh)) | 9,6 sn (8,8-11,5) | 9,3 sn (8,9-10,7) |
+
+- **Bedeli:** Kuyruğun indeksi 500 bin mesajda 46 MB yerine 53 MB.
+- **Açıklanamayan bir ölçüm:** `ab-order.sh`'nin sonundaki üç hazırlıktan biri, değişiklikten sonraki sürümde 25,9 saniye sürdü; onayı da 5,2 saniyeydi. Makine o sırada doluydu. Bu yüzden iki sürüm dönüşümlü 5'er kez daha ölçüldü, tekrarlanmadı.
+- **Kampanyaların paylaşımı** da değişmedi: bkz. [ölçüm](../performance/README.md#kampanyaların-paylaşımı).
+- **Testlerde** hesabın dört parçasından (sıra, parçanın yeri, bölünen parçanın yeri, başlangıç saati) hangisi bozulsa en az bir test düşüyor.

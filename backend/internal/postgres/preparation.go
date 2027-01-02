@@ -90,18 +90,24 @@ type span struct{ first, last int }
 // writeMessages closes the messages of a stopped campaign from the beginning. A
 // customer who was deleted meanwhile is left out. The campaign may have been
 // finished, when somebody has repaired a part that was set aside.
+//
+// The queue is ordered by time, so everybody's place in the list for their text
+// becomes a microsecond. Parts with different texts are then sent by turns, not
+// one after the other. Nobody waits longer for it: a channel sends one message
+// in 10,000 microseconds.
 func writeMessages(ctx context.Context, tx pgx.Tx, part recipientPart, people span) (delivery.Prepared, error) {
 	const query = `
 		WITH prepared AS (
 			INSERT INTO messages (campaign_id, customer_id, channel, language, variant, next_attempt_at, status, reason, finished_at)
 			SELECT part.campaign_id, customer.id, part.channel, part.language, part.variant,
-				coalesce(campaign.scheduled_at, campaign.approved_at),
+				coalesce(campaign.scheduled_at, campaign.approved_at)
+					+ (part.position * $5::bigint + $2::int - 1 + recipient.place) * interval '1 microsecond',
 				CASE WHEN campaign.stopped_at IS NULL THEN 'pending' ELSE 'skipped' END,
 				CASE WHEN campaign.stopped_at IS NOT NULL THEN $4 END,
 				CASE WHEN campaign.stopped_at IS NOT NULL THEN now() END
 			FROM recipient_parts part
 			JOIN campaigns campaign ON campaign.id = part.campaign_id
-			CROSS JOIN LATERAL unnest(part.customer_ids[$2::int:$3::int]) AS recipient (id)
+			CROSS JOIN LATERAL unnest(part.customer_ids[$2::int:$3::int]) WITH ORDINALITY AS recipient (id, place)
 			JOIN customers customer ON customer.id = recipient.id
 			WHERE part.id = $1
 			RETURNING status
@@ -112,7 +118,7 @@ func writeMessages(ctx context.Context, tx pgx.Tx, part recipientPart, people sp
 	if err := forgetFinalNumbers(ctx, tx, part.CampaignID); err != nil {
 		return prepared, err
 	}
-	err := tx.QueryRow(ctx, query, part.ID, people.first, people.last, delivery.ReasonCampaignStopped).
+	err := tx.QueryRow(ctx, query, part.ID, people.first, people.last, delivery.ReasonCampaignStopped, partSize).
 		Scan(&prepared.Messages, &prepared.Cancelled)
 	return prepared, err
 }

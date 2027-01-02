@@ -7,11 +7,11 @@ sms | 86.3 per second
 ## a small campaign next to it
 approved Ankara in 0.087366s, status 200
 small campaign: 993 messages, 0 finished after - s, 95% of them after - s
-888 | 113.58 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND 
+888 | 113.58 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND
 ## 30 more campaigns at once
 both channels, all campaigns: 175.5 finished per second
 campaigns with a sent message in the last 10 s: 1
-294 | 118.12 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND 
+294 | 118.12 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND
 provider: {"delivered":14245,"delivered_twice":0,"repeated":146,"over_limit":37,"throttled":338,"failed":796,"rejected":155}
 
 # after: campaigns share every batch
@@ -23,11 +23,29 @@ sms | 87.9 per second
 ## a small campaign next to it
 approved Ankara in 0.070905s, status 200
 small campaign: 993 messages, 993 finished after 12.3 s, 95% of them after 10.9 s
-468 | 0.34 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND 
+468 | 0.34 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND
 246 | 0.21 ms | WITH RECURSIVE waiting AS ( (SELECT campaign_id FROM message
 ## 30 more campaigns at once
 both channels, all campaigns: 175.0 finished per second
 campaigns with a sent message in the last 10 s: 31
-2980 | 0.51 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND 
+2980 | 0.51 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND
 298 | 0.81 ms | WITH RECURSIVE waiting AS ( (SELECT campaign_id FROM message
 provider: {"delivered":8343,"delivered_twice":0,"repeated":85,"over_limit":4,"throttled":190,"failed":402,"rejected":104}
+
+# after: the texts of an A/B test take turns
+up exit 0
+approved Rize in 0.984998s, status 200
+## only the big campaign
+email | 86.0 per second
+sms | 86.6 per second
+## a small campaign next to it
+approved Ankara in 0.035033s, status 200
+small campaign: 993 messages, 993 finished after 14.3 s, 95% of them after 11.0 s
+525 | 0.18 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND
+296 | 0.14 ms | WITH RECURSIVE waiting AS ( (SELECT campaign_id FROM message
+## 30 more campaigns at once
+both channels, all campaigns: 173.8 finished per second
+campaigns with a sent message in the last 10 s: 31
+2900 | 0.07 ms | WITH due AS (SELECT id FROM messages WHERE channel = $1 AND
+290 | 0.55 ms | WITH RECURSIVE waiting AS ( (SELECT campaign_id FROM message
+provider: {"delivered":7966,"delivered_twice":0,"repeated":82,"over_limit":0,"throttled":170,"failed":433,"rejected":87}

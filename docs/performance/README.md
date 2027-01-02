@@ -73,6 +73,8 @@ Ham çıktı: [queue.txt](queue.txt).
 
 Eski sorgunun yavaşlığı her zaman görülmez: istatistikler güncelken 0,5 ms sürdü. Yeni onaylanan kampanyayı henüz tanımazken yanlış indeksi seçiyordu (#38).
 
+A/B metinleri dönüşümlü gönderilmeye başlayınca (#52) aynı deneme yeniden koştu: küçük kampanya 14,3 saniyede bitti, 31 kampanyanın hepsi gönderdi, toplam hız 173,8/sn. Betik artık küçük kampanyanın mesajlarının yazılmasını da bekler; beklemediği bir koşuda 0 mesaj ölçmüştü.
+
 ## Onay listesi ve arka planda hazırlık
 250 bin kişi, 500 bin mesaj, 2 worker. Büyük kampanyanın hemen ardından 993 mesajlık küçük bir kampanya onaylandı, sonra büyük olan durduruldu. Her sürümde 3 tur; 3. turda hazırlık (eski sürümde gönderim) sürerken bir worker öldürüldü. Betik: [prepare.sh](prepare.sh), çıktı: [prepare.txt](prepare.txt).
 
