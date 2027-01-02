@@ -35,8 +35,7 @@ export function watchProgress(campaignID: string, watcher: ProgressWatcher): () 
   }
 
   async function reconnect(refused: boolean) {
-    // An EventSource does not tell why it was refused. The question makes the
-    // session last longer, so a lost connection is no reason to ask it.
+    // An EventSource does not tell why it was refused.
     const signedOut = refused && (await isSignedOut())
     if (stopped || signedOut) {
       return

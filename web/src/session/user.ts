@@ -12,6 +12,6 @@ export interface User {
 
 export interface Session {
   user: User
-  /** When it ends if nothing else is asked, in the time of this computer. */
+  /** When it ends if nothing else is done, in the time of this computer. */
   endsAt: number
 }

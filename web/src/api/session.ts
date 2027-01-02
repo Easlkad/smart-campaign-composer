@@ -4,7 +4,7 @@ import { ApiError, deleteAt, get, post, sessionPath } from './http.ts'
 // The session itself is a cookie that scripts cannot read. The browser sends it
 // with every request.
 
-/** Fails with not_signed_in when there is no session. Asking makes it last longer. */
+/** Fails with not_signed_in when there is no session. Asking does not make it last longer. */
 export async function getSession(): Promise<Session> {
   return readSession(await get(sessionPath))
 }

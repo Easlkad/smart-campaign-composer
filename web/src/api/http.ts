@@ -42,17 +42,11 @@ export const sessionPath = '/session'
 
 let held = false
 const resumed = new Set<() => void>()
-let watcher: RequestWatcher = { onAnswer: () => {}, onSignedOut: () => {} }
+let reportSignedOut = () => {}
 
-interface RequestWatcher {
-  /** The server has done what was asked, which makes the session last longer. */
-  onAnswer: () => void
-  /** The server answers that nobody is signed in. */
-  onSignedOut: () => void
-}
-
-export function watchRequests(newWatcher: RequestWatcher) {
-  watcher = newWatcher
+/** Calls the listener whenever the server answers that nobody is signed in. */
+export function onSignedOut(listener: () => void) {
+  reportSignedOut = listener
 }
 
 /**
@@ -93,12 +87,9 @@ async function send(path: string, options?: RequestInit): Promise<Response> {
   if (!response.ok) {
     const error = await readError(response)
     if (error.code === 'not_signed_in') {
-      watcher.onSignedOut()
+      reportSignedOut()
     }
     throw error
-  }
-  if (path !== sessionPath) {
-    watcher.onAnswer()
   }
   return response
 }

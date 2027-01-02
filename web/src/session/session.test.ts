@@ -148,44 +148,49 @@ test('coming back to a tab notices the end of the session and another user', asy
 
   answer(mehmet)
   await session.check()
-  assert.deepEqual(events, ['announce mehmet', 'reload'])
+  assert.deepEqual(events, ['reload'])
 })
 
-test('the page is covered when the session ends, without asking the server', async () => {
+test('the page is covered when the session ends', async () => {
   const session = await openAs(ayse)
   requests = []
   mock.timers.tick(hour - 1)
-  assert.equal(session.state.value, 'signed_in')
-  mock.timers.tick(1)
-  assert.equal(session.state.value, 'expired')
-  assert.deepEqual(requests, [])
-})
+  assert.deepEqual(requests, [], 'nothing is asked before the end')
 
-test('the end moves only after real requests, and in every tab', async () => {
-  const session = await openAs(ayse)
-  requests = []
-  mock.timers.tick(hour / 2)
-  await getJSON('/info')
-  await getJSON('/info')
+  refuse(401, 'not_signed_in')
+  mock.timers.tick(1)
   await new Promise(setImmediate)
-  assert.deepEqual(requests, ['GET /api/info', 'GET /api/session', 'GET /api/info'])
-  mock.timers.tick(hour / 2)
+  assert.equal(session.state.value, 'expired')
+  assert.deepEqual(requests, ['GET /api/session'])
+  mock.timers.tick(hour)
+  assert.equal(requests.length, 1)
+})
+
+test('a session that was used in the meantime goes on until its new end', async () => {
+  const session = await openAs(ayse)
+  answer(ayse, hour / 2)
+  mock.timers.tick(hour)
+  await new Promise(setImmediate)
   assert.equal(session.state.value, 'signed_in')
 
-  session.follow({ user: ayse as User, endsAt: Date.now() + hour })
-  mock.timers.tick(hour - 1)
-  assert.equal(session.state.value, 'signed_in')
-  mock.timers.tick(1)
-  assert.equal(session.state.value, 'expired')
+  respond = () => {
+    throw new TypeError('offline')
+  }
+  mock.timers.tick(hour / 2)
+  await new Promise(setImmediate)
+  assert.equal(session.state.value, 'expired', 'nobody knows, so nothing is shown')
 })
 
 test('a wrong clock of this computer changes nothing', async () => {
   const session = open()
   respond = () => new Response(JSON.stringify({ user: ayse, expires_at: '2030-01-01T10:10:00Z' }), { headers: { date: 'Tue, 01 Jan 2030 10:00:00 GMT' } })
   await session.load()
+  refuse(401, 'not_signed_in')
   mock.timers.tick(599_000)
+  await new Promise(setImmediate)
   assert.equal(session.state.value, 'signed_in')
   mock.timers.tick(1000)
+  await new Promise(setImmediate)
   assert.equal(session.state.value, 'expired')
 })
 

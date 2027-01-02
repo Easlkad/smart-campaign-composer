@@ -1,14 +1,11 @@
 import { readonly, ref, shallowReadonly, shallowRef } from 'vue'
 
-import { ApiError, holdRequests, releaseRequests, watchRequests } from '../api/http.ts'
+import { ApiError, holdRequests, onSignedOut, releaseRequests } from '../api/http.ts'
 import { endSession, getSession, startSession } from '../api/session.ts'
 import { dismissals } from '../notices/dismissals.ts'
 import { createDeadline } from './deadline.ts'
 import { announceSession, type Announcement } from './otherTabs.ts'
 import type { Session, User } from './user.ts'
-
-/** The server writes down a longer session this often, so asking more often tells nothing new. */
-const askAgainMs = 60_000
 
 /** Expired means that the page of the last user is still open below the form. */
 export type SessionState = 'loading' | 'unreachable' | 'signed_out' | 'signed_in' | 'expired'
@@ -18,7 +15,7 @@ interface Surroundings {
   forgetLastUser: () => void
   /** Loads the page again, which throws away everything on it. */
   reload: () => void
-  /** Tells the other tabs who is signed in and until when. */
+  /** Tells the other tabs who has signed in, or that nobody is any more. */
   announce: (session: Announcement) => void
 }
 
@@ -26,11 +23,9 @@ interface Surroundings {
 export function createSession({ forgetLastUser, reload, announce }: Surroundings) {
   const state = ref<SessionState>('loading')
   const user = shallowRef<User>()
-  // The page knows the end by itself. Asking the server for it would move it.
-  const deadline = createDeadline(expire)
-  let askedAt = 0
+  const deadline = createDeadline(confirmEnd)
 
-  watchRequests({ onAnswer: learnNewEnd, onSignedOut: expire })
+  onSignedOut(expire)
 
   async function load() {
     state.value = 'loading'
@@ -66,22 +61,18 @@ export function createSession({ forgetLastUser, reload, announce }: Surroundings
       return
     }
     try {
-      const current = await getSession()
-      announce(current)
-      meet(current)
+      meet(await getSession())
     } catch {
-      // Without a session the watcher above has been called. Without a connection nothing has changed.
+      // Without a session the listener above has been called. Without a connection nothing has changed.
     }
   }
 
-  /**
-   * A request has just made the session last longer, so asking right after it
-   * adds nothing.
-   */
-  function learnNewEnd() {
-    if (state.value === 'signed_in' && Date.now() - askedAt >= askAgainMs) {
-      askedAt = Date.now()
-      void check()
+  /** The session may have been used since the end was known, here or in another tab. */
+  async function confirmEnd() {
+    try {
+      meet(await getSession())
+    } catch {
+      expire() // Also when nobody answers: what is on the page may be private.
     }
   }
 
@@ -106,7 +97,6 @@ export function createSession({ forgetLastUser, reload, announce }: Surroundings
   }
 
   function enter(next: Session) {
-    askedAt = Date.now()
     deadline.set(next.endsAt)
     user.value = next.user
     state.value = 'signed_in'
