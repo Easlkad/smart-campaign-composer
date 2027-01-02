@@ -59,7 +59,8 @@
   display: none;
 }
 
-@media (max-width: 37.5rem) {
+/* Neither narrow nor low screens have room for them above the list. */
+@media (max-width: 37.5rem), (max-height: 30rem) {
   .opener {
     display: flex;
     justify-content: center;

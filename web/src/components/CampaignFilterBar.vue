@@ -17,7 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{ type: [text: string]; search: []; change: [changed: Partial<CampaignFilters>]; clear: [] }>()
 
 const textInput = useTemplateRef('textInput')
-/** Narrow pages have no room for the filters above the list. */
+/** Small screens have no room for the filters above the list. */
 const open = ref(false)
 const count = computed(() => {
   const { states, creator, createdFrom, createdTo, order } = props.filters
