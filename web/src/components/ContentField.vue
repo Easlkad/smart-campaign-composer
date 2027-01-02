@@ -34,7 +34,7 @@ function onInput(event: Event) {
     <div class="heading">
       <label :for="name">{{ label }}</label>
       <span v-if="size" class="size" :class="{ 'size-exceeded': tooLong }">
-        {{ formatNumber(size.length) }} / {{ formatNumber(size.limit) }}
+        en fazla {{ formatNumber(size.length) }} / {{ formatNumber(size.limit) }}
       </span>
     </div>
 

@@ -23,7 +23,11 @@ export interface Text extends Content {
 
 export type FieldName = keyof Content
 
-/** The length counts the longest customer values instead of the variables. */
+/**
+ * The length counts the longest customer values instead of the variables, so
+ * no customer gets a longer text. Those of all customers are used first, and
+ * only a text that is too long with them is counted for its audience.
+ */
 export interface FieldSize {
   length: number
   limit: number

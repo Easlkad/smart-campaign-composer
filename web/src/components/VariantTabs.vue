@@ -19,7 +19,7 @@ function describe(variant: Variant): string {
       <button
         v-for="variant in variants"
         :key="variant"
-        class="secondary tab"
+        class="tab"
         type="button"
         :aria-pressed="variant === current.variant"
         @click="$emit('select', variant)"

@@ -12,20 +12,16 @@
   font-weight: 600;
 }
 
+/* The line shows which conditions belong together. */
 .group {
-  margin: 0;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-}
-
-.group :deep(.condition:last-child) {
-  border-bottom: 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--color-control-border);
 }
 
 .size {
   margin-top: var(--space-1);
+  padding-left: var(--space-3);
   color: var(--color-text-muted);
-  font-size: 0.875rem;
-  text-align: right;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
 }

@@ -148,7 +148,8 @@ function conditionToForm(condition: Condition): ConditionForm {
   }
 }
 
-function formToCondition(form: ConditionForm): Condition {
+/** Expects a form without problems. */
+export function formToCondition(form: ConditionForm): Condition {
   const range = toRange(form)
   const within_days = Number(form.withinDays)
   switch (form.type) {

@@ -27,3 +27,16 @@ export function pathOf(route: Route): string {
       return `/campaigns/${encodeURIComponent(route.id)}`
   }
 }
+
+/** The entry of the menu that a place belongs to. */
+export function sectionOf(route: Route): 'compose' | 'campaigns' | undefined {
+  switch (route.screen) {
+    case 'compose':
+      return 'compose'
+    case 'campaigns':
+    case 'campaign':
+      return 'campaigns'
+    case 'not_found':
+      return undefined
+  }
+}

@@ -992,3 +992,39 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 **Geri alma:** Kullanıcılar ve kampanyadaki üç sütun bilerek yerinde kalır, çünkü kimin onayladığı başka yerden öğrenilemez. Oturumlar silinir, herkes yeniden giriş yapar.
 
 **Kanıt:** [deneme](docs/security/auth.sh), [çıktı](docs/security/auth.txt).
+
+## 49. Arayüz tasarımı: iki sütunlu çalışma alanı
+
+**Sorun:** Önizleme ve onay, düzenleme alanının altında kalıyordu; metni değiştiren kişi sonucunu görmek için sayfayı kaydırıyordu. Uygulamanın markası, başlık çubuğu ve koyu teması yoktu.
+
+**Karar:** Solda düzenleme, sağda ekranda sabit kalan önizleme. Kitle sayıları en üstte ve büyük. Dar ekranda bölümler alt alta gelir. Onaylanan kampanyada ilk sırada gönderim durumu durur.
+
+**Alternatifler** (üçü de taslak ekranlarla karşılaştırıldı):
+
+| Yön | Güçlü yanı | Neden seçilmedi |
+|---|---|---|
+| Tek sütun, sık satırlar | sade, listeye çok satır sığar | en az akılda kalan |
+| **İki sütunlu çalışma alanı** | metin ve sonucu yan yana | |
+| Büyük rakamlar, koyu menü | güçlü hiyerarşi | listeye az satır sığar; büyük kitle sayıları alındı |
+
+**Görünüm:** Bölümleri kutular değil ince çizgiler ve yazı boyutu ayırır. Renkler ve ölçüler yalnızca `styles/tokens.css` içindedir. CSS kütüphanesi eklenmedi: Tailwind, duran CSS dosyalarının yanında ikinci bir sistem olurdu; PrimeVue kendi görünümünü getirirdi.
+
+**Yeni paketler:** İkisi de projeyle birlikte derlenir, tarayıcı dışarıya istek atmaz.
+- `@fontsource-variable/instrument-sans` (OFL-1.1): iki dosya, toplam 40 KB. Türkçe harfleri var, ₺ işareti yok; o işaret sıradaki fonttan gelir. Alternatif sistem fontuydu: indirme gerektirmez ama her cihazda başka görünür.
+- `@lucide/vue` (ISC): yalnızca kullanılan ikonlar derlenir. Alternatif elle yazılmış SVG'lerdi; ikon sayısı artınca bakımı zorlaşırdı.
+
+**Açık ve koyu tema:** Her renk `light-dark()` ile iki değer taşır. Varsayılan sistemin seçimidir; kullanıcı menüden değiştirebilir ve seçim tarayıcıda (`localStorage`) kalır. Seçimi `index.html` içindeki küçük bir script ilk çizimden önce uygular, yoksa sayfa önce öbür renkte parlardı. Satır içi script'leri yasaklayan bir CSP eklenirse bu script'e izin vermek gerekir.
+
+**Liste gruplu:** Kampanyalar "Şu an gönderilenler", "Bekleyenler" ve "Geçmiş" olarak ayrılır. Aynı anda birden fazla kampanya gönderilebildiği (#38) için gönderilenler ilerlemeleriyle en üsttedir.
+
+**Sayıların anlamı ekranda yazar:**
+- Metin sayacı "en fazla" der, çünkü en uzun ad ve şehirle hesaplanır (#46). SMS adedi örnek müşterilerden gelir ve bu da yazılır.
+- Durdurulan kampanyada çubuk yalnızca gönderilenleri gösterir; iptal edilen, başarısız, atlanan ve belirsiz mesajlar ayrı sayılır. Önceki çubuk, mesajların çoğu iptal edilse bile dolu görünüyordu.
+
+**Uyarılar:** #34'teki öncelikler değişmedi, görünüşleri ayrıldı: kapatılabilenler yalnızca bir çizgi, karar isteyenler zeminli, hatalar kırmızıdır.
+
+**Genişletme:** Menüye yeni bir bölüm `navigation/menu.ts`'e bir satır ve `routes.ts`'e bir adrestir (#26).
+
+**Sınırlar:**
+- Önizlemedeki gönderen adı temsilidir; gerçek telefon ve posta kutusu farklı gösterebilir.
+- `light-dark()` 2024'ten eski tarayıcılarda yoktur; orada renkler uygulanmaz.

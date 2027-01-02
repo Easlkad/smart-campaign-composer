@@ -42,3 +42,8 @@ export function countOpen(channel: ChannelProgress): number {
 export function countDone(channel: ChannelProgress): number {
   return channel.sent + channel.failed + channel.skipped + channel.unknown
 }
+
+/** The skipped messages that the stop of the campaign has cancelled. */
+export function countCancelled(channel: ChannelProgress): number {
+  return channel.reasons.campaign_stopped ?? 0
+}

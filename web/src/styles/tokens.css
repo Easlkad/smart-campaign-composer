@@ -1,19 +1,38 @@
 /* Every color and size of the application. Components use only these. */
 :root {
-  --color-background: #f6f6f4;
-  --color-surface: #ffffff;
-  --color-text: #1d2125;
-  --color-text-muted: #5d6570;
-  --color-border: #d9dce0;
-  --color-primary: #1f5f56;
-  --color-primary-hover: #184b44;
-  --color-on-primary: #ffffff;
-  --color-warning-text: #7a4b00;
-  --color-warning-surface: #fff4dc;
-  --color-info-text: #27466b;
-  --color-info-surface: #e8f0fa;
-  --color-danger-text: #9b1c1c;
-  --color-danger-surface: #fdecec;
+  /* Every light-dark() below follows this, and so do the browser's own controls. */
+  color-scheme: light dark;
+
+  --color-background: light-dark(#ffffff, #151714);
+  --color-surface: light-dark(#ffffff, #1f231e);
+  --color-text: light-dark(#1b1d1a, #ecede8);
+  --color-text-muted: light-dark(#62665e, #a3a89d);
+  /* Under the pointer, and behind text that cannot be edited. */
+  --color-subtle: light-dark(#f6f6f2, #282d26);
+  --color-sidebar: light-dark(#f6f6f2, #1b1e1a);
+  --color-bubble: light-dark(#e9eae5, #30352e);
+  --color-border: light-dark(#e5e6e1, #2d312b);
+  /* Shows where a control is, so it needs more contrast than a dividing line. */
+  --color-control-border: light-dark(#868a81, #777d72);
+  --color-primary: light-dark(#0b6e4a, #63c397);
+  --color-primary-hover: light-dark(#08573a, #7dd3aa);
+  --color-on-primary: light-dark(#ffffff, #0c1f16);
+  /* Behind the place that is open in the menu. */
+  --color-selected: light-dark(#dfeae3, #26382e);
+  --color-warning-text: light-dark(#7a4b00, #e9b872);
+  --color-info-text: light-dark(#27466b, #a9c4e6);
+  --color-danger-text: light-dark(#9b1c1c, #f3a59c);
+  --color-danger-surface: light-dark(#fdecec, #3a1d1a);
+
+  /* Instrument Sans has no ₺, which comes from the next font that has it. */
+  --font-text: 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --text-small: 0.875rem;
+  --text-body: 1rem;
+  --text-heading: 1.125rem;
+  --text-large: 1.25rem;
+  --text-title: 1.5rem;
+  --text-figure: 1.75rem;
+  --text-display: 2.25rem;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -21,6 +40,21 @@
   --space-4: 24px;
   --space-5: 40px;
 
-  --radius: 8px;
+  --field-padding: 10px 12px;
+  --radius: 6px;
   --page-width: 760px;
+  --page-gutter: 32px;
+  --sidebar-width: 248px;
+  --header-height: 72px;
+
+  --transition: 120ms ease-out;
+}
+
+/* The choice of the marketer, see theme.ts. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }

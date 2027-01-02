@@ -6,11 +6,13 @@ defineProps<{
   audience: Audience
   /** The numbers belong to an older rule. */
   outdated?: boolean
+  /** The most important numbers of the screen, across its whole width. */
+  prominent?: boolean
 }>()
 </script>
 
 <template>
-  <dl class="audience" :class="{ outdated }">
+  <dl class="audience" :class="{ outdated, prominent }">
     <div>
       <dt>Kişi</dt>
       <dd>{{ formatNumber(audience.total) }}</dd>

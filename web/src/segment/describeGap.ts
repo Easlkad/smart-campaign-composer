@@ -9,17 +9,20 @@ const reasons: Record<Gap['reason'], string> = {
   message_language: 'Mesaj dili brief’ten seçilmiyor: herkes kendi dilindeki metni, o yoksa ana dildekini alır.',
 }
 
-const audienceChanges: Record<Exclude<Gap['effect'], 'unchecked'>, string> = {
+const audienceChanges: Record<Gap['effect'], string> = {
   wider: 'Kitle genişledi: bu kısma uymayan kişiler de mesaj alır.',
   narrower: 'Kitle daraldı: tarif ettiğiniz bazı kişiler mesaj almaz.',
   unclear: 'Kitle tarif ettiğinizden farklı olabilir.',
   none: 'Kitleyi değiştirmez.',
+  unchecked: 'Kuralı elle değiştirdiniz; bu kısmı karşılayıp karşılamadığını kontrol edin.',
 }
 
 export interface GapDescription {
   quote: string
   reason: string
-  /** What was done instead and who gets the message because of that. */
+  /** What was done instead. Empty when nobody knows it any more. */
+  replacement: string
+  /** Who gets the message because of that. */
   effect: string
 }
 
@@ -27,15 +30,9 @@ export function describeGap(gap: Gap, rule: Rule): GapDescription {
   return {
     quote: gap.quote,
     reason: reasons[gap.reason],
-    effect: describeEffect(gap, rule),
+    replacement: gap.effect === 'unchecked' ? '' : describeReplacement(gap, rule),
+    effect: audienceChanges[gap.effect],
   }
-}
-
-function describeEffect(gap: Gap, rule: Rule): string {
-  if (gap.effect === 'unchecked') {
-    return 'Kuralı elle değiştirdiniz; bu kısmı karşılayıp karşılamadığını kontrol edin.'
-  }
-  return `${describeReplacement(gap, rule)} ${audienceChanges[gap.effect]}`
 }
 
 function describeReplacement(gap: Gap, rule: Rule): string {

@@ -3,16 +3,23 @@
   align-items: start;
   justify-content: space-between;
   gap: var(--space-2);
+  padding-block: 0;
+  background: none;
+  font-size: var(--text-small);
 }
 
 .close {
-  padding: 0 var(--space-2);
+  flex: none;
+  margin: -4px -8px -4px 0;
+  padding: var(--space-2);
   background: none;
-  color: inherit;
-  font-size: 1.25rem;
-  line-height: 1.2;
+  color: var(--color-text-muted);
 }
 
 .close:hover {
-  background: var(--color-surface);
+  background: var(--color-border);
+}
+
+.icon {
+  display: block;
 }
