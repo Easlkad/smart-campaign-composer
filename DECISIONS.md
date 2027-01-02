@@ -1321,3 +1321,34 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Aynı büyüklükte eşzamanlı 20 sayımdan yalnızca 3'ü tamamlanıyordu: Docker, Postgres'e 64 MB paylaşımlı bellek veriyor. `shm_size: 1gb` ile 20'si de tamamlandı, en çok 209 MB kullanıldı.
 - Plan ve yeniden yazma prompt'ları henüz yalnızca mock ile denendi. Backend, metnin istenen tonda olup olmadığını ölçemez.
 - Önceki sürüme dönülürse `instructed` olayları geçmişte kalır, bekleyen öneriler silinir.
+
+## 60. Dil ve düzenleme ekranı: fark, istendiği yerde ve kabulden önce
+
+**Sorun:** Diller (#58) ve öneriler (#59) iki soru getirdi: pazarlamacı neyin değişeceğini kabul etmeden nasıl görecek, ve tek tıkla istenen bir değişikliğin hangi metne uygulanacağını nereden bilecek?
+
+**Karar:**
+- **Diller, hedef kitle ile mesajların arasında seçilir:** Her dilin yanında kaç kişinin konuştuğu, altında kaç Claude çağrısı yapılacağı yazar. Seçmek metin yazdırmaz. Seçilmeyen dil mesaj sekmelerinde görünmez. Kaldırılan dilin metni sayfa açıkken saklanır, geri seçilirse yeniden yazdırılmaz.
+- **Tek satırlık "Ne değişsin?" kutusu sayfanın üstündedir:** Öneri orada açılır. Kitleye giren ve çıkan kişiler, geçmişteki karşılaştırmayla (#56) kural ve metin farkı, yapılamayan kısımlar ve nedenleri gösterilir.
+- **Öneri açıkken kitle ve metinler düzenlenemez:** Kampanya değişseydi öneri geçersiz olurdu. Bekleyen düzenleme, öneri istenmeden önce kaydedilir.
+- **Hazır düğmeler metnin altındadır:** "Kısalt", "Daha samimi", "Daha resmi" ve "3 alternatif". Yanlarında hedef yazar: "Türkçe, B metni, SMS için öner". Düğme yalnızca talimatı ve kapsamı doldurur, ayrı bir işlem değildir. Öneri de orada açılır.
+- **Alternatifler alt alta dizilir:** SMS'te her birinin karakter ve parça sayısı yazar, her birinin kendi kabul düğmesi vardır.
+- **Çeviri boş dil sekmesindedir:** "Almanca metni yaz" brief'ten yeni metin üretir, yanındaki "Türkçe metinden çevir" eldeki metni elle yapılan düzenlemeleriyle çevirir.
+- **Saklanan talimatlar listelenir ve silinir:** Silmek şu anki metni değiştirmez, yalnızca sonraki yazımları etkiler.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Dilleri mesaj sekmelerinden eklemek | Metin yazılmadan görünmez, yani gereksiz çağrıyı önlemek için geç kalır |
+| Yanda sohbet paneli | Önizlemenin yerini alır ve bir konuşma sözü verir; oysa her talimat tek seferliktir |
+| Kitle ve metin için ayrı talimat kutuları | "İzmir'i ekle, SMS'i samimi yap" tek cümlede istenemez |
+| Hazır işlemler için menü | Bir tık fazladır ve açılınca metnin üstünü kapatır |
+| Hazır işlemler için tek çubuk | Önce yer seçtirir; yanlış metne uygulamak kolaydır |
+
+**Deneme:** Gerçek backend ve mock LLM ile tarayıcıda. Öneri açıkken, vazgeçince ve yarıda iptal edince kampanya değişmedi. Türkçe SMS için istenen "Kısalt" yalnızca o alanı değiştirdi, diğer bütün metinler harfi harfine aynı kaldı. Eski sekmedeki öneri reddedildi, aynı anda gönderilen iki kabulden biri kaydedildi, görülmeyen onay talebi sorulmadan düşmedi.
+
+**Bedeli ve sınırlar:**
+- Uzun bir öneri sayfayı aşağı iter: altı dilin hepsini değiştiren bir talimatta altı karşılaştırma alt alta gelir.
+- Emailin konusu ve gövdesi birlikte değişir, yalnızca konu için hazır düğme yoktur.
+- Metnin gerçekten kısaldığını veya samimileştiğini mock göstermez. Gerçek Claude ile denenmedi.
+- SMS parça sayısı önizlemedeki örnek müşterilere göredir, bazı kişilerde farklı olabilir.

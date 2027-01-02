@@ -111,6 +111,8 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **"Veya" ve A/B uyarısı:** Belirsiz bir "veya" için bütün okumalar kişi sayısıyla sorulur. B'nin email konusu A'ya çok benziyorsa engellemeyen bir uyarı çıkar. Sözleşme: [docs/api/readings-and-warnings.md](docs/api/readings-and-warnings.md), karar: [#36](DECISIONS.md).
 
+**Doğal dille düzenleme:** Taslağın üstündeki "Ne değişsin?" kutusuna istenen değişiklik yazılır: "İzmir'i de ekle, SMS'i daha samimi yap". Ekran kural, metin ve kitle farkını, yapılamayan kısımlarla birlikte gösterir; öneri kabul edilene kadar kampanya değişmez. Metinlerin altındaki düğmeler aynı yolla kısaltır, tonu değiştirir veya üç alternatif yazdırır, boş bir dil ana dildeki metinden çevrilebilir. Kabul edilen metin talimatlarına sonraki yazımlar da uyar, istenirse silinirler. Mock yalnızca birkaç kalıp tanır ve istenen tonu üretmez. Sözleşme: [docs/api/campaign-edits.md](docs/api/campaign-edits.md), kararlar: [#59, #60](DECISIONS.md).
+
 **Kampanya geçmişi:** Her kayıt, kimin ne zaman yaptığıyla birlikte saklanır ve değiştirilemez. Onay, zamanlama, iptal ve durdurma da oradadır. Kampanyanın üstündeki özet kimin oluşturduğunu, onayladığını ve durdurduğunu gösterir; "Geçmiş" bütün olayları açar. Oradan iki sürüm karşılaştırılır, taslak eski bir sürüme döndürülür veya onaylanan hali okunur. Uçlar: [docs/api/campaign-history.md](docs/api/campaign-history.md), kararlar: [#55, #56](DECISIONS.md).
 
 - **Kullanıcı eklemek:** `docker compose run --rm --build user add ayse approver Ayşe Yılmaz` parolayı bir kez gösterir. Tekrarlamak yeni parola verir ve açık oturumları kapatır. Kapatmak: `user disable ayse`.
@@ -118,7 +120,7 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **Linkler:** Mesajlarda yalnızca `.env` içindeki `TRUSTED_SITES` adreslerine, `https://` ile link verilebilir (varsayılan `magaza.example`; alt siteler ayrıca yazılır). Başka bir link, `https://` eksiği veya linkin içinde müşteri bilgisi varsa kampanya onaylanamaz. Worker her mesajı göndermeden önce güncel listeye yeniden bakar ([#37](DECISIONS.md)).
 
-**Dil:** Mesajlar `.env` içindeki `LANGUAGES` dillerinde yazılabilir (varsayılan Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, İtalyanca). Yeni dil eklemek için kod değişmez. Pazarlamacı her kampanyanın dillerini seçer; öneri, kitlede konuşulan dillerdir. Ana dil brief'in dilidir; dili bilinmeyen veya dili seçilmemiş müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %11'i İngilizce, %2'si Almanca, %1'er'i Fransızca, İspanyolca ve İtalyanca konuşur ([#58](DECISIONS.md)).
+**Dil:** Mesajlar `.env` içindeki `LANGUAGES` dillerinde yazılabilir (varsayılan Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, İtalyanca). Yeni dil eklemek için kod değişmez. Pazarlamacı her kampanyanın dillerini seçer; öneri, kitlede konuşulan dillerdir. Ana dil brief'in dilidir; dili bilinmeyen veya dili seçilmemiş müşteri ana dildeki metni alır. Onay ekranı her dilden kaç kişinin hangi metni alacağını gösterir. Örnek müşterilerin %84'ü Türkçe, %11'i İngilizce, %2'si Almanca, %1'er'i Fransızca, İspanyolca ve İtalyanca konuşur ([#58, #60](DECISIONS.md)).
 
 **Müşteri silmek:** `docker compose run --rm --build delete-customer <müşteri-id>` kişisel verileri temizler ve izinleri geri çeker; satır, mesajlar ve istatistikler için kalır. Bekleyen mesajları gönderilmez, panelde "atlandı" görünür. Tekrarlamak zararsızdır ([#41](DECISIONS.md)).
 
@@ -176,12 +178,14 @@ Uygulama `claude-haiku-5-5` ile gerçek API'ye karşı denendi. Ham çıktılar,
 
 **Bilinen sınırlar**
 - "Veya" içeren bir kitlede mesaj bazen yalnızca bir gruba uyar: "90 gündür almayan ya da yeni üye olan" kitleye "sizi özledik" yazılabilir. Metni onaydan önce okumak gerekir ([ölçüm](docs/claude-api/rule-shapes.md)).
-- "İzmir'de yaşayan, 3 sipariş veren ya da 2 yıllık üye olan" gibi iki türlü okunabilen bir brief'te Claude sormaz, birini seçer. Bu yüzden ekran iki okumayı kişi sayılarıyla gösterir ve biri seçilmeden kampanya onaylanamaz. Claude "veya"yı tamamen "ve"ye çevirirse bu soru çıkmaz ([#36](DECISIONS.md)).
+- "İzmir'de yaşayan, 3 sipariş veren ya da 2 yıllık üye olan" gibi iki türlü okunabilen bir brief'te Claude sormaz, birini seçer. Bu yüzden ekran olası okumaları kişi sayılarıyla gösterir ve biri seçilmeden kampanya onaylanamaz. Claude "veya"yı tamamen "ve"ye çevirirse bu soru çıkmaz ([#36](DECISIONS.md)).
 - Bir kişi iki ayrı kampanyanın kitlesindeyse iki kampanyadan da mesaj alır. Tekrar koruması kampanya içindedir.
 - Kampanyalar aynı kuyruğu paylaşır; hız paylaşıldığı için büyük bir kampanya sürerken diğerleri daha yavaş gönderilir ([#38](DECISIONS.md)).
 - Provider tekrar anahtarını desteklemiyorsa cevabı kaybolan mesaj yeniden gönderilmez, "belirsiz" sayılır ([#16](DECISIONS.md)).
 - Provider anahtarı uzun süre reddederse, o sırada denenmiş bir mesaj sonraki ilk geçici hatada başarısız sayılabilir.
 - Brief "mesajlar İngilizce olsun" dese de herkes kendi dilindeki metni alır; bu, onayda kabul edilmesi gereken bir uyarı olarak gösterilir. Ana dil elle değiştirilemez.
+- Bir öneri yalnızca bütünüyle kabul edilir ve bir saat saklanır. Kampanya o arada değişirse geçersizleşir ve yeniden istenir ([#59](DECISIONS.md)).
+- Talimatla düzenleme, çeviri ve alternatifler gerçek Claude ile henüz denenmedi, yalnızca mock ile ([#59](DECISIONS.md)).
 - Brief'te kişinin yalnızca adı veya adresi varsa kod bunu tanımaz ve brief Claude'a gider. Elle yazılan metin zararlılık açısından denetlenmez ([#32](DECISIONS.md)).
 - A/B testinde bölünme küçük kitlelerde yarıdan belirgin biçimde kayabilir; tek kişilik kitlede metinlerden birini kimse almaz. Ekran bunu söyler ama onayı engellemez.
 - Onay talebi kampanya düzenlenmeden geri çekilemez. Onaylayıcıya bildirim gitmez, listeye bakması gerekir ([#50](DECISIONS.md)).
