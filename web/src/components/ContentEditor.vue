@@ -56,6 +56,8 @@ const status = computed(() => {
   if (waiting.value) return 'Mesajlar hazırlanıyor…'
   if (props.writing) return 'Yazılıyor…'
   if (props.locked) return 'Bu kampanyanın metinleri artık değiştirilemez.'
+  // What to do instead is said where the text would be.
+  if (props.current.phase === 'empty') return ''
   return 'Metinleri düzenleyebilirsiniz.'
 })
 const smsParts = computed(() => props.current.review?.sms_size.parts ?? 1)
