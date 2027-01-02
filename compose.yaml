@@ -6,6 +6,9 @@ x-database-env: &database-env
 services:
   postgres:
     image: postgres:18-alpine
+    # Parallel queries share memory here. Docker gives 64 MB, which ten people who
+    # count a large audience at the same time exceed. Unused memory is not taken.
+    shm_size: 1gb
     environment:
       POSTGRES_USER: campaign
       POSTGRES_PASSWORD: campaign
