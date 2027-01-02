@@ -1,6 +1,6 @@
-# Giriş ve yetki: API sözleşmesi
+# Giriş, yetki ve onaya gönderme: API sözleşmesi
 
-Adresler API'ye göredir; tarayıcıda önlerine `/api` gelir. Gerekçeler: [DECISIONS.md](../../DECISIONS.md) #48.
+Adresler API'ye göredir; tarayıcıda önlerine `/api` gelir. Gerekçeler: [DECISIONS.md](../../DECISIONS.md) #48, #50.
 
 ## Kim ne yapabilir
 
@@ -8,8 +8,9 @@ Adresler API'ye göredir; tarayıcıda önlerine `/api` gelir. Gerekçeler: [DEC
 |---|---|---|---|
 | `POST /session`, `DELETE /session`, `/health/*` | ✓ | ✓ | ✓ |
 | Brief, metin, kampanya yazma, düzenleme, izleme | 401 | ✓ | ✓ |
+| `POST /campaigns/{id}/request-approval` | 401 | ✓ | ✓ |
 | `POST /campaigns/{id}/stop` | 401 | ✓ | ✓ |
-| `POST /campaigns/{id}/approve` | 401 | **403** | ✓ |
+| `POST /campaigns/{id}/approve` | 401 | **403** | ✓ Kendi kampanyası veya onaya gönderilmiş olan |
 
 `GET /info` de artık giriş ister.
 
@@ -63,6 +64,37 @@ Kampanya döndüren bütün uçlarda üç yeni alan var. `GET /campaigns` listes
 
 `null`: henüz olmadı veya kullanıcılar eklenmeden önce oldu. Onay veya durdurma tekrarlanırsa ilk kişi kalır.
 
+## Onaya göndermek
+`POST /campaigns/{id}/request-approval`
+
+```json
+{ "version": 3 }
+```
+
+`200`, kampanyanın tamamını döner. Kampanya döndüren bütün uçlarda **ve listede** iki yeni alan var:
+
+```json
+"approval_requested_at": "2027-01-02T10:00:00Z",
+"approval_requested_by": { "username": "demo-pazarlama", "name": "Demo Pazarlamacı" }
+```
+
+İkisi birlikte dolar, birlikte `null` olur.
+
+- **Ne zaman düşer:** Kural, metin veya A/B yaklaşımı değişince (`PUT /campaigns/{id}`) ikisi de `null` olur ve yeniden göndermek gerekir. Hiçbir şeyi değiştirmeyen `PUT` talebi düşürmez, `version`'ı da artırmaz.
+- **Tekrar göndermek** bir şey değiştirmez; ilk kişi ve zaman kalır.
+- **Onaydan sonra** alanlar yerinde kalır, kimin istediği görünür.
+- **Kim onaylar:** Onaylayıcı, başkasının kampanyasını ancak onaya gönderilmişse onaylar. Kendi oluşturduğunu doğrudan onaylar. Başkasının kampanyasını düzenlerse talep düşer; kendisi yeniden gönderip onaylayabilir.
+- **Onaya göndermek** kampanyanın kendisini denetler: metinler geçerli, güncel ve A/B'de tam olmalı. Kabul isteyen kararlar (eksik koşullar, herkese gönderim, VEYA grupları, eksik diller) ve gönderim zamanı onaylayıcınındır, bu istekte sorulmaz.
+
+| Durum | `code` | Ne zaman |
+|---|---|---|
+| 409 | `version_conflict` | Kampanya okunduktan sonra değişmiş |
+| 409 | `already_approved` | Zaten onaylanmış |
+| 422 | `brief_refused`, `unclear_segment`, `missing_variant`, `outdated_texts`, `invalid_content` | Onaydaki hataların aynısı, `details` da aynı |
+| 409 | `approval_not_requested` | **Yeni, yalnızca `/approve`:** başkasının kampanyası onaya gönderilmemiş |
+
+**Liste:** Onay bekleyen kampanya: `approval_requested_at !== null && approved_at === null && declined === ''`. `GET /campaigns` en yeni 50 kampanyaya ek olarak, en uzun süredir bekleyen 50 talebi de döner. Eski talepler kaybolmaz, dizi 100 satıra çıkabilir. Sıra değişmedi, en yeni kampanya önce.
+
 ## Oturum
 - **Çerez:** `campaign_session`; `HttpOnly`, `SameSite=Strict`, `Path=/`. JavaScript okuyamaz, okumasına da gerek yok: aynı adresteki `fetch` ve `EventSource` onu kendiliğinden gönderir. `credentials` veya `Authorization` gerekmez, `localStorage`'a bir şey yazılmaz.
 - **Süre:** 1 saat kullanılmazsa, her durumda 12 saat sonra biter. Kişinin yaptığı istekler süreyi uzatır. Açık duran sayfanın kendiliğinden tekrarladıkları uzatmaz: `GET /campaigns` (liste), `/campaigns/{id}/progress` (canlı panel) ve `GET /session`. Arayüzün bunun için bir şey göndermesi gerekmez. Zamanlayıcıyla tekrarlanan başka bir istek eklenirse backend'de de bu gruba alınmalıdır. Uzatma dakikada en fazla bir kez yazılır, yani `expires_at` bir dakikaya kadar erken görünebilir.
@@ -74,6 +106,9 @@ Kampanya döndüren bütün uçlarda üç yeni alan var. `GET /campaigns` listes
 3. Giriş ekranı, üst çubukta ad ve çıkış, `can_approve` yanlışken kapalı onay düğmesi ve nedeni.
 4. Liste yenilenirken gelen `401 not_signed_in` de giriş ekranını açmalı; bir saat dokunulmayan liste sayfasında bu olağandır.
 5. Her istekte `401 not_signed_in` tek bir yerde yakalanmalı (`api/http.ts`). Onay yanıtında gelirse kampanya kaydedilmiştir; girişten sonra aynı adrese dönmek yeter.
+6. "Onaya gönder" düğmesi. Bekleyen kampanyada kimin, ne zaman gönderdiği ve "değiştirirseniz talep düşer" uyarısı. Kayıt kendiliğinden yapıldığı için uyarı ilk tuştan önce görünmeli.
+7. `/approve` ve `/request-approval`'dan önce bekleyen kayıt tamamlanmalı ve son `version` gönderilmeli.
+8. Listede taslaklardan ayrı bir "Onay bekleyenler" grubu. Liste bugün yalnızca gönderim sürerken yenileniyor; onaylayıcı yeni talepleri görsün diye bu grup için de seyrek bir yenileme gerekir. Oturumu uzatmaz.
 
 ## Denemek
 
