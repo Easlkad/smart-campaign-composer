@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 export async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return readJSON<T>(await send(path, { signal }))
+  return readJSON<T>(await get(path, signal))
 }
 
 export async function postJSON<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
@@ -21,6 +21,10 @@ export async function postJSON<T>(path: string, body: unknown, signal?: AbortSig
 
 export async function putJSON<T>(path: string, body: unknown): Promise<T> {
   return readJSON<T>(await send(path, { method: 'PUT', body: JSON.stringify(body) }))
+}
+
+export function get(path: string, signal?: AbortSignal): Promise<Response> {
+  return send(path, { signal })
 }
 
 /** Sends JSON and returns the response before its body has arrived. */
@@ -32,11 +36,18 @@ export function post(path: string, body: unknown, signal?: AbortSignal): Promise
 export const sessionPath = '/session'
 
 let held = false
-let reportSignedOut = () => {}
+const resumed = new Set<() => void>()
+let watcher: RequestWatcher = { onAnswer: () => {}, onSignedOut: () => {} }
 
-/** Calls the listener whenever the server answers that nobody is signed in. */
-export function onSignedOut(listener: () => void) {
-  reportSignedOut = listener
+interface RequestWatcher {
+  /** The server has done what was asked, which makes the session last longer. */
+  onAnswer: () => void
+  /** The server answers that nobody is signed in. */
+  onSignedOut: () => void
+}
+
+export function watchRequests(newWatcher: RequestWatcher) {
+  watcher = newWatcher
 }
 
 /**
@@ -48,7 +59,20 @@ export function holdRequests() {
 }
 
 export function releaseRequests() {
-  held = false
+  if (held) {
+    held = false
+    resumed.forEach((listener) => listener())
+  }
+}
+
+/**
+ * Calls the listener when requests are sent again. Only for what follows the
+ * server by itself: what a person has asked for is never repeated for them.
+ * Returns a function that stops it.
+ */
+export function onRequestsResumed(listener: () => void): () => void {
+  resumed.add(listener)
+  return () => resumed.delete(listener)
 }
 
 async function send(path: string, options?: RequestInit): Promise<Response> {
@@ -64,9 +88,12 @@ async function send(path: string, options?: RequestInit): Promise<Response> {
   if (!response.ok) {
     const error = await readError(response)
     if (error.code === 'not_signed_in') {
-      reportSignedOut()
+      watcher.onSignedOut()
     }
     throw error
+  }
+  if (path !== sessionPath) {
+    watcher.onAnswer()
   }
   return response
 }

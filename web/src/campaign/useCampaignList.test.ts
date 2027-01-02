@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import { effectScope } from 'vue'
 
+import { holdRequests, releaseRequests } from '../api/http.ts'
 import type { CampaignSummary } from './summary.ts'
 import { useCampaignList } from './useCampaignList.ts'
 
@@ -102,20 +103,23 @@ test('a hidden tab and a closed list ask for nothing', async () => {
   assert.equal(requests, 1)
 })
 
-test('without a session the list waits for the marketer', async () => {
+test('without a session the list waits until somebody has signed in', async () => {
   answer = [summary(2)]
   const list = openList()
   await settle()
-  mock.method(globalThis, 'fetch', async () => {
-    requests++
-    return { ok: false, json: async () => ({ code: 'not_signed_in' }) }
-  })
-  mock.timers.tick(5000)
+  holdRequests()
+  mock.timers.tick(60_000)
   await settle()
+  assert.equal(requests, 1)
   assert.equal(list.campaigns.value?.length, 1)
   assert.notEqual(list.error.value, '')
 
-  mock.timers.tick(60_000)
+  answer = [summary(1)]
+  releaseRequests()
   await settle()
-  assert.equal(requests, 2)
+  assert.equal(list.error.value, '')
+  assert.equal(list.campaigns.value?.[0]?.waiting, 1)
+  mock.timers.tick(5000)
+  await settle()
+  assert.equal(requests, 3, 'it follows the campaigns again')
 })

@@ -8,12 +8,6 @@
   color: var(--color-danger-text);
 }
 
-.paused {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: start;
-}
-
 .queued {
   color: var(--color-text-muted);
 }

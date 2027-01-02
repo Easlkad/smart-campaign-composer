@@ -8,8 +8,6 @@ const retryJitter = 0.5
 export interface ProgressWatcher {
   onProgress: (progress: Progress) => void
   onConnectionLost: () => void
-  /** Nothing follows after this. */
-  onSignedOut: () => void
 }
 
 /** Follows a campaign until it has finished. Returns a function that stops it. */
@@ -29,20 +27,18 @@ export function watchProgress(campaignID: string, watcher: ProgressWatcher): () 
       watcher.onProgress(progress)
     })
     source.onerror = () => {
+      const refused = source.readyState === EventSource.CLOSED
       // The browser would reconnect by itself, but always after the same time.
       source.close()
-      void reconnect()
+      void reconnect(refused)
     }
   }
 
-  async function reconnect() {
-    // An EventSource does not tell why it has failed.
-    const signedOut = await isSignedOut()
-    if (stopped) {
-      return
-    }
-    if (signedOut) {
-      watcher.onSignedOut()
+  async function reconnect(refused: boolean) {
+    // An EventSource does not tell why it was refused. The question makes the
+    // session last longer, so a lost connection is no reason to ask it.
+    const signedOut = refused && (await isSignedOut())
+    if (stopped || signedOut) {
       return
     }
     watcher.onConnectionLost()

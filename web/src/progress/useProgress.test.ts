@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import { effectScope, type EffectScope } from 'vue'
 
+import { holdRequests, releaseRequests } from '../api/http.ts'
 import type { ChannelProgress, Progress } from './progress.ts'
 import { useProgress } from './useProgress.ts'
 
@@ -60,7 +61,7 @@ beforeEach(() => {
   FakeSource.all = []
   signedOut = false
   mock.method(globalThis, 'fetch', async () =>
-    signedOut ? { ok: false, json: async () => ({ code: 'not_signed_in' }) } : { ok: true, json: async () => ({}) },
+    signedOut ? { ok: false, json: async () => ({ code: 'not_signed_in' }) } : Response.json({ user: {}, expires_at: '' }),
   )
   page.hidden = false
   Object.assign(globalThis, { EventSource: FakeSource, document: page })
@@ -111,22 +112,36 @@ test('connects again after an error', async () => {
   assert.equal(panel.connectionLost.value, false)
 })
 
-test('after the session has ended the marketer decides when to go on', async () => {
+test('after the session has ended it waits until somebody has signed in', async () => {
   const panel = scope.run(() => useProgress('7'))!
   signedOut = true
   FakeSource.all[0]!.fail(FakeSource.CLOSED)
+  holdRequests()
   await settle()
-  assert.deepEqual([panel.signedOut.value, panel.connectionLost.value], [true, false])
-
-  signedOut = false
-  show(false)
-  show(true)
   mock.timers.tick(60_000)
+  assert.equal(panel.connectionLost.value, false)
   assert.equal(FakeSource.all.length, 1)
 
-  panel.resume()
-  assert.equal(panel.signedOut.value, false)
+  signedOut = false
+  releaseRequests()
   assert.equal(openConnections(), 1)
+
+  scope.stop()
+  holdRequests()
+  releaseRequests()
+  assert.equal(openConnections(), 0)
+})
+
+test('only a refused connection is a reason to ask for the session', async () => {
+  scope.run(() => useProgress('7'))
+  const asked = (globalThis.fetch as unknown as { mock: { callCount(): number } }).mock
+  FakeSource.all[0]!.fail(0)
+  await settle()
+  assert.equal(asked.callCount(), 0)
+  mock.timers.tick(4500)
+  FakeSource.all[1]!.fail(FakeSource.CLOSED)
+  await settle()
+  assert.equal(asked.callCount(), 1)
 })
 
 test('hidden tabs and closed panels hold no connection', async () => {

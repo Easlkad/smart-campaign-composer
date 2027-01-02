@@ -1,16 +1,14 @@
 import { onScopeDispose } from 'vue'
 
-import { onAnnouncedUser } from './otherTabs.ts'
+import { onAnnouncedSession } from './otherTabs.ts'
+import type { Session } from './user.ts'
 
 interface Watched {
   check: () => void
-  follow: (username: string) => void
+  follow: (session: Session) => void
 }
 
-/**
- * Notices what happens to the session outside this tab. There is no timer,
- * because every question makes the session last longer.
- */
+/** Notices what happens to the session outside this tab. */
 export function useSessionWatch({ check, follow }: Watched) {
   function checkWhenVisible() {
     if (!document.hidden) {
@@ -18,7 +16,7 @@ export function useSessionWatch({ check, follow }: Watched) {
     }
   }
 
-  const stopListening = onAnnouncedUser(follow)
+  const stopListening = onAnnouncedSession(follow)
   document.addEventListener('visibilitychange', checkWhenVisible)
   onScopeDispose(() => {
     stopListening()

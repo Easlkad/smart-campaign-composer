@@ -3,6 +3,7 @@ import { afterEach, beforeEach, mock, test } from 'node:test'
 
 import { getJSON, releaseRequests } from '../api/http.ts'
 import { createSession } from './session.ts'
+import type { User } from './user.ts'
 
 const ayse = { username: 'ayse', name: 'Ayşe', role: 'marketer', can_approve: false }
 const mehmet = { username: 'mehmet', name: 'Mehmet', role: 'approver', can_approve: true }
@@ -12,8 +13,10 @@ let events: string[] = []
 let requests: string[] = []
 let respond: () => Response
 
-function answer(user: typeof ayse) {
-  respond = () => Response.json({ user })
+const hour = 3_600_000
+
+function answer(user: typeof ayse, left = hour) {
+  respond = () => Response.json({ user, expires_at: new Date(Date.now() + left).toISOString() })
 }
 
 function refuse(status: number, code: string) {
@@ -24,7 +27,7 @@ function open() {
   return createSession({
     forgetLastUser: () => events.push('forget'),
     reload: () => events.push('reload'),
-    announce: (username) => events.push(`announce ${username}`),
+    announce: ({ user }) => events.push(`announce ${user.username}`),
   })
 }
 
@@ -42,6 +45,7 @@ async function expire() {
 }
 
 beforeEach(() => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] })
   events = []
   requests = []
   mock.method(globalThis, 'fetch', async (path: string, options?: RequestInit) => {
@@ -52,6 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
   releaseRequests()
+  mock.timers.reset()
   mock.restoreAll()
 })
 
@@ -117,16 +122,13 @@ test('another user gets a new page, and nothing of the old one is sent', async (
 
 test('a tab follows who signs in in another one', async () => {
   const session = await openAs(ayse)
-  session.follow('ayse')
-  assert.deepEqual(events, [])
-
   await expire()
-  answer(ayse)
-  session.follow('ayse')
-  await new Promise(setImmediate)
+  requests = []
+  session.follow({ user: ayse as User, endsAt: Date.now() + hour })
   assert.equal(session.state.value, 'signed_in')
+  assert.deepEqual(requests, [], 'the other tab has already asked')
 
-  session.follow('mehmet')
+  session.follow({ user: mehmet as User, endsAt: Date.now() + hour })
   assert.equal(session.state.value, 'expired')
   assert.deepEqual(events, ['reload'])
   await assert.rejects(getJSON('/info'))
@@ -146,5 +148,43 @@ test('coming back to a tab notices the end of the session and another user', asy
 
   answer(mehmet)
   await session.check()
-  assert.deepEqual(events, ['reload'])
+  assert.deepEqual(events, ['announce mehmet', 'reload'])
+})
+
+test('the page is covered when the session ends, without asking the server', async () => {
+  const session = await openAs(ayse)
+  requests = []
+  mock.timers.tick(hour - 1)
+  assert.equal(session.state.value, 'signed_in')
+  mock.timers.tick(1)
+  assert.equal(session.state.value, 'expired')
+  assert.deepEqual(requests, [])
+})
+
+test('the end moves only after real requests, and in every tab', async () => {
+  const session = await openAs(ayse)
+  requests = []
+  mock.timers.tick(hour / 2)
+  await getJSON('/info')
+  await getJSON('/info')
+  await new Promise(setImmediate)
+  assert.deepEqual(requests, ['GET /api/info', 'GET /api/session', 'GET /api/info'])
+  mock.timers.tick(hour / 2)
+  assert.equal(session.state.value, 'signed_in')
+
+  session.follow({ user: ayse as User, endsAt: Date.now() + hour })
+  mock.timers.tick(hour - 1)
+  assert.equal(session.state.value, 'signed_in')
+  mock.timers.tick(1)
+  assert.equal(session.state.value, 'expired')
+})
+
+test('a wrong clock of this computer changes nothing', async () => {
+  const session = open()
+  respond = () => new Response(JSON.stringify({ user: ayse, expires_at: '2030-01-01T10:10:00Z' }), { headers: { date: 'Tue, 01 Jan 2030 10:00:00 GMT' } })
+  await session.load()
+  mock.timers.tick(599_000)
+  assert.equal(session.state.value, 'signed_in')
+  mock.timers.tick(1000)
+  assert.equal(session.state.value, 'expired')
 })
