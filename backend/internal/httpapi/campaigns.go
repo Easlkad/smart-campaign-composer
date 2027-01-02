@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
@@ -14,12 +15,12 @@ import (
 
 type CampaignService interface {
 	CampaignDecliner
-	Create(ctx context.Context, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error)
+	Create(ctx context.Context, by account.UserID, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error)
 	Get(ctx context.Context, id string) (campaign.Campaign, error)
 	List(ctx context.Context) ([]campaign.Summary, error)
 	Update(ctx context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error)
-	Approve(ctx context.Context, id string, approval campaign.Approval) (campaign.Campaign, error)
-	Stop(ctx context.Context, id string) (campaign.Campaign, error)
+	Approve(ctx context.Context, id string, by account.UserID, approval campaign.Approval) (campaign.Campaign, error)
+	Stop(ctx context.Context, id string, by account.UserID) (campaign.Campaign, error)
 	CountVariants(ctx context.Context, id string) (campaign.VariantCounts, error)
 }
 
@@ -74,7 +75,7 @@ func (h campaignHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, errors.New("unsupported is required"))
 		return
 	}
-	created, err := h.service.Create(r.Context(), request.Origin, draft)
+	created, err := h.service.Create(r.Context(), currentUser(r).ID, request.Origin, draft)
 	h.respond(w, r, http.StatusCreated, created, err)
 }
 
@@ -114,12 +115,12 @@ func (h campaignHandler) approve(w http.ResponseWriter, r *http.Request) {
 		writeInvalidJSON(w, err)
 		return
 	}
-	approved, err := h.service.Approve(r.Context(), r.PathValue("id"), approval)
+	approved, err := h.service.Approve(r.Context(), r.PathValue("id"), currentUser(r).ID, approval)
 	h.respond(w, r, http.StatusOK, approved, err)
 }
 
 func (h campaignHandler) stop(w http.ResponseWriter, r *http.Request) {
-	stopped, err := h.service.Stop(r.Context(), r.PathValue("id"))
+	stopped, err := h.service.Stop(r.Context(), r.PathValue("id"), currentUser(r).ID)
 	h.respond(w, r, http.StatusOK, stopped, err)
 }
 

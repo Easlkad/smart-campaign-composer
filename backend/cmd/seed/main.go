@@ -1,4 +1,5 @@
-// Command seed fills an empty database with fake customers and exits.
+// Command seed fills an empty database with fake customers and exits. It also
+// prepares the demo users, or disables them where nobody wants them.
 package main
 
 import (
@@ -32,6 +33,15 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		return fmt.Errorf("connect to postgres: %w", err)
 	}
 	defer pool.Close()
+
+	wantsDemo, err := config.WantsDemoUsers(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+	if err := postgres.NewUsers(pool).PrepareDemo(ctx, wantsDemo); err != nil {
+		return fmt.Errorf("prepare demo users: %w", err)
+	}
+	logger.Info("demo users prepared", "active", wantsDemo)
 
 	dataset := seed.Generate(randomSeed, time.Now(), customerCount)
 	inserted, err := postgres.InsertSeed(ctx, pool, dataset)

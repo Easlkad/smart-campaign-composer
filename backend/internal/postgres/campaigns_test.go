@@ -28,7 +28,7 @@ var (
 
 func createCampaign(t *testing.T, campaigns *Campaigns, draft campaign.Draft) campaign.Campaign {
 	t.Helper()
-	created, err := campaigns.Create(t.Context(), campaign.Origin{Brief: "brief", Language: "tr", Unsupported: []segment.Gap{
+	created, err := campaigns.Create(t.Context(), testUser, campaign.Origin{Brief: "brief", Language: "tr", Unsupported: []segment.Gap{
 		{Quote: "kadın", Reason: segment.NotSelectable, Effect: segment.Wider},
 		{Quote: "kitap", Reason: segment.UnknownValue, ReplacedBy: new(0), Effect: segment.Narrower},
 	}}, draft)
@@ -86,10 +86,10 @@ func TestUpdateNeedsTheCurrentVersion(t *testing.T) {
 	if _, err := campaigns.Update(t.Context(), created.ID, 1, everyone, nil); !errors.Is(err, campaign.ErrVersionConflict) {
 		t.Errorf("old version: got error %v, want %v", err, campaign.ErrVersionConflict)
 	}
-	if _, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 1, GapsAccepted: true}); !errors.Is(err, campaign.ErrVersionConflict) {
+	if _, err := campaigns.Approve(t.Context(), created.ID, testUser, campaign.Approval{Version: 1, GapsAccepted: true}); !errors.Is(err, campaign.ErrVersionConflict) {
 		t.Errorf("approve old version: got error %v, want %v", err, campaign.ErrVersionConflict)
 	}
-	if _, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 2, GapsAccepted: true}); err != nil {
+	if _, err := campaigns.Approve(t.Context(), created.ID, testUser, campaign.Approval{Version: 2, GapsAccepted: true}); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	if _, err := campaigns.Update(t.Context(), created.ID, 2, everyone, nil); !errors.Is(err, campaign.ErrAlreadyApproved) {
@@ -108,7 +108,7 @@ func TestSimultaneousApprovalsQueueEachMessageOnce(t *testing.T) {
 	var group sync.WaitGroup
 	for i := range requests {
 		group.Go(func() {
-			results[i], errs[i] = campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 1, GapsAccepted: true})
+			results[i], errs[i] = campaigns.Approve(t.Context(), created.ID, testUser, campaign.Approval{Version: 1, GapsAccepted: true})
 		})
 	}
 	group.Wait()
@@ -139,7 +139,7 @@ func TestApprovalWithoutRecipientsLeavesTheDraft(t *testing.T) {
 	draft.Rule = segment.Rule{Conditions: []segment.Condition{segment.Membership{Days: segment.AtLeast(3000)}}}
 	created := createCampaign(t, campaigns, draft)
 
-	if _, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 1, GapsAccepted: true}); !errors.Is(err, campaign.ErrNoRecipients) {
+	if _, err := campaigns.Approve(t.Context(), created.ID, testUser, campaign.Approval{Version: 1, GapsAccepted: true}); !errors.Is(err, campaign.ErrNoRecipients) {
 		t.Errorf("got error %v, want %v", err, campaign.ErrNoRecipients)
 	}
 	got, err := campaigns.Get(t.Context(), created.ID)
@@ -197,7 +197,7 @@ func TestADeclineOutlivesEveryEdit(t *testing.T) {
 
 	// The store refuses by itself: the decline may come after the service has looked.
 	var declined *compose.DeclinedError
-	if _, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: edited.Version}); !errors.As(err, &declined) {
+	if _, err := campaigns.Approve(t.Context(), created.ID, testUser, campaign.Approval{Version: edited.Version}); !errors.As(err, &declined) {
 		t.Errorf("approve: got error %v", err)
 	}
 	listed, err := campaigns.List(t.Context(), 1)
@@ -209,7 +209,7 @@ func TestADeclineOutlivesEveryEdit(t *testing.T) {
 func TestAnApprovedCampaignIsNotDeclined(t *testing.T) {
 	campaigns := NewCampaigns(newSegmentTestPool(t))
 	created := createCampaign(t, campaigns, everyone)
-	if _, err := campaigns.Approve(t.Context(), created.ID, campaign.Approval{Version: 1}); err != nil {
+	if _, err := campaigns.Approve(t.Context(), created.ID, testUser, campaign.Approval{Version: 1}); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	if err := campaigns.Decline(t.Context(), created.ID, "fraud"); err != nil {

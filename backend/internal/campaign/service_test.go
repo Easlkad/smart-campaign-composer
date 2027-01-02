@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
@@ -19,7 +20,7 @@ type fakeStore struct {
 	changes int
 }
 
-func (s *fakeStore) Create(_ context.Context, origin Origin, draft Draft) (Campaign, error) {
+func (s *fakeStore) Create(_ context.Context, _ account.UserID, origin Origin, draft Draft) (Campaign, error) {
 	s.changes++
 	return Campaign{Origin: origin, Draft: draft, Version: 1}, nil
 }
@@ -28,7 +29,9 @@ func (s *fakeStore) Get(context.Context, string) (Campaign, error) { return s.sa
 
 func (*fakeStore) Decline(context.Context, string, compose.DeclineReason) error { return nil }
 
-func (*fakeStore) Stop(context.Context, string) (Campaign, error) { return Campaign{}, nil }
+func (*fakeStore) Stop(context.Context, string, account.UserID) (Campaign, error) {
+	return Campaign{}, nil
+}
 
 func (s *fakeStore) List(context.Context, int) ([]Summary, error) { return nil, nil }
 
@@ -42,7 +45,7 @@ func (s *fakeStore) Update(_ context.Context, _ string, _ int, draft Draft, unsu
 	return s.saved, nil
 }
 
-func (s *fakeStore) Approve(context.Context, string, Approval) (Campaign, error) {
+func (s *fakeStore) Approve(context.Context, string, account.UserID, Approval) (Campaign, error) {
 	s.changes++
 	return s.saved, nil
 }
@@ -76,7 +79,7 @@ var (
 func TestDraftsMayHaveProblemsInTheirContent(t *testing.T) {
 	store := &fakeStore{}
 
-	got, err := NewService(store, fakeAudience{}, nil).Create(t.Context(), Origin{Brief: " brief ", Language: "tr"}, Draft{Texts: []Text{{Language: "en", Variant: content.A}}})
+	got, err := NewService(store, fakeAudience{}, nil).Create(t.Context(), "someone", Origin{Brief: " brief ", Language: "tr"}, Draft{Texts: []Text{{Language: "en", Variant: content.A}}})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -90,20 +93,20 @@ func TestInvalidDraftsAreNotSaved(t *testing.T) {
 	service := NewService(store, fakeAudience{}, nil)
 	var invalidRule *validation.Error
 
-	if _, err := service.Create(t.Context(), Origin{Brief: " ", Language: "tr"}, Draft{}); !errors.Is(err, compose.ErrInvalidBrief) {
+	if _, err := service.Create(t.Context(), "someone", Origin{Brief: " ", Language: "tr"}, Draft{}); !errors.Is(err, compose.ErrInvalidBrief) {
 		t.Errorf("blank brief: got error %v", err)
 	}
-	if _, err := service.Create(t.Context(), Origin{Brief: "brief", Language: "tr"}, Draft{Rule: unknownCity}); !errors.As(err, &invalidRule) {
+	if _, err := service.Create(t.Context(), "someone", Origin{Brief: "brief", Language: "tr"}, Draft{Rule: unknownCity}); !errors.As(err, &invalidRule) {
 		t.Errorf("create with an unknown city: got error %v", err)
 	}
 	if _, err := service.Update(t.Context(), "id", 1, Draft{Rule: unknownCity}); !errors.As(err, &invalidRule) {
 		t.Errorf("update with an unknown city: got error %v", err)
 	}
 	missingCondition := Origin{Brief: "brief", Language: "tr", Unsupported: []segment.Gap{{Quote: "x", Reason: segment.Alternative, ReplacedBy: new(5)}}}
-	if _, err := service.Create(t.Context(), missingCondition, Draft{}); !errors.As(err, &invalidRule) {
+	if _, err := service.Create(t.Context(), "someone", missingCondition, Draft{}); !errors.As(err, &invalidRule) {
 		t.Errorf("create with an invalid gap: got error %v", err)
 	}
-	if _, err := service.Create(t.Context(), Origin{Brief: "brief", Language: "Turkish"}, Draft{}); !errors.Is(err, compose.ErrInvalidLanguage) {
+	if _, err := service.Create(t.Context(), "someone", Origin{Brief: "brief", Language: "Turkish"}, Draft{}); !errors.Is(err, compose.ErrInvalidLanguage) {
 		t.Errorf("create without a language code: got error %v", err)
 	}
 	for name, languages := range map[string][]string{"a language nobody writes": {"tr", "fr"}, "a language twice": {"tr", "tr"}} {
@@ -111,7 +114,7 @@ func TestInvalidDraftsAreNotSaved(t *testing.T) {
 		for _, language := range languages {
 			texts = append(texts, Text{Language: language, Variant: content.A})
 		}
-		if _, err := service.Create(t.Context(), Origin{Brief: "brief", Language: "tr"}, Draft{Texts: texts}); !errors.Is(err, ErrInvalidContent) {
+		if _, err := service.Create(t.Context(), "someone", Origin{Brief: "brief", Language: "tr"}, Draft{Texts: texts}); !errors.Is(err, ErrInvalidContent) {
 			t.Errorf("%s: got error %v", name, err)
 		}
 		if _, err := service.Update(t.Context(), "id", 1, Draft{Texts: texts}); !errors.Is(err, ErrInvalidContent) {
@@ -185,7 +188,7 @@ func TestApprove(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.saved.Language = "tr"
 			store := &fakeStore{saved: tt.saved}
-			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", Approval{Version: 3, GapsAccepted: tt.gapsAccepted, EveryoneAccepted: true})
+			_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", "someone", Approval{Version: 3, GapsAccepted: tt.gapsAccepted, EveryoneAccepted: true})
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("got error %v, want %v", err, tt.wantErr)
 			}
@@ -200,7 +203,7 @@ func TestADeclinedCampaignIsNeverApproved(t *testing.T) {
 	store := &fakeStore{saved: Campaign{Origin: Origin{Language: "tr"}, Draft: Draft{Texts: validTexts}, Version: 1, Declined: "fraud"}}
 	everythingAccepted := Approval{Version: 1, GapsAccepted: true, EveryoneAccepted: true, FallbacksAccepted: []string{"en"}}
 
-	_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", everythingAccepted)
+	_, err := NewService(store, fakeAudience{}, nil).Approve(t.Context(), "id", "someone", everythingAccepted)
 	var declined *compose.DeclinedError
 	if !errors.As(err, &declined) || declined.Reason != "fraud" {
 		t.Errorf("got error %v, want the reason", err)
@@ -232,7 +235,7 @@ func TestANameOutsideTheAudienceDoesNotStopAnApproval(t *testing.T) {
 		want error
 	}{{"ankara", ankara, nil}, {"everybody", segment.Rule{}, ErrInvalidContent}} {
 		store := &fakeStore{saved: Campaign{Version: 1, Draft: Draft{Rule: tt.rule, Texts: texts}}}
-		_, err := NewService(store, farAwayName{}, nil).Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true})
+		_, err := NewService(store, farAwayName{}, nil).Approve(t.Context(), "id", "someone", Approval{Version: 1, EveryoneAccepted: true})
 		if !errors.Is(err, tt.want) {
 			t.Errorf("%s: got error %v, want %v", tt.name, err, tt.want)
 		}

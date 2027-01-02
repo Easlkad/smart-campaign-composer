@@ -46,6 +46,12 @@ type Origin struct {
 	Unsupported []segment.Gap `json:"unsupported"`
 }
 
+// Person is a user as others see them.
+type Person struct {
+	Username string `json:"username"`
+	Name     string `json:"name"`
+}
+
 type Campaign struct {
 	ID string `json:"id"`
 	Origin
@@ -68,6 +74,11 @@ type Campaign struct {
 	FallbacksAccepted []string `json:"fallbacks_accepted"`
 	// Messages stays empty until the approval.
 	Messages MessageCount `json:"messages"`
+	// The people are nil for what has not happened, or happened before there
+	// were users.
+	CreatedBy  *Person `json:"created_by"`
+	ApprovedBy *Person `json:"approved_by"`
+	StoppedBy  *Person `json:"stopped_by"`
 }
 
 // VariantCounts shows how an A/B test divides the customers.

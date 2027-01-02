@@ -20,7 +20,7 @@ func TestEverybodyGetsTheTextOfTheirLanguage(t *testing.T) {
 	draft := everyone
 	draft.Texts = []campaign.Text{turkishText, englishText}
 	id := createCampaign(t, campaigns, draft).ID
-	if _, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1}); err != nil {
+	if _, err := campaigns.Approve(t.Context(), id, testUser, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
 	}
 	// What somebody speaks later does not change what they were promised.
@@ -54,7 +54,7 @@ func TestNoMessageIsQueuedWithoutAText(t *testing.T) {
 	draft.Texts = []campaign.Text{englishText}
 	id := createCampaign(t, campaigns, draft).ID
 
-	_, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1})
+	_, err := campaigns.Approve(t.Context(), id, testUser, campaign.Approval{Version: 1})
 	if missing, ok := errors.AsType[*campaign.MissingTextsError](err); !ok || !slices.Equal(missing.Languages, []string{"tr"}) {
 		t.Errorf("got error %v, want the Turkish text to be missing", err)
 	}
@@ -65,7 +65,7 @@ func TestAcceptedFallbacksAreRemembered(t *testing.T) {
 	campaigns := NewCampaigns(newSegmentTestPool(t))
 	id := createCampaign(t, campaigns, everyone).ID
 
-	got, err := campaigns.Approve(t.Context(), id, campaign.Approval{Version: 1, FallbacksAccepted: []string{"en"}})
+	got, err := campaigns.Approve(t.Context(), id, testUser, campaign.Approval{Version: 1, FallbacksAccepted: []string{"en"}})
 	if err != nil || !slices.Equal(got.FallbacksAccepted, []string{"en"}) {
 		t.Errorf("got %q, error %v", got.FallbacksAccepted, err)
 	}

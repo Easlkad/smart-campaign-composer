@@ -6,7 +6,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pressly/goose/v3"
+
+	"smart-campaign-composer/internal/account"
 )
+
+// testUser does everything for which the tests need no particular user.
+const testUser account.UserID = "00000000-0000-7000-8000-0000000000aa"
 
 // newTestMigrator connects to the disposable test database, whose tables
 // the tests in this package drop freely.
@@ -36,6 +41,10 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("connect: %v", err)
 	}
 	t.Cleanup(pool.Close)
+	// A rollback keeps the users, so those of the last test are still here.
+	execute(t, pool, `
+		TRUNCATE users CASCADE;
+		INSERT INTO users (id, username, name, role, password_hash) VALUES ('`+string(testUser)+`', 'tester', 'Tess Tester', 'approver', '')`)
 	return pool
 }
 

@@ -28,6 +28,8 @@ type API struct {
 	LLMCallsPerHour int
 	// TrustedSites are the only ones that messages may link to.
 	TrustedSites content.Sites
+	// SecureCookies is only false where the browser has no HTTPS.
+	SecureCookies bool
 }
 
 // LLM selects the language model.
@@ -51,7 +53,8 @@ func LoadAPI(getenv func(string) string) (API, error) {
 	redisAddr, redisErr := required(getenv, "REDIS_ADDR")
 	llmCalls, llmCallsErr := positiveOr(getenv, "LLM_CALLS_PER_HOUR", defaultLLMCalls)
 	trustedSites, trustedErr := loadTrustedSites(getenv)
-	if err := errors.Join(databaseErr, redisErr, llmCallsErr, trustedErr); err != nil {
+	secureCookies, secureErr := boolOr(getenv, "SECURE_COOKIES", true)
+	if err := errors.Join(databaseErr, redisErr, llmCallsErr, trustedErr, secureErr); err != nil {
 		return API{}, err
 	}
 	return API{
@@ -61,7 +64,13 @@ func LoadAPI(getenv func(string) string) (API, error) {
 		LLM:             LoadLLM(getenv),
 		LLMCallsPerHour: llmCalls,
 		TrustedSites:    trustedSites,
+		SecureCookies:   secureCookies,
 	}, nil
+}
+
+// WantsDemoUsers is false unless somebody asks for users with known passwords.
+func WantsDemoUsers(getenv func(string) string) (bool, error) {
+	return boolOr(getenv, "DEMO_USERS", false)
 }
 
 func loadTrustedSites(getenv func(string) string) (content.Sites, error) {

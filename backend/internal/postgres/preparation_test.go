@@ -57,7 +57,7 @@ func TestABrokenPartLetsOtherCampaignsPass(t *testing.T) {
 	broken := approveOnly(t, pool)
 	healthy := createCampaign(t, NewCampaigns(pool), everyone).ID
 	execute(t, pool, `UPDATE campaigns SET rule = '{"conditions":[{"type":"city","cities":["Ankara"]}]}' WHERE id = '`+healthy+`'`)
-	if _, err := NewCampaigns(pool).Approve(t.Context(), healthy, campaign.Approval{Version: 1}); err != nil {
+	if _, err := NewCampaigns(pool).Approve(t.Context(), healthy, testUser, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
 	}
 

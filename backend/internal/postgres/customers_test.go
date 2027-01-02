@@ -137,7 +137,7 @@ func TestDeletedCustomersAreInNoQuery(t *testing.T) {
 	if err != nil || counts.A.People+counts.B.People != 2 {
 		t.Errorf("variants: got %+v, error %v, want 2 people", counts, err)
 	}
-	if _, err := campaigns.Approve(t.Context(), draft.ID, campaign.Approval{Version: 1}); err != nil {
+	if _, err := campaigns.Approve(t.Context(), draft.ID, testUser, campaign.Approval{Version: 1}); err != nil {
 		t.Fatal(err)
 	}
 	assertRowCount(t, pool, `recipient_parts WHERE '`+id+`' = ANY (customer_ids)`, 0)

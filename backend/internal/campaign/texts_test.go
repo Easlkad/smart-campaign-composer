@@ -36,7 +36,7 @@ func TestAMissingTextMustBeAccepted(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts}}}
 			_, err := NewService(store, fakeAudience{languages: tt.spoken}, nil).
-				Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
+				Approve(t.Context(), "id", "someone", Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
 
 			var got []string
 			if missing, ok := errors.AsType[*MissingTextsError](err); ok {
@@ -75,7 +75,7 @@ func TestTextBMustExistInEveryLanguage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{saved: Campaign{Version: 1, Origin: Origin{Language: "tr"}, Draft: Draft{Texts: tt.texts, AngleB: tt.angle}}}
 			_, err := NewService(store, fakeAudience{languages: []string{"tr", "en"}}, nil).
-				Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
+				Approve(t.Context(), "id", "someone", Approval{Version: 1, EveryoneAccepted: true, FallbacksAccepted: tt.accepted})
 
 			var got []string
 			if missing, ok := errors.AsType[*MissingVariantError](err); ok {
@@ -148,7 +148,7 @@ func TestATextForAnotherAudienceMustBeChecked(t *testing.T) {
 					t.Fatalf("update: %v", err)
 				}
 			}
-			_, err := service.Approve(t.Context(), "id", Approval{Version: 1, EveryoneAccepted: true})
+			_, err := service.Approve(t.Context(), "id", "someone", Approval{Version: 1, EveryoneAccepted: true})
 
 			var got []string
 			if outdated, ok := errors.AsType[*OutdatedTextsError](err); ok {

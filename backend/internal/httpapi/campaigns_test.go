@@ -12,6 +12,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/validation"
@@ -20,8 +21,8 @@ import (
 // fakeCampaigns answers every call with the ID and version it was given.
 type fakeCampaigns struct{ err error }
 
-func (f fakeCampaigns) Create(_ context.Context, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error) {
-	return campaign.Campaign{ID: "new", Origin: origin, Draft: draft, Version: 1}, f.err
+func (f fakeCampaigns) Create(_ context.Context, by account.UserID, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error) {
+	return campaign.Campaign{ID: "new", CreatedBy: &campaign.Person{Username: string(by)}, Origin: origin, Draft: draft, Version: 1}, f.err
 }
 
 func (f fakeCampaigns) Get(_ context.Context, id string) (campaign.Campaign, error) {
@@ -36,16 +37,16 @@ func (f fakeCampaigns) Update(_ context.Context, id string, version int, draft c
 	return campaign.Campaign{ID: id, Draft: draft, Version: version + 1}, f.err
 }
 
-func (f fakeCampaigns) Approve(_ context.Context, id string, approval campaign.Approval) (campaign.Campaign, error) {
+func (f fakeCampaigns) Approve(_ context.Context, id string, by account.UserID, approval campaign.Approval) (campaign.Campaign, error) {
 	return campaign.Campaign{
-		ID: id, Version: approval.Version, GapsAccepted: approval.GapsAccepted, ScheduledAt: approval.ScheduledAt,
+		ID: id, ApprovedBy: &campaign.Person{Username: string(by)}, Version: approval.Version, GapsAccepted: approval.GapsAccepted, ScheduledAt: approval.ScheduledAt,
 	}, f.err
 }
 
 func (fakeCampaigns) Decline(context.Context, string, compose.DeclineReason) error { return nil }
 
-func (f fakeCampaigns) Stop(_ context.Context, id string) (campaign.Campaign, error) {
-	return campaign.Campaign{ID: id, StoppedAt: new(time.Unix(0, 0).UTC())}, f.err
+func (f fakeCampaigns) Stop(_ context.Context, id string, by account.UserID) (campaign.Campaign, error) {
+	return campaign.Campaign{ID: id, StoppedBy: &campaign.Person{Username: string(by)}, StoppedAt: new(time.Unix(0, 0).UTC())}, f.err
 }
 
 func (f fakeCampaigns) CountVariants(context.Context, string) (campaign.VariantCounts, error) {
@@ -53,7 +54,7 @@ func (f fakeCampaigns) CountVariants(context.Context, string) (campaign.VariantC
 }
 
 func requestCampaign(service CampaignService, method, path, body string) *httptest.ResponseRecorder {
-	router := NewRouter(Dependencies{Metrics: prometheus.NewRegistry(), Campaigns: service, Logger: slog.New(slog.DiscardHandler)})
+	router := signedInRouter(Dependencies{Metrics: prometheus.NewRegistry(), Campaigns: service, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(method, path, strings.NewReader(body)))
 	return response

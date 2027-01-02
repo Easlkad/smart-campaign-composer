@@ -9,20 +9,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/segment"
 )
 
-const campaignColumns = `
+// personColumn is NULL when nobody is known.
+func personColumn(column string) string {
+	return `(SELECT jsonb_build_object('username', username, 'name', name) FROM users WHERE users.id = campaigns.` + column + `)`
+}
+
+var campaignColumns = `
 	id::text, brief, language, unsupported, rule,
 	(
 		SELECT coalesce(jsonb_agg(to_jsonb(text) ORDER BY text.language <> campaigns.language, text.language, text.variant), '[]')
 		FROM (SELECT language, variant, sms, email_subject, email_body, written_for, edited, recheck FROM campaign_contents WHERE campaign_id = campaigns.id) text
 	),
-	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined`
+	angle_b, version, created_at, approved_at, gaps_accepted, fallbacks_accepted, scheduled_at, stopped_at, declined,
+	` + personColumn("created_by") + `, ` + personColumn("approved_by") + `, ` + personColumn("stopped_by")
 
-const getCampaignQuery = `SELECT ` + campaignColumns + ` FROM campaigns WHERE id = $1`
+var getCampaignQuery = `SELECT ` + campaignColumns + ` FROM campaigns WHERE id = $1`
 
 // hasStarted stays false when a campaign was stopped before its start.
 const hasStarted = `(scheduled_at IS NULL OR scheduled_at <= coalesce(stopped_at, now()))`
@@ -36,13 +43,13 @@ func NewCampaigns(pool *pgxpool.Pool) *Campaigns {
 	return &Campaigns{pool: pool}
 }
 
-func (c *Campaigns) Create(ctx context.Context, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error) {
-	const query = `INSERT INTO campaigns (brief, language, unsupported, rule, angle_b) VALUES ($1, $2, $3, $4, $5) RETURNING id`
+func (c *Campaigns) Create(ctx context.Context, by account.UserID, origin campaign.Origin, draft campaign.Draft) (campaign.Campaign, error) {
+	const query = `INSERT INTO campaigns (brief, language, unsupported, rule, angle_b, created_by) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`
 
 	var created campaign.Campaign
 	err := pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
 		var campaignID pgtype.UUID
-		err := tx.QueryRow(ctx, query, origin.Brief, origin.Language, origin.Unsupported, draft.Rule, draft.AngleB).Scan(&campaignID)
+		err := tx.QueryRow(ctx, query, origin.Brief, origin.Language, origin.Unsupported, draft.Rule, draft.AngleB, by).Scan(&campaignID)
 		if err != nil {
 			return err
 		}
@@ -204,14 +211,14 @@ func (c *Campaigns) Decline(ctx context.Context, id string, reason compose.Decli
 // Approve marks the campaign and saves its recipients in one transaction, so
 // there is never an approved campaign without recipients or the other way
 // round. The workers turn the recipients into messages.
-func (c *Campaigns) Approve(ctx context.Context, id string, approval campaign.Approval) (campaign.Campaign, error) {
+func (c *Campaigns) Approve(ctx context.Context, id string, by account.UserID, approval campaign.Approval) (campaign.Campaign, error) {
 	campaignID, err := parseID(id)
 	if err != nil {
 		return campaign.Campaign{}, err
 	}
 
 	err = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
-		approved, err := markApproved(ctx, tx, campaignID, approval)
+		approved, err := markApproved(ctx, tx, campaignID, by, approval)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // Somebody else was faster. The campaign is read below.
 		}
@@ -236,19 +243,20 @@ func (c *Campaigns) Approve(ctx context.Context, id string, approval campaign.Ap
 
 // markApproved locks the row. A second approval waits here for the first one
 // and then finds no draft anymore.
-func markApproved(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, approval campaign.Approval) (campaign.Campaign, error) {
-	const query = `
-		UPDATE campaigns SET approved_at = now(), gaps_accepted = $3, scheduled_at = $4, fallbacks_accepted = coalesce($5::text[], '{}')
+func markApproved(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID, by account.UserID, approval campaign.Approval) (campaign.Campaign, error) {
+	query := `
+		UPDATE campaigns SET approved_at = now(), approved_by = $6, gaps_accepted = $3, scheduled_at = $4, fallbacks_accepted = coalesce($5::text[], '{}')
 		WHERE id = $1 AND version = $2 AND approved_at IS NULL AND declined = ''
 		RETURNING ` + campaignColumns
 
-	return scanCampaign(tx.QueryRow(ctx, query, campaignID, approval.Version, approval.GapsAccepted, approval.ScheduledAt, approval.FallbacksAccepted))
+	return scanCampaign(tx.QueryRow(ctx, query, campaignID, approval.Version, approval.GapsAccepted, approval.ScheduledAt, approval.FallbacksAccepted, by))
 }
 
 func scanCampaign(row pgx.Row) (campaign.Campaign, error) {
 	var c campaign.Campaign
 	err := row.Scan(&c.ID, &c.Brief, &c.Language, &c.Unsupported, &c.Rule, &c.Texts,
-		&c.AngleB, &c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt, &c.Declined)
+		&c.AngleB, &c.Version, &c.CreatedAt, &c.ApprovedAt, &c.GapsAccepted, &c.FallbacksAccepted, &c.ScheduledAt, &c.StoppedAt, &c.Declined,
+		&c.CreatedBy, &c.ApprovedBy, &c.StoppedBy)
 	return c, err
 }
 

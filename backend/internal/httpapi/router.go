@@ -18,8 +18,11 @@ import (
 type Dependencies struct {
 	// Health checks what the api cannot work without.
 	Health   map[string]health.Check
-	Segments SegmentComposer
-	Audience AudienceCounter
+	Accounts AccountService
+	// SecureCookies needs HTTPS between the browser and the web server.
+	SecureCookies bool
+	Segments      SegmentComposer
+	Audience      AudienceCounter
 	// Vocabulary lists what the marketer can choose from when editing a rule.
 	Vocabulary compose.VocabularySource
 	Content    ContentComposer
@@ -37,32 +40,45 @@ type Dependencies struct {
 
 // NewRouter wires every endpoint of the api process.
 func NewRouter(deps Dependencies) http.Handler {
+	guard := guard{accounts: deps.Accounts, cookie: sessionCookie{secure: deps.SecureCookies}, logger: deps.Logger}
+	mux := http.NewServeMux()
+	for _, route := range listRoutes(deps) {
+		mux.HandleFunc(route.pattern, guard.protect(route.access, route.handler))
+	}
+	return metrics.MeasureHTTP(deps.Metrics, refuseOtherSites(mux, deps.Logger))
+}
+
+func listRoutes(deps Dependencies) []route {
+	sessions := sessionHandler{accounts: deps.Accounts, cookie: sessionCookie{secure: deps.SecureCookies}, logger: deps.Logger}
 	segments := segmentHandler{composer: deps.Segments, audience: deps.Audience, vocabulary: deps.Vocabulary, logger: deps.Logger}
 	texts := contentHandler{composer: deps.Content, campaigns: deps.Campaigns, logger: deps.Logger}
 	campaigns := campaignHandler{service: deps.Campaigns, logger: deps.Logger}
 	progress := progressHandler{reader: deps.Progress, stopping: deps.Stopping, logger: deps.Logger}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/live", health.Live)
-	mux.HandleFunc("GET /health/ready", health.Ready(deps.Health, deps.Logger))
-	mux.Handle("GET /metrics", metrics.Handler(deps.Metrics, deps.Logger))
-	mux.HandleFunc("GET /info", handleInfo(deps.LLMName, deps.Sites))
-	mux.HandleFunc("POST /segments/compose", segments.compose)
-	mux.HandleFunc("POST /segments/audience", segments.countAudience)
-	mux.HandleFunc("POST /segments/edit", segments.edit)
-	mux.HandleFunc("POST /segments/readings", segments.listReadings)
-	mux.HandleFunc("GET /segments/vocabulary", segments.listVocabulary)
-	mux.HandleFunc("POST /content/compose", texts.compose)
-	mux.HandleFunc("POST /content/check", texts.check)
-	mux.HandleFunc("POST /campaigns", campaigns.create)
-	mux.HandleFunc("GET /campaigns", campaigns.list)
-	mux.HandleFunc("GET /campaigns/{id}", campaigns.get)
-	mux.HandleFunc("PUT /campaigns/{id}", campaigns.update)
-	mux.HandleFunc("POST /campaigns/{id}/approve", campaigns.approve)
-	mux.HandleFunc("POST /campaigns/{id}/stop", campaigns.stop)
-	mux.HandleFunc("GET /campaigns/{id}/variants", campaigns.countVariants)
-	mux.HandleFunc("GET /campaigns/{id}/progress", progress.stream)
-	return metrics.MeasureHTTP(deps.Metrics, mux)
+	return []route{
+		{"GET /health/live", everybody, health.Live},
+		{"GET /health/ready", everybody, health.Ready(deps.Health, deps.Logger)},
+		{"GET /metrics", everybody, metrics.Handler(deps.Metrics, deps.Logger).ServeHTTP},
+		{"POST /session", everybody, sessions.signIn},
+		{"GET /session", signedIn, sessions.show},
+		{"DELETE /session", everybody, sessions.signOut},
+		{"GET /info", signedIn, handleInfo(deps.LLMName, deps.Sites)},
+		{"POST /segments/compose", signedIn, segments.compose},
+		{"POST /segments/audience", signedIn, segments.countAudience},
+		{"POST /segments/edit", signedIn, segments.edit},
+		{"POST /segments/readings", signedIn, segments.listReadings},
+		{"GET /segments/vocabulary", signedIn, segments.listVocabulary},
+		{"POST /content/compose", signedIn, texts.compose},
+		{"POST /content/check", signedIn, texts.check},
+		{"POST /campaigns", signedIn, campaigns.create},
+		{"GET /campaigns", signedIn, campaigns.list},
+		{"GET /campaigns/{id}", signedIn, campaigns.get},
+		{"PUT /campaigns/{id}", signedIn, campaigns.update},
+		{"POST /campaigns/{id}/approve", approvers, campaigns.approve},
+		{"POST /campaigns/{id}/stop", signedIn, campaigns.stop},
+		{"GET /campaigns/{id}/variants", signedIn, campaigns.countVariants},
+		{"GET /campaigns/{id}/progress", watching, progress.stream},
+	}
 }
 
 type info struct {

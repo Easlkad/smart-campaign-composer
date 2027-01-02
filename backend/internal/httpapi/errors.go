@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 
+	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/campaign"
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/validation"
@@ -25,6 +28,9 @@ func writeInvalidJSON(w http.ResponseWriter, err error) {
 
 func writeError(ctx context.Context, w http.ResponseWriter, logger *slog.Logger, err error) {
 	status, body := describeError(err)
+	if paused, ok := errors.AsType[*account.TooManyAttemptsError](err); ok {
+		w.Header().Set("Retry-After", strconv.Itoa(secondsUntilRetry(paused)))
+	}
 	logFailure(ctx, logger, status, body, err)
 	writeJSON(w, status, body)
 }
@@ -36,7 +42,39 @@ func logFailure(ctx context.Context, logger *slog.Logger, status int, body apiEr
 	}
 }
 
+func secondsUntilRetry(paused *account.TooManyAttemptsError) int {
+	return max(1, int(math.Ceil(paused.RetryIn.Seconds())))
+}
+
+// describeAccess returns false for errors that have nothing to do with users.
+func describeAccess(err error) (int, apiError, bool) {
+	if paused, ok := errors.AsType[*account.TooManyAttemptsError](err); ok {
+		return http.StatusTooManyRequests, apiError{
+			Code: "too_many_attempts", Message: paused.Error(), Details: map[string]int{"retry_in_seconds": secondsUntilRetry(paused)},
+		}, true
+	}
+	for _, known := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{account.ErrNotSignedIn, http.StatusUnauthorized, "not_signed_in"},
+		{account.ErrWrongCredentials, http.StatusUnauthorized, "wrong_credentials"},
+		{account.ErrBusy, http.StatusServiceUnavailable, "sign_in_busy"},
+		{errNotAllowed, http.StatusForbidden, "not_allowed"},
+		{errCrossOrigin, http.StatusForbidden, "cross_origin"},
+	} {
+		if errors.Is(err, known.err) {
+			return known.status, apiError{Code: known.code, Message: known.err.Error()}, true
+		}
+	}
+	return 0, apiError{}, false
+}
+
 func describeError(err error) (int, apiError) {
+	if status, body, ok := describeAccess(err); ok {
+		return status, body
+	}
 	var invalid *validation.Error
 	var missing *campaign.MissingTextsError
 	var missingB *campaign.MissingVariantError

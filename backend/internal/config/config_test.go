@@ -20,7 +20,7 @@ func TestLoadAPIUsesDefaults(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	want := API{HTTPAddr: ":8080", DatabaseURL: "postgres://db", RedisAddr: "redis:6379", LLM: LLM{AnthropicModel: "claude-haiku-5-5"}, LLMCallsPerHour: 200}
+	want := API{HTTPAddr: ":8080", DatabaseURL: "postgres://db", RedisAddr: "redis:6379", LLM: LLM{AnthropicModel: "claude-haiku-5-5"}, LLMCallsPerHour: 200, SecureCookies: true}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -35,6 +35,7 @@ func TestLoadAPIReadsEverySetting(t *testing.T) {
 		"ANTHROPIC_MODEL":    "test-model",
 		"LLM_CALLS_PER_HOUR": "7",
 		"TRUSTED_SITES":      "magaza.example,www.magaza.com.tr",
+		"SECURE_COOKIES":     "false",
 	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -126,6 +127,14 @@ func TestLoadWorkerChecksTheProvider(t *testing.T) {
 		}
 		if err != nil && strings.Contains(err.Error(), "secret") {
 			t.Errorf("the error shows the password: %v", err)
+		}
+	}
+}
+
+func TestDemoUsersAreOffUnlessWanted(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "false": false, "true": true} {
+		if got, err := WantsDemoUsers(lookupIn(map[string]string{"DEMO_USERS": value})); got != want || err != nil {
+			t.Errorf("%q: got %t, error %v", value, got, err)
 		}
 	}
 }
