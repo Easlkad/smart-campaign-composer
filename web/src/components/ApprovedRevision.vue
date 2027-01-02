@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { formatMoment } from '../format.ts'
 import { describeRevision } from '../history/compareRevisions.ts'
 import type { LoadRevision } from '../history/useRevisions.ts'
 import RevisionPanel from './RevisionPanel.vue'
@@ -13,7 +12,7 @@ defineProps<{ version: number; load: LoadRevision }>()
     <template v-for="revision in revisions" :key="revision.version">
       <p class="head">
         <strong>Onaylanan hali</strong>{{ ' ' }}
-        <span class="version">Sürüm {{ revision.version }} · son değişiklik {{ formatMoment(revision.at) }}</span>
+        <span class="version">Sürüm {{ revision.version }}</span>
       </p>
       <dl>
         <div v-for="{ name, text } in describeRevision(revision)" :key="name">
