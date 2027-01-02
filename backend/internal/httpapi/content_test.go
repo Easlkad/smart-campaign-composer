@@ -11,6 +11,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/validation"
@@ -113,8 +114,8 @@ type fakeDecliner struct {
 	err      error
 }
 
-func (f *fakeDecliner) Decline(ctx context.Context, id string, reason compose.DeclineReason) error {
-	f.declined += id + " " + string(reason)
+func (f *fakeDecliner) Decline(ctx context.Context, id string, by account.UserID, reason compose.DeclineReason) error {
+	f.declined += id + " " + string(by) + " " + string(reason)
 	return errors.Join(f.err, ctx.Err())
 }
 
@@ -128,11 +129,11 @@ func TestARefusalIsRecordedForTheSavedCampaign(t *testing.T) {
 		closed         bool
 		want, wantCode string
 	}{
-		"saved":                     {body: saved, answer: refusal, want: "7 fraud", wantCode: "brief_refused"},
-		"saved, the page is closed": {body: saved, answer: refusal, closed: true, want: "7 fraud"},
+		"saved":                     {body: saved, answer: refusal, want: "7 id of approver fraud", wantCode: "brief_refused"},
+		"saved, the page is closed": {body: saved, answer: refusal, closed: true, want: "7 id of approver fraud"},
 		"not saved yet":             {body: contentRequest, answer: refusal, wantCode: "brief_refused"},
 		"another error":             {body: saved, answer: compose.ErrModelUnavailable, wantCode: "llm_unavailable"},
-		"it cannot be recorded":     {body: saved, answer: refusal, failed: errors.New("no database"), want: "7 fraud", wantCode: "internal"},
+		"it cannot be recorded":     {body: saved, answer: refusal, failed: errors.New("no database"), want: "7 id of approver fraud", wantCode: "internal"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			campaigns := &fakeDecliner{err: tt.failed}

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"smart-campaign-composer/internal/account"
 	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
@@ -21,7 +22,7 @@ type ContentComposer interface {
 
 // CampaignDecliner remembers that the model has refused a saved campaign.
 type CampaignDecliner interface {
-	Decline(ctx context.Context, id string, reason compose.DeclineReason) error
+	Decline(ctx context.Context, id string, by account.UserID, reason compose.DeclineReason) error
 }
 
 type contentHandler struct {
@@ -84,7 +85,7 @@ func (h contentHandler) compose(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = stream.send("draft", draft)
 	} else {
-		err = h.recordDecline(ctx, request.CampaignID, err)
+		err = h.recordDecline(ctx, request.CampaignID, currentUser(r).ID, err)
 	}
 	if err == nil || r.Context().Err() != nil {
 		return // Finished, or the marketer has closed the page.
@@ -94,12 +95,12 @@ func (h contentHandler) compose(w http.ResponseWriter, r *http.Request) {
 
 // recordDecline returns the error to report. The refusal counts even when the
 // marketer has closed the page in the meantime.
-func (h contentHandler) recordDecline(ctx context.Context, campaignID string, err error) error {
+func (h contentHandler) recordDecline(ctx context.Context, campaignID string, by account.UserID, err error) error {
 	var declined *compose.DeclinedError
 	if campaignID == "" || !errors.As(err, &declined) {
 		return err
 	}
-	if failure := h.campaigns.Decline(context.WithoutCancel(ctx), campaignID, declined.Reason); failure != nil {
+	if failure := h.campaigns.Decline(context.WithoutCancel(ctx), campaignID, by, declined.Reason); failure != nil {
 		return failure
 	}
 	return err

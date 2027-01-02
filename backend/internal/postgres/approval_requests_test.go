@@ -28,7 +28,7 @@ func TestAnEditEndsTheRequest(t *testing.T) {
 		t.Errorf("the second request moved the time to %v, error %v", again.RequestedAt, err)
 	}
 
-	edited, err := campaigns.Update(t.Context(), created.ID, 1, inAdana, []segment.Gap{})
+	edited, err := updateCampaign(t, campaigns, created.ID, 1, inAdana, []segment.Gap{})
 	if err != nil || edited.RequestedAt != nil || edited.RequestedBy != nil {
 		t.Errorf("after the edit: got request %+v, error %v", edited.ApprovalRequest, err)
 	}
@@ -67,11 +67,11 @@ func TestTheListKeepsOldRequests(t *testing.T) {
 		}
 	}
 	expect("the newest and the oldest request", ids[3], ids[0])
-	if _, err := campaigns.Update(t.Context(), ids[0], 1, inAdana, []segment.Gap{}); err != nil {
+	if _, err := updateCampaign(t, campaigns, ids[0], 1, inAdana, []segment.Gap{}); err != nil {
 		t.Fatal(err)
 	}
 	expect("the first was edited", ids[3], ids[1])
-	if err := campaigns.Decline(t.Context(), ids[1], "fraud"); err != nil {
+	if err := campaigns.Decline(t.Context(), ids[1], testUser, "fraud"); err != nil {
 		t.Fatal(err)
 	}
 	expect("the second was declined", ids[3], ids[2])
@@ -92,7 +92,7 @@ func TestARequestMeetsAnEdit(t *testing.T) {
 			}
 		})
 		group.Go(func() {
-			if _, err := campaigns.Update(t.Context(), id, 1, inAdana, []segment.Gap{}); err != nil {
+			if _, err := updateCampaign(t, campaigns, id, 1, inAdana, []segment.Gap{}); err != nil {
 				t.Error(err)
 			}
 		})

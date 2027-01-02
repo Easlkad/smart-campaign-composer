@@ -45,7 +45,7 @@ func (f fakeCampaigns) Creators(context.Context) ([]campaign.Person, error) {
 	return []campaign.Person{{Username: "ada", Name: "Ada"}}, f.err
 }
 
-func (f fakeCampaigns) Update(_ context.Context, id string, version int, draft campaign.Draft) (campaign.Campaign, error) {
+func (f fakeCampaigns) Update(_ context.Context, id string, _ account.UserID, version int, draft campaign.Draft) (campaign.Campaign, error) {
 	return campaign.Campaign{ID: id, Draft: draft, Version: version + 1}, f.err
 }
 
@@ -60,7 +60,21 @@ func (f fakeCampaigns) Approve(_ context.Context, id string, by account.User, ap
 	}, f.err
 }
 
-func (fakeCampaigns) Decline(context.Context, string, compose.DeclineReason) error { return nil }
+func (f fakeCampaigns) Restore(_ context.Context, id string, by account.UserID, version, from int) (campaign.Campaign, error) {
+	return campaign.Campaign{ID: id, CreatedBy: &campaign.Person{Username: string(by)}, Version: version + 1, Origin: campaign.Origin{Brief: fmt.Sprintf("from %d", from)}}, f.err
+}
+
+func (f fakeCampaigns) History(_ context.Context, _ string, request campaign.HistoryRequest) (campaign.History, error) {
+	return campaign.History{Events: []campaign.Event{{Number: request.Before, Kind: campaign.EventKind(fmt.Sprint(request.EverySave))}}, Before: 16}, f.err
+}
+
+func (f fakeCampaigns) Revision(_ context.Context, _ string, version int) (campaign.Revision, error) {
+	return campaign.Revision{Version: version}, f.err
+}
+
+func (fakeCampaigns) Decline(context.Context, string, account.UserID, compose.DeclineReason) error {
+	return nil
+}
 
 func (f fakeCampaigns) Stop(_ context.Context, id string, by account.UserID) (campaign.Campaign, error) {
 	return campaign.Campaign{ID: id, StoppedBy: &campaign.Person{Username: string(by)}, StoppedAt: new(time.Unix(0, 0).UTC())}, f.err
@@ -89,6 +103,18 @@ func TestCampaignEndpoints(t *testing.T) {
 		{"PUT", "/campaigns/7", `{"version":2,"angle_b":"urgency",` + draft + `}`, http.StatusOK, `"angle_b":"urgency"`},
 		{"GET", "/campaigns/7/variants", ``, http.StatusOK, `{"a":{"people":2,"sms":1,"email":2},"b":{"people":0,"sms":0,"email":0}}`},
 		{"GET", "/campaigns", ``, http.StatusOK, `{"campaigns":[{"id":"7",`},
+		{"GET", "/campaigns/7/history", ``, http.StatusOK, `{"events":[{"number":0,"group_start":0,"kind":"false"`},
+		{"GET", "/campaigns/7/history?grouped=false&cursor=MTY", ``, http.StatusOK, `{"events":[{"number":16,"group_start":0,"kind":"true"`},
+		{"GET", "/campaigns/7/history?grouped=true&cursor=", ``, http.StatusOK, `"next_cursor":"MTY"`},
+		{"GET", "/campaigns/7/history?grouped=x&cursor=LTE", ``, http.StatusBadRequest, `"details":["grouped","cursor"]`},
+		{"GET", "/campaigns/7/history?cursor=!", ``, http.StatusBadRequest, `"details":["cursor"]`},
+		{"GET", "/campaigns/7/history?cursor=OTk5OTk5OTk5OTk5", ``, http.StatusBadRequest, `"details":["cursor"]`},
+		{"GET", "/campaigns/7/revisions/5", ``, http.StatusOK, `{"version":5,`},
+		{"GET", "/campaigns/7/revisions/x", ``, http.StatusNotFound, "revision_not_found"},
+		{"GET", "/campaigns/7/revisions/99999999999", ``, http.StatusNotFound, "revision_not_found"},
+		{"POST", "/campaigns/7/restore", `{"version":15,"from_version":5}`, http.StatusOK, `"brief":"from 5"`},
+		{"POST", "/campaigns/7/restore", `{"version":15,"from_version":5}`, http.StatusOK, `"version":16`},
+		{"POST", "/campaigns/7/restore", `{"version":15}`, http.StatusBadRequest, "invalid_request"},
 		{"GET", "/campaigns/creators", ``, http.StatusOK, `{"creators":[{"username":"ada","name":"Ada"}]}`},
 		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},

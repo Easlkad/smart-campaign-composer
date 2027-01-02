@@ -176,7 +176,7 @@ func TestChangingTheTestChangesTheVersion(t *testing.T) {
 	edited := testDraft()
 	edited.Texts[1].SMS = "Düzenlendi"
 	for i, draft := range []campaign.Draft{testDraft(), edited, everyone} {
-		got, err := campaigns.Update(t.Context(), created.ID, i+1, draft, []segment.Gap{})
+		got, err := updateCampaign(t, campaigns, created.ID, i+1, draft, []segment.Gap{})
 		if err != nil || got.Version != i+2 || !reflect.DeepEqual(got.Draft, draft) {
 			t.Errorf("step %d: got %+v, error %v, want %+v", i, got, err, draft)
 		}
