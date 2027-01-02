@@ -94,15 +94,14 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
         return
       }
     }
-    const original = find(language, 'a')?.state
     const second = find(language, 'b')
-    if (angle.value === '' || original?.phase !== 'editing' || second === undefined) {
+    if (findOriginal(language) === undefined || second === undefined) {
       return
     }
     if (variant === 'a' && second.state.edited) {
       second.askForRecheck()
     } else {
-      await ask(second, { angle: angle.value, original: { ...original.content } })
+      await ask(second)
     }
   }
 
@@ -110,8 +109,8 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
    * A text that the model refuses takes all others with it: a brief is not
    * harmless only because it was written in another language.
    */
-  async function ask(draft: TextDraft, alternative?: Alternative): Promise<boolean> {
-    const written = await draft.write(findCampaignId(), alternative)
+  async function ask(draft: TextDraft): Promise<boolean> {
+    const written = await draft.write(findCampaignId())
     if (draft.state.declined) {
       clear()
       refusal.value = draft.state.error
@@ -148,7 +147,13 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     instructions.value = task.instructions
     angle.value = saved.angle
     plan([...new Set([...saved.texts.map((text) => text.language), ...languages])])
-    await Promise.all(saved.texts.map((text) => find(text.language, text.variant)?.restore(text)))
+    await restoreTexts(saved.texts)
+  }
+
+  /** Text A first, because text B is checked against it. */
+  async function restoreTexts(texts: Text[]): Promise<void> {
+    const inOrder = [...texts].sort((one, other) => one.variant.localeCompare(other.variant))
+    await Promise.all(inOrder.map((text) => find(text.language, text.variant)?.restore(text)))
   }
 
   /** Another audience may need other languages. Finished texts are never thrown away. */
@@ -174,7 +179,7 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     plan([...new Set([...kept, ...needed])])
     await Promise.all([
       ...drafts.value.map((draft) => draft.changeTask({ languages: chosen })),
-      ...returning.map((text) => find(text.language, text.variant)?.restore(text)),
+      restoreTexts(returning),
     ])
   }
 
@@ -207,14 +212,19 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     const before = drafts.value
     const variants: Variant[] = angle.value === '' ? ['a'] : ['a', 'b']
     drafts.value = variants.flatMap((variant) =>
-      languages.map((language) => find(language, variant) ?? createTextDraft(language, variant, task)),
+      languages.map((language) => find(language, variant) ?? createTextDraft(language, variant, task, () => (variant === 'b' ? findOriginal(language) : undefined))),
     )
     before.filter((draft) => !drafts.value.includes(draft)).forEach((draft) => draft.stop())
   }
 
   function edit(field: FieldName, text: string) {
-    if (current.value) {
-      find(current.value.language, current.value.variant)?.edit(field, text)
+    if (!current.value) {
+      return
+    }
+    const { language, variant } = current.value
+    find(language, variant)?.edit(field, text)
+    if (variant === 'a' && field === 'email_subject') {
+      find(language, 'b')?.checkSoon() // Its warning compares the two subjects.
     }
   }
 
@@ -223,6 +233,12 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     if (current.value) {
       find(current.value.language, current.value.variant)?.confirm()
     }
+  }
+
+  /** What text B in this language has to differ from, undefined without an A/B test or a finished text A. */
+  function findOriginal(language: string): Alternative | undefined {
+    const original = find(language, 'a')?.state
+    return angle.value !== '' && original?.phase === 'editing' ? { angle: angle.value, original: { ...original.content } } : undefined
   }
 
   function find(language: string, variant: Variant): TextDraft | undefined {

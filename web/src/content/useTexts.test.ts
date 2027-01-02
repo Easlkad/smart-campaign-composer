@@ -26,12 +26,12 @@ class FakeServer {
   down = new Set<string>()
   declining = new Set<string>()
   requests: string[] = []
-  bodies: { path: string; language: string; variant: string; instructions: unknown }[] = []
+  bodies: { path: string; language: string; variant: string; instructions: unknown; alternative?: { angle: string; original: Content } }[] = []
   campaigns = new Set<string>()
 
   fetch = async (path: string, options: RequestInit): Promise<Response> => {
     const { language, main_language, content, alternative, campaign_id, rule, written_for, variant, instructions } = JSON.parse(options.body as string)
-    this.bodies.push({ path: path.slice('/api/content/'.length), language, variant, instructions })
+    this.bodies.push({ path: path.slice('/api/content/'.length), language, variant, instructions, alternative })
     this.requests.push(`${path} ${language} of ${main_language}${alternative ? ' as B' : ''}`)
     if (path.endsWith('/check')) {
       return Response.json(draftOf(content, JSON.stringify(rule) !== JSON.stringify(written_for)))
@@ -294,6 +294,27 @@ test('an edited text B outlives a new text A, but has to be checked', async () =
   assert.deepEqual(texts.copyTexts().map((text) => text.recheck), [false, false, true, false])
   texts.confirm()
   assert.equal(texts.copyTexts()[2]?.recheck, false)
+})
+
+test('text B is checked against the text A of that moment', async () => {
+  const texts = newTexts()
+  const savedB: Text = { ...savedText, variant: 'b', ...contentOf('saved B') }
+  await texts.restore(task, { texts: [savedB, savedText], angle: 'reminder' }, ['tr'])
+  const checks = () => server.bodies.splice(0).map(({ path, variant, alternative }) => [path, variant, alternative?.angle, alternative?.original.email_subject])
+  assert.deepEqual(checks(), [['check', 'a', undefined, undefined], ['check', 'b', 'reminder', '']])
+
+  texts.edit('email_subject', 'New subject')
+  texts.edit('email_subject', 'Newer subject')
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  assert.deepEqual(checks(), [['check', 'a', undefined, undefined], ['check', 'b', 'reminder', 'Newer subject']], 'the warning of text B depends on it')
+
+  texts.edit('sms', 'New SMS')
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  assert.deepEqual(checks(), [['check', 'a', undefined, undefined]])
+  texts.select({ variant: 'b' })
+  texts.edit('email_subject', 'Another one')
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  assert.deepEqual(checks(), [['check', 'b', 'reminder', 'Newer subject']], 'an edited text B keeps its warning')
 })
 
 test('a text stays when writing it again fails', async () => {

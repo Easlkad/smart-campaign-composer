@@ -54,6 +54,6 @@ export async function composeContent(
 }
 
 /** Also compares the audience of the task to the one that the text was written for. */
-export function checkContent(task: TextTask, content: Content, writtenFor: Rule, signal: AbortSignal): Promise<ContentDraft> {
+export function checkContent(task: TextTask & { alternative?: Alternative }, content: Content, writtenFor: Rule, signal: AbortSignal): Promise<ContentDraft> {
   return postJSON('/content/check', { ...task, content, written_for: writtenFor }, signal)
 }

@@ -28,6 +28,8 @@ export function describeProblem({ code, value }: Problem, unknown = 'Bu metin g�
       return `“${value}” müşteri bilgisi taşıyor. Linkin içinde değişken kullanılamaz.`
     case 'invented_link':
       return `Brief’te “${value}” geçmiyor. Sayfanın doğru olduğundan emin olun.`
+    case 'similar_to_a':
+      return `Konu A’nınkine çok benziyor (ortak kelimeler: %${value}). Test iki metnin farkını ölçemeyebilir.`
     default:
       return unknown
   }
