@@ -2,6 +2,7 @@ package eval
 
 import (
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -128,7 +129,7 @@ func shareOfCommonWords(a, b string) float64 {
 }
 
 func splitWords(text string) []string {
-	return strings.FieldsFunc(strings.ToLowerSpecial(unicode.TurkishCase, text), func(r rune) bool { return !unicode.IsLetter(r) })
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) })
 }
 
 // checkLanguage looks at the channels separately: one of them alone can be
@@ -146,17 +147,25 @@ func (c ContentCase) checkLanguage(written content.Content) []string {
 	return faults
 }
 
-// commonWords are frequent in one of the languages and rare in the others.
-// Spanish "de" and "en" are left out, because Turkish uses them too.
-var commonWords = map[string][]string{
-	"tr": {"ve", "bir", "için", "seni", "sizi", "senin", "sizin", "yeni", "bu", "ile", "indirim", "hemen", "şimdi", "kargo", "sezon"},
-	"en": {"the", "and", "your", "you", "our", "is", "are", "for", "new", "with", "now", "to", "it"},
-	"de": {"der", "die", "das", "und", "dein", "deinen", "deinem", "ihr", "ihren", "ihrem", "auf", "noch", "sie", "mit", "jetzt", "warenkorb", "rabatt"},
-	"es": {"el", "la", "las", "los", "un", "para", "con", "tu", "rebajas", "verano"},
+// commonWords are frequent in one of the languages and rare in the others. Words
+// that two of them share, such as "de", are left out. They are data, so that the
+// eval can measure a new language without a change of the code.
+//
+//go:embed common_words.json
+var encodedWords []byte
+
+var commonWords = mustLoadWords()
+
+func mustLoadWords() map[string][]string {
+	var words map[string][]string
+	if err := json.Unmarshal(encodedWords, &words); err != nil {
+		panic(err)
+	}
+	return words
 }
 
 // detectLanguage counts common words. That is crude, but enough to tell
-// these four languages apart. A tie means that it does not know.
+// these languages apart. A tie means that it does not know.
 func detectLanguage(text string) string {
 	words := splitWords(text)
 	best, bestCount := "unknown", 0

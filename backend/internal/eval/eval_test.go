@@ -194,3 +194,32 @@ func TestSummary(t *testing.T) {
 		t.Error("a case was asked that was not selected")
 	}
 }
+
+// A word of two languages would count for both and hide a wrong one.
+func TestCommonWordsBelongToOneLanguage(t *testing.T) {
+	languageOf := map[string]string{}
+	for language, words := range commonWords {
+		for _, word := range words {
+			if other, taken := languageOf[word]; taken {
+				t.Errorf("%q is listed for %s and %s", word, other, language)
+			}
+			languageOf[word] = language
+		}
+	}
+}
+
+func TestTheLanguageOfATextIsFound(t *testing.T) {
+	for want, text := range map[string]string{
+		"tr":      "Sepetindeki ürünler seni bekliyor. SEPET20 koduyla hemen %20 indirim kazan.",
+		"en":      "The items in your cart are waiting for you. Get 20% off now.",
+		"de":      "Dein Warenkorb wartet auf dich. Jetzt 20% Rabatt sichern.",
+		"fr":      "Votre panier vous attend. Profitez de 20% de réduction dès maintenant.",
+		"es":      "Tus productos te esperan en el carrito. Consigue un 20% de descuento.",
+		"it":      "Il tuo carrello ti aspetta. Ottieni il 20% di sconto.",
+		"unknown": "SEPET20 20%",
+	} {
+		if got := detectLanguage(text); got != want {
+			t.Errorf("%q: got %s, want %s", text, got, want)
+		}
+	}
+}
