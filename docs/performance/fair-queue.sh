@@ -12,7 +12,8 @@ approve() { # city
   id=$(curl -s "$api/campaigns" -d '{"brief":"b","unsupported":[],"language":"tr","rule":{"conditions":[{"type":"city","cities":["'"$1"'"]}]},"texts":[{"language":"tr",'"$text"'},{"language":"en",'"$text"'}]}' | sed 's/^{"id":"\([^"]*\)".*/\1/')
   curl -s -o /dev/null -w "approved $1 in %{time_total}s, status %{http_code}\n" "$api/campaigns/$id/approve" -d '{"version":1}'
 }
-waiting() { sql "SELECT count(*) FROM messages WHERE campaign_id = '$1' AND status IN ('pending', 'sending')"; }
+# Also those whose message is not written yet.
+waiting() { sql "SELECT (SELECT count(*) FROM messages WHERE campaign_id = '$1' AND status IN ('pending', 'sending')) + (SELECT count(*) FROM recipient_parts WHERE campaign_id = '$1')"; }
 speed() { # campaign, seconds: the sent messages of each channel
   sql "SELECT channel, round(count(*) / $2.0, 1) || ' per second' FROM messages
     WHERE campaign_id = '$1' AND status = 'sent' AND finished_at > now() - interval '$2 seconds' GROUP BY 1 ORDER BY 1"

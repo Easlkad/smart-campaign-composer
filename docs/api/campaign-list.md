@@ -1,6 +1,6 @@
 # Kampanya listesi: arama, filtre ve sayfalama sözleşmesi
 
-Durum: **öneri**, backend'de henüz yok. Adresler API'ye göredir; tarayıcıda önlerine `/api` gelir. Hata biçimi ve oturum kuralları: [auth.md](auth.md).
+Adresler API'ye göredir; tarayıcıda önlerine `/api` gelir. Hata biçimi ve oturum kuralları: [auth.md](auth.md).
 
 Listenin iki görünümü var:
 - **Gruplar** (açılış): bugünkü `GET /campaigns`.
@@ -34,7 +34,7 @@ Listenin iki görünümü var:
 
 | Parametre | Kural |
 |---|---|
-| `q` | Brief'in **tamamında** geçen ifade. Baştaki ve sondaki boşluk silinir, en fazla 200 karakter. Türkçe büyük-küçük harf eşleşir (`istanbul` = `İSTANBUL`), `ş` ile `s` eşleşmez. `%`, `_` ve `\` düz karakterdir |
+| `q` | Brief'in **tamamında** geçen ifade. Baştaki ve sondaki boşluk silinir, en fazla 200 karakter. Büyük-küçük harf önemsizdir. `i`, `İ`, `ı` ve `I` aynı harf sayılır, çünkü brief'te Türkçe ve İngilizce kelimeler karışıktır: `instagram` = `Instagram`, `istanbul` = `İSTANBUL`. Diğer harfler ayrıdır, `ş` ile `s` eşleşmez. `%`, `_` ve `\` düz karakterdir |
 | `status` | Yukarıdaki `state` değerleri. Tekrarlanabilir, aralarında VEYA |
 | `created_by` | Kullanıcı adı |
 | `created_from`, `created_to` | `2026-12-31`. İki gün de dahildir, gün Türkiye saatine göredir. Biri tek başına gelebilir |
@@ -50,13 +50,15 @@ Listenin iki görünümü var:
 {
   "campaigns": [],
   "total": 137,
+  "total_is_minimum": false,
   "previous_cursor": null,
   "next_cursor": "bjowMTk4…"
 }
 ```
 
 - `campaigns`: en fazla 25 satır, biçimi `GET /campaigns` satırıyla aynı.
-- `total`: filtrelere uyan bütün kampanyalar, sayfadan bağımsız.
+- `total`: filtrelere uyan kampanyalar, sayfadan bağımsız. En fazla 1.000'e kadar sayılır.
+- `total_is_minimum`: 1.000'den fazla varsa `true` olur ve `total` 1.000 kalır; arayüz "1.000+" yazar. Tam 1.000 kampanyada `false`'tur.
 
 ### Cursor
 - Arayüz cursor'ın içine bakmaz, yalnızca geri gönderir. Konumu (`id`) ve yönü (sonraki veya önceki) taşıması yeter.
@@ -66,7 +68,7 @@ Listenin iki görünümü var:
 - **Öncekine dönünce başa varılırsa** 25'ten az satır kalabilir. O durumda ilk sayfa, cursor hiç verilmemiş gibi tam döner.
 - Cursor'ın gösterdiği kampanya filtreye artık uymasa da konum geçerlidir.
 - Cursor adreste durur ve açık sayfa onunla yenilenir, bu yüzden süresi dolmamalıdır.
-- Konumda hiç satır kalmadıysa boş dizi döner; hata değildir. Arayüz ilk sayfaya gider.
+- Konumda hiç satır kalmadıysa boş dizi döner ve iki cursor da `null` olur; hata değildir. Arayüz ilk sayfaya gider.
 
 ### Hatalar
 
@@ -75,7 +77,7 @@ Listenin iki görünümü var:
 | 400 | `invalid_filter` | Bilinmeyen `status` veya `sort`, bozuk tarih ya da cursor, uzun `q`, `created_from` > `created_to`. `details`: parametre adları, örneğin `["cursor"]` |
 | 401 | `not_signed_in` | Oturum yok |
 
-**Oturum:** Açık liste kendini 5 saniyede bir (gönderim sürerken) veya dakikada bir yeniler. Bu yüzden `GET /campaigns` gibi oturumu **uzatmamalı** (`unattended`).
+**Oturum:** Açık liste kendini 5 saniyede bir (gönderim sürerken) veya dakikada bir yeniler. Bu yüzden `GET /campaigns` gibi oturumu **uzatmaz** (`unattended`).
 
 ## Oluşturan kişiler
 `GET /campaigns/creators`: en az bir kampanya oluşturmuş kişiler, ada göre Türkçe sıralı. Kapatılmış kullanıcılar da dahildir, çünkü kampanyaları durur.
@@ -89,4 +91,4 @@ Liste sayfası açılınca bir kez sorulur, kendiliğinden tekrarlanmaz.
 ## Backend için notlar
 - `/campaigns/search` ve `/campaigns/creators`, `/campaigns/{id}` ile aynı biçimdedir; Go'nun router'ı sabit yolu önce seçer.
 - `id` zamana göre sıralı (`uuidv7`), bugünkü liste de ona göre sıralanıyor.
-- `total` ve durum filtresi, süren kampanyalarda mesajlara bakar. Liste 5 saniyede bir yenilendiği için süresi çok kampanya ve süren bir milyon mesajla ölçülmeli ([bugünkü ölçüm](../performance/README.md#kampanya-listesi)).
+- Çok kampanyayla süreler: [ölçüm](../performance/README.md#kampanya-araması).

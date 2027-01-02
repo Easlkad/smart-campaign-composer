@@ -1088,3 +1088,66 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - Örtü, bilgiyi ekrandan gizler. Tarayıcının geliştirici araçlarını açan biri sayfanın belleğini görebilir.
 - Yapay zekanın yazdığı bir metne ilk kez dokunmak, harf geri silinse bile talebi düşürür: "elle düzenlendi" işareti de kaydedilir ve backend bunu değişiklik sayar.
 - Oturum sunucuda erken kapatılırsa (örneğin kullanıcı kapatılırsa) açık canlı panel bunu yarım dakika kadar sonra fark eder.
+
+## 52. A/B metinleri dönüşümlü gönderilir
+
+**Sorun:** Alıcılar 1.000 kişilik parçalara ayrılır ve her parça tek metin taşır (#39). Kuyruk, mesajları yazılma sırasıyla aldığı için metinler bloklar halinde çıkıyordu. 800 kişilik bir testte önce bütün A'lar, sonra bütün B'ler gitti. Kampanya yarıda durdurulursa B'yi kimse almamış olur; kısa bir provider arızası da tek metne denk gelip onu kötü gösterir.
+
+**Karar:** Her mesajın kuyruktaki zamanına, kişinin kendi metninin listesindeki sırası kadar mikrosaniye eklenir. A'nın ve B'nin beşinci kişisi aynı ana düşer, böylece metinler sırayla çıkar.
+
+**Korunanlar:**
+- **Zamanlama:** Yalnızca ekleme yapılır, hiçbir mesaj saatinden önce hazır olmaz.
+- **Retry:** Daha önce denenmiş mesajlar kuyrukta ayrı ve öndeki gruptadır. Kendi bekleme süreleri vardır, bu hesap onlara uygulanmaz.
+- **Kampanyaların paylaşımı (#38):** Yerler önce kampanyalara bölünür, sıra ondan sonra kampanyanın içinde geçerlidir.
+- **Kimin hangi metni alacağı (#31):** Onayda kesinleşir, değişmedi.
+
+**Sonuç** ([ölçüm](docs/delivery/README.md#ab-metinlerinin-sırası)): Art arda aynı metin 398 mesajdan 6'ya, büyük kampanyada 999'dan 7'ye indi. Hazırlık süresi değişmedi.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| 100 kişilik parçalar | Prototipte art arda 100-190 aynı metin kaldı, hazırlık iki kattan uzun sürdü |
+| A ve B'yi aynı parçada tutmak | Migration ister; panelin A/B sayımı ve bozuk parçayı ayıklama da değişirdi. Ölçülmedi |
+| Kuyruktan alırken iki metinden eşit almak | Yeni indeks ve her alımda ek sorgu ister. Ölçülmedi |
+
+**Bedeli ve sınırlar:**
+- Kuyruğun indeksi yaklaşık %15 büyür.
+- Listenin milyonuncu kişisi 1 saniye geç hazır sayılır. Kanal saniyede 100 mesaj gönderdiği için sırası zaten çok sonra gelir.
+- Bir parça hata alıp geç hazırlanırsa o bölümde metinler karışmaz. Mesajlar yine gider.
+- Kısa olan liste bitince kalanlar tek metindir.
+- Yayına alınırken hazırlanmış mesajlar eski sıralarıyla gider. Migration yoktur, geri almak için eski sürüme dönmek yeter.
+
+## 53. Kampanya araması Postgres'te, trigram index'iyle
+
+**Sorun:** Liste yalnızca en yeni 50 kampanyayı ve bekleyen talepleri gösteriyordu. Eskiler bulunamıyordu.
+
+**Karar** ([sözleşme](docs/api/campaign-list.md)):
+- **Brief araması:** Brief'in sadeleştirilmiş hali ayrı bir sütunda saklanır, `pg_trgm` index'i onun üzerindedir. Kelimenin ortası da bulunur.
+- **Harfler:** `i`, `İ`, `ı`, `I` aramada tek harftir. Yalnızca Türkçe kural uygulansa `instagram` yazan, `Instagram`'ı bulamazdı. Bedeli: `kız` ile `kiz` de eşleşir.
+- **Toplam:** En fazla 1.000'e kadar sayılır. Tam 1.000 ile fazlasını `total_is_minimum` ayırır.
+- **Sayfalama:** Cursor bir kampanyanın `id`'sini ve yönü taşır. Araya yeni kampanya girince sayfa kaymaz, derin sayfa da ilk sayfa kadar hızlıdır.
+- **Az sonuç:** 1.000 veya daha az eşleşme varsa sayfa, toplam için bulunan kimliklerden okunur. Postgres aynı aramayı sırayla yaparken bazen bütün kampanyaları yürüyordu.
+- **Durum:** Dokuz durumun koşulu tek bir listededir. Hem filtre hem satırdaki `state` ondan çıkar, birbirini tutmamaları mümkün değildir.
+- **Kesintisiz migration:** Sütun boş eklenir, yeni ve değişen brief'leri bir trigger doldurur, eskiler 1.000'erlik parçalarla doldurulur ve her parça ayrı commit edilir. O an değiştirilen kampanya atlanır, sonra dönülür. Index'ler `CONCURRENTLY` kurulur. Yarıda kalan migration tekrar çalıştırılınca kaldığı yerden devam eder.
+- **Kilit beklemek:** Tablo kilidi 1 saniyede alınamazsa migration durur. Beklerken arkasındaki herkesi de bekletirdi.
+
+**Sonuç** ([ölçüm](docs/performance/README.md#kampanya-araması)): 300 bin kampanyada nadir kelime 2,5 ms; migration sırasında en uzun kayıt 6 ms. Bu çalışmada listenin taslakların mesajlarını da aradığı görüldü ve düzeltildi.
+
+**Alternatifler:**
+
+| | Neden değil |
+|---|---|
+| Postgres'in tam metin araması | Index'i daha küçük (18 MB), ama `mücev` yazınca `mücevher`, `müşteri` yazınca `müşterilerimize` bulunmuyor |
+| Sütun yerine hesaplanan ifade üzerinde index | Tabloyu kilitlemez, ama index'in yetmediği aramalar (iki harf) ilk denemede 10 kat yavaştı |
+| Postgres'in kendi hesaplanan sütunu (`GENERATED`) | Trigger gerektirmez, ama eklenirken tabloyu baştan yazar: 300 bin kampanyada 4,5 saniye kilit |
+| Durumu tabloda saklamak | Zamanlanmış kampanya saati gelince kendiliğinden başlar, saklanan durum eskir |
+| Her zaman kesin toplam | Açık sayfa 5 saniyede bir yenilenir, süresi kampanya sayısıyla büyür |
+| Sayfa numarası | Derin sayfada 373 ms sürdü ve yeni kampanya gelince satırlar kayar |
+
+**Bedeli ve sınırlar:**
+- İki index 300 bin kampanyada 100 MB. Denemede taslak kaydetmek 1,4 ms'den 3,0 ms'ye çıktı.
+- Sadeleştirilmiş brief'i trigger doldurur. Elle yazılsa bile trigger doğrusunu koyar; trigger kapatılırsa bu güvence kalkar.
+- Uzun süren bir onay sırasında migration kilidi alamayıp durabilir, tekrar çalıştırmak gerekir.
+- 1.000'den fazla kampanyada geçen ama hepsi çok eski olan bir kelime, Postgres'in seçtiği yola göre 7 veya 315 ms sürer. Seyrek olduğu için böyle bırakıldı; çözümü yaygın kelimeleri yavaşlatırdı. Bütün sınırlar: [ölçüm](docs/performance/README.md#aramanın-sınırları).
+- Sıralama yalnızca en yeni ve en eski. Başka bir sıralama kendi index'ini ve cursor değerini ister.

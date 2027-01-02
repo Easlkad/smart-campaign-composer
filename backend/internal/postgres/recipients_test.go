@@ -286,7 +286,8 @@ func TestStopPrepareAndClaimAtTheSameTime(t *testing.T) {
 func TestPreparedMessagesKeepTheSchedule(t *testing.T) {
 	pool := newSegmentTestPool(t)
 	scheduleFor(t, pool, time.Now().Add(time.Hour))
-	assertRowCount(t, pool, "messages WHERE next_attempt_at = (SELECT scheduled_at FROM campaigns)", 4)
+	assertRowCount(t, pool, `messages JOIN campaigns c ON c.id = campaign_id
+		WHERE next_attempt_at BETWEEN scheduled_at AND scheduled_at + interval '10 microseconds'`, 4)
 }
 
 func TestARollbackTurnsTheRestIntoMessages(t *testing.T) {

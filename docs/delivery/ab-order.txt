@@ -1,0 +1,75 @@
+# ab-order.sh before: every part is sent after the other
+up exit 0
+## small: about 400 people for each text
+approved Rize in 0.045449s, status 200
+channel | tried | longest run of one text | A among the first 10%, 25%, 50% | mean time of B after A
+email | 800 | 401 | 100%, 100%, 100% | 4.6 s
+sms | 800 | 398 | 100%, 100%, 100% | 4.6 s
+## big: 10,000 people for each text, the first minute
+approved Artvin in 0.161211s, status 200
+approved Rize in 0.024410s, status 200
+channel | tried | longest run of one text | A among the first 10%, 25%, 50% | mean time of B after A
+email | 4409 | 998 | 100%, 91%, 55% | 6.1 s
+sms | 4444 | 999 | 100%, 84%, 55% | 5.4 s
+## small, scheduled 20 s after the start of the big one
+channel | tried | longest run of one text | A among the first 10%, 25%, 50% | mean time of B after A
+email | 800 | 402 | 100%, 100%, 100% | 9.3 s
+sms | 800 | 402 | 100%, 100%, 100% | 9.2 s
+first message 0.02 s after the scheduled time, last one after 18.4 s, too early: 0
+## retries, all campaigns
+40 messages were sent after a retry, half of them within 3.6 s, the slowest after 8.8 s
+## preparing 500,000 messages
+approved Bayburt in 1.367834s, status 200
+all messages written after 8.8 s
+index of the queue, since the start: 50 MB
+approved Bayburt in 1.443337s, status 200
+all messages written after 9.3 s
+index of the queue, since the start: 96 MB
+approved Bayburt in 1.481974s, status 200
+all messages written after 10.4 s
+index of the queue, since the start: 142 MB
+sent twice, over the limit: "delivered_twice":0 "over_limit":0
+
+# ab-order.sh after: the texts take turns
+up exit 0
+## small: about 400 people for each text
+approved Rize in 0.031052s, status 200
+channel | tried | longest run of one text | A among the first 10%, 25%, 50% | mean time of B after A
+email | 800 | 8 | 50%, 50%, 50% | 0.1 s
+sms | 800 | 6 | 50%, 50%, 50% | 0.1 s
+## big: 10,000 people for each text, the first minute
+approved Artvin in 0.154811s, status 200
+approved Rize in 0.022699s, status 200
+channel | tried | longest run of one text | A among the first 10%, 25%, 50% | mean time of B after A
+email | 4444 | 6 | 50%, 50%, 50% | 0.0 s
+sms | 4443 | 7 | 50%, 50%, 50% | 0.0 s
+## small, scheduled 20 s after the start of the big one
+channel | tried | longest run of one text | A among the first 10%, 25%, 50% | mean time of B after A
+email | 800 | 20 | 50%, 50%, 50% | 0.5 s
+sms | 800 | 21 | 50%, 51%, 50% | 0.5 s
+first message 0.05 s after the scheduled time, last one after 18.3 s, too early: 0
+## retries, all campaigns
+41 messages were sent after a retry, half of them within 3.5 s, the slowest after 8.2 s
+## preparing 500,000 messages
+approved Bayburt in 1.604338s, status 200
+all messages written after 9.0 s
+index of the queue, since the start: 56 MB
+approved Bayburt in 1.395988s, status 200
+all messages written after 8.8 s
+index of the queue, since the start: 109 MB
+approved Bayburt in 5.166201s, status 200
+all messages written after 25.9 s
+index of the queue, since the start: 141 MB
+sent twice, over the limit: "delivered_twice":0 "over_limit":0
+
+# ab-prepare.sh: both versions by turns, with the load of the machine
+before: approved in 1.406301 s, written after 9.6 s, queue index 46 MB, load 9.01
+after: approved in 1.397623 s, written after 9.3 s, queue index 53 MB, load 7.75
+before: approved in 1.497750 s, written after 9.5 s, queue index 46 MB, load 7.74
+after: approved in 1.499022 s, written after 8.9 s, queue index 53 MB, load 7.38
+before: approved in 1.428687 s, written after 11.5 s, queue index 46 MB, load 7.25
+after: approved in 2.026975 s, written after 10.7 s, queue index 53 MB, load 6.04
+before: approved in 1.437271 s, written after 8.8 s, queue index 46 MB, load 5.44
+after: approved in 1.479612 s, written after 9.3 s, queue index 53 MB, load 4.67
+before: approved in 1.441416 s, written after 10.2 s, queue index 46 MB, load 4.46
+after: approved in 1.407075 s, written after 10.1 s, queue index 53 MB, load 4.75

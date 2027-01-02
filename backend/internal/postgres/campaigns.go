@@ -92,34 +92,38 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 	return found, err
 }
 
-// List adds the requests that wait longest, which may be for old campaigns. It
-// counts only the messages of listed campaigns that are not finished. The
-// others have their numbers, see CountFinished. IDs are ordered by the time they
-// were made.
-func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, error) {
-	query := `
-		SELECT c.id::text, left(c.brief, 200), c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, c.declined, ` + hasStarted + `,
+// summariesOf describes the campaigns that a query selects, in the order of
+// their IDs and so of their creation. It counts only the messages of approved
+// campaigns that are not finished. Drafts have none, and finished campaigns have
+// their numbers, see CountFinished.
+func summariesOf(campaigns string) string {
+	return `
+		SELECT c.id::text, ` + stateColumn + `, left(c.brief, 200), c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, c.declined, ` + hasStarted + `,
 			coalesce(c.final_messages, count.all_messages) + unprepared.size, count.waiting + unprepared.open,
 			coalesce(c.final_sent, count.sent), ` + personColumn("c", "created_by") + `, ` + requestColumns("c") + `
-		FROM (
-			SELECT * FROM campaigns WHERE id IN (
-				(SELECT id FROM campaigns ORDER BY id DESC LIMIT $1)
-				UNION
-				(SELECT id FROM campaigns WHERE ` + awaitsApproval + ` ORDER BY approval_requested_at LIMIT $1)
-			)
-		) c
+		FROM (` + campaigns + `) c
 		CROSS JOIN LATERAL (
 			SELECT
 				count(*) AS all_messages,
 				count(*) FILTER (WHERE status IN ('pending', 'sending')) AS waiting,
 				count(*) FILTER (WHERE status = 'sent') AS sent
-			FROM messages WHERE campaign_id = c.id AND c.final_messages IS NULL
+			FROM messages WHERE campaign_id = c.id AND c.approved_at IS NOT NULL AND c.final_messages IS NULL
 		) count
 		CROSS JOIN LATERAL (
 			SELECT coalesce(sum(size), 0) AS size, coalesce(sum(size) FILTER (WHERE set_aside_at IS NULL), 0) AS open
 			FROM recipient_parts WHERE campaign_id = c.id
 		) unprepared
-		ORDER BY c.id DESC`
+		ORDER BY c.id`
+}
+
+// List adds the requests that wait longest, which may be for old campaigns.
+func (c *Campaigns) List(ctx context.Context, limit int) ([]campaign.Summary, error) {
+	query := summariesOf(`
+		SELECT * FROM campaigns WHERE id IN (
+			(SELECT id FROM campaigns ORDER BY id DESC LIMIT $1)
+			UNION
+			(SELECT id FROM campaigns WHERE `+awaitsApproval+` ORDER BY approval_requested_at LIMIT $1)
+		)`) + ` DESC`
 
 	var summaries []campaign.Summary
 	err := pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {

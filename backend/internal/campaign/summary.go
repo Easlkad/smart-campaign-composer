@@ -8,7 +8,8 @@ import (
 
 // Summary is one line in the list of campaigns.
 type Summary struct {
-	ID string `json:"id"`
+	ID    string `json:"id"`
+	State State  `json:"state"`
 	// Brief is only the beginning of a long brief.
 	Brief      string     `json:"brief"`
 	CreatedAt  time.Time  `json:"created_at"`
