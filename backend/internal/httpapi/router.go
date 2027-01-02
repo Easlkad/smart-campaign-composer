@@ -28,6 +28,7 @@ type Dependencies struct {
 	Content    ContentComposer
 	Campaigns  CampaignService
 	Progress   ProgressReader
+	Reports    ReportReader
 	// Stopping is closed when the process is about to end.
 	Stopping <-chan struct{}
 	// LLMName tells users whether answers come from a real model or the mock.
@@ -53,6 +54,7 @@ func listRoutes(deps Dependencies) []route {
 	segments := segmentHandler{composer: deps.Segments, audience: deps.Audience, vocabulary: deps.Vocabulary, logger: deps.Logger}
 	texts := contentHandler{composer: deps.Content, campaigns: deps.Campaigns, logger: deps.Logger}
 	campaigns := campaignHandler{service: deps.Campaigns, logger: deps.Logger}
+	reports := reportHandler{reader: deps.Reports, logger: deps.Logger}
 	progress := progressHandler{reader: deps.Progress, stopping: deps.Stopping, logger: deps.Logger}
 
 	return []route{
@@ -84,6 +86,9 @@ func listRoutes(deps Dependencies) []route {
 		{"POST /campaigns/{id}/stop", signedIn, campaigns.stop},
 		{"GET /campaigns/{id}/variants", signedIn, campaigns.countVariants},
 		{"GET /campaigns/{id}/progress", watching, progress.stream},
+		{"GET /reports/now", signedIn, reports.now},
+		{"GET /reports/summary", signedIn, reports.summary},
+		{"GET /reports/campaigns", signedIn, reports.campaigns},
 	}
 }
 

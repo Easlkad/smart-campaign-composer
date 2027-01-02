@@ -123,11 +123,11 @@ func TestOnlyTheseRoutesNeedNoSession(t *testing.T) {
 // What an open page repeats by itself must not count as somebody being there.
 func TestAForgottenPageDoesNotExtendTheSession(t *testing.T) {
 	for path, extends := range map[string]bool{
-		"/session": false, "/campaigns": false, "/campaigns/search": false, "/campaigns/7/progress": false, "/campaigns/creators": true, "/campaigns/7": true, "/info": true,
+		"/session": false, "/campaigns": false, "/campaigns/search": false, "/campaigns/7/progress": false, "/campaigns/creators": true, "/reports/now": true, "/reports/summary": true, "/campaigns/7": true, "/info": true,
 	} {
 		accounts := &fakeAccounts{}
 		deps := accessDependencies(accounts)
-		deps.Progress = &fakeProgress{finishAt: 1}
+		deps.Progress, deps.Reports = &fakeProgress{finishAt: 1}, fakeReports{}
 		request := httptest.NewRequest(http.MethodGet, path, nil)
 		signIn(request, account.Marketer)
 		if response := serve(deps, request); response.Code != http.StatusOK || (accounts.uses > 0) != extends {

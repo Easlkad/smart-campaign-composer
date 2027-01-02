@@ -69,6 +69,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		Content:       compose.NewContentComposer(model, redisstate.NewContentFacts(shared, segments, logger), cfg.TrustedSites),
 		Campaigns:     campaign.NewService(campaigns, segments, cfg.TrustedSites),
 		Progress:      redisstate.NewProgressCache(shared, campaigns, logger),
+		Reports:       postgres.NewReports(pool),
 		Stopping:      ctx.Done(),
 		LLMName:       modelName,
 		Metrics:       registry,

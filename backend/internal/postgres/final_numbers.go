@@ -112,12 +112,13 @@ func (m *Messages) saveFinalNumbers(ctx context.Context, campaignID pgtype.UUID)
 // forgetFinalNumbers belongs into every transaction that changes the messages of
 // a campaign that may be finished. The lock waits for a count that is running,
 // and the next statement then sees its result. It does not stop other workers.
+// The reports keep their numbers until they are counted again.
 func forgetFinalNumbers(ctx context.Context, tx pgx.Tx, campaignID pgtype.UUID) error {
 	if _, err := tx.Exec(ctx, `SELECT FROM campaigns WHERE id = $1 FOR KEY SHARE`, campaignID); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `
-		UPDATE campaigns SET final_messages = NULL, final_sent = NULL, final_at = NULL
+		UPDATE campaigns SET final_messages = NULL, final_sent = NULL, final_at = NULL, outcomes_final = false
 		WHERE id = $1 AND final_messages IS NOT NULL`, campaignID)
 	return err
 }

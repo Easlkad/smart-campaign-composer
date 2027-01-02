@@ -22,7 +22,8 @@ type fakeQueue struct {
 	skipping int
 	results  map[string]Result
 	// counts is how often finished campaigns were counted.
-	counts int
+	counts        int
+	outcomeCounts int
 	// toCancel is what each step of CancelStopped finds.
 	toCancel []int
 	// toPrepare is what each step of Prepare finds.
@@ -113,6 +114,13 @@ func (q *fakeQueue) CountFinished(context.Context) (int, error) {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 	q.counts++
+	return 0, errors.New("no database")
+}
+
+func (q *fakeQueue) CountOutcomes(context.Context) (int, error) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+	q.outcomeCounts++
 	return 0, errors.New("no database")
 }
 
@@ -396,8 +404,8 @@ func TestFinishedCampaignsAreCountedAgainAfterAnError(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 2*countInterval+time.Second)
 		defer cancel()
 		NewWorker(queue, &fakeProvider{}, fakeGate{}, fakeGate{}, Options{MessagesPerSecond: 100}, slog.New(slog.DiscardHandler)).Run(ctx)
-		if queue.counts != 3 {
-			t.Errorf("counted %d times, want at the start and after every interval", queue.counts)
+		if queue.counts != 3 || queue.outcomeCounts != 3 {
+			t.Errorf("counted %d and %d times, want at the start and after every interval", queue.counts, queue.outcomeCounts)
 		}
 	})
 }

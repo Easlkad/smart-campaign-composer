@@ -111,6 +111,8 @@ Onaylanan mesajları 2 worker, kanal başına saniyede en fazla 100 mesaj sını
 
 **Kampanya geçmişi:** Her kayıt, kimin ne zaman yaptığıyla birlikte saklanır ve değiştirilemez. Onay, zamanlama, iptal ve durdurma da oradadır. Kampanyanın üstündeki özet kimin oluşturduğunu, onayladığını ve durdurduğunu gösterir; "Geçmiş" bütün olayları açar. Oradan iki sürüm karşılaştırılır, taslak eski bir sürüme döndürülür veya onaylanan hali okunur. Uçlar: [docs/api/campaign-history.md](docs/api/campaign-history.md), kararlar: [#55, #56](DECISIONS.md).
 
+**Raporlar:** `GET /reports/now`, `/reports/summary` ve `/reports/campaigns` bir dönemde kaç mesajın gönderildiğini, kaçının neden gönderilemediğini ve sürmekte olan kampanyaları verir. Mesajlar her açılışta sayılmaz; worker sonuçları yaklaşık dakikada bir özet tabloya yazar. Uçlar: [docs/api/reports.md](docs/api/reports.md), karar: [#59](DECISIONS.md).
+
 - **Kullanıcı eklemek:** `docker compose run --rm --build user add ayse approver Ayşe Yılmaz` parolayı bir kez gösterir. Tekrarlamak yeni parola verir ve açık oturumları kapatır. Kapatmak: `user disable ayse`.
 - **Demo dışında:** `.env` içinde `DEMO_USERS=false` demo hesaplarını kapatır, HTTPS arkasında `SECURE_COOKIES=true` gerekir.
 

@@ -30,7 +30,7 @@ Rapor, bir dönemde kaç mesajın gönderildiğini, kaçının neden gönderilem
 {
   "as_of": "2027-01-02T11:32:10Z",
   "sending":  { "total": 2, "campaigns": [ { "id": "…", "brief": "…", "state": "sending", "approved_at": "2027-01-02T09:00:00Z" } ] },
-  "awaiting": { "total": 63, "campaigns": [ { "id": "…", "brief": "…", "state": "draft", "approval_requested_at": "2026-12-30T08:00:00Z" } ] },
+  "awaiting": { "total": 63, "campaigns": [ { "id": "…", "brief": "…", "state": "requested", "approval_requested_at": "2026-12-30T08:00:00Z" } ] },
   "scheduled": { "total": 4, "campaigns": [ { "id": "…", "brief": "…", "state": "scheduled", "scheduled_at": "2027-01-03T06:00:00Z" } ] }
 }
 ```

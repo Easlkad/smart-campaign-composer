@@ -1266,6 +1266,21 @@ Transaction içinde çalışmaz, bu yüzden migration yarıda kalabilir ve gerid
 - **Gönderim yavaşlamaz:** Hızı ortak limit belirler, veritabanının aralıksız sayım altındaki payı bile bunun yaklaşık 18 katıdır. İki kampanyanın sayımı dakikada yaklaşık 1,2 saniye işlemci ister.
 - **Kendini sınırlar:** Sayımlar sırayla ve yardımcı süreç kullanmadan yapılır. Bir sonraki tur, öncekinin süresinin en az 20 katı kadar sonra başlar; çok büyük veride dakika uzar, yük %5'i geçmez.
 
+**Uygulamanın ölçümü** (aynı gün, aynı mesajlar ve iki worker; ayrıca 20 bin eski kampanya, 480 bin özet satırı):
+
+| | Sonuç |
+|---|---|
+| Gönderim, sayım kapalı / açık (sırayla dörder pencere, ortalama) | 174,2 / 174,3 msg/s |
+| `now`, ortanca | 4 ms |
+| `summary`, 30 / 366 gün | 21 / 155 ms |
+| `campaigns`, son 30 gün / eski bir ay / bir yılın ikinci sayfası | 7 / 5 / 11 ms |
+
+- **Sırayla:** Turun zamanı veritabanındadır, kaç worker olursa olsun bir tur yalnızca birinde çalışır.
+- **Son sayım korunur:** Biten kampanya kilitlenerek sayılır. Geç gelen sonuç onu yeniden sayılacaklara ekler; yavaş kalmış eski bir sayım yenisinin üzerine yazamaz.
+- **Bekleyen mesaj sayısı** da kampanya ve kanal başına yazılır; süre tahmini bunu kullanacak.
+- **Bu sırada bulunan hata:** Kampanyanın sürüp sürmediğine bakan sorgu, gönderilmiş mesajların hepsini okuyabiliyordu. Artık worker gibi kuyruğun başına bakar; liste ve arama da bundan yararlanır.
+
 **Bedeli ve sınırlar:**
+- İlk geçişte eski kampanyalar, sürenleri bekletmemek için turda yaklaşık 3 saniyelik paya sığdığı kadar sayılır. Yukarıdaki iki büyük kampanya sürerken bu dakikada yaklaşık 200 kampanyaydı; `uncounted_campaigns` kalanı gösterir.
 - Gönderilen kampanyanın rapordaki sayısı bir dakika kadar geridedir, `as_of` bunu gösterir.
 - 4 milyondan büyük mesaj tablosunda ölçülmedi.

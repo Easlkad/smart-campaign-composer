@@ -74,16 +74,26 @@ func (c *Campaigns) Search(ctx context.Context, search campaign.Search, pageLeng
 		if !tooMany {
 			query = query.among(matches)
 		}
-		if page, err = query.readPage(ctx, tx, search.Cursor, pageLength); err != nil {
+		found, err := query.findPage(ctx, tx, search.Cursor, pageLength)
+		if err != nil {
 			return err
 		}
-		page.Total, page.TotalIsMinimum = min(len(matches), countTo), tooMany
-		return nil
+		page = campaign.Page{Previous: found.previous, Next: found.next, Total: min(len(matches), countTo), TotalIsMinimum: tooMany}
+		page.Campaigns, err = readSummaries(ctx, tx, found.ids, !search.OldestFirst)
+		return err
 	})
 	if err != nil {
 		return campaign.Page{}, fmt.Errorf("search campaigns: %w", err)
 	}
 	return page, nil
+}
+
+func readSummaries(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID, descending bool) ([]campaign.Summary, error) {
+	rows, err := tx.Query(ctx, summariesOf("SELECT * FROM campaigns WHERE id = ANY ($1)")+directionOf(descending), ids)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[campaign.Summary])
 }
 
 // Creators includes people who were disabled, because their campaigns stay.
@@ -144,10 +154,13 @@ func newSearchQuery(search campaign.Search) searchQuery {
 	return query
 }
 
-// add replaces the question mark with the number of the argument.
-func (q *searchQuery) add(condition string, arg any) {
-	q.args = append(q.args, arg)
-	q.conditions = append(q.conditions, strings.Replace(condition, "?", "$"+strconv.Itoa(len(q.args)), 1))
+// add replaces each question mark with the number of its argument.
+func (q *searchQuery) add(condition string, args ...any) {
+	for _, arg := range args {
+		q.args = append(q.args, arg)
+		condition = strings.Replace(condition, "?", "$"+strconv.Itoa(len(q.args)), 1)
+	}
+	q.conditions = append(q.conditions, condition)
 }
 
 // beyond adds the place where the search goes on. It leaves q as it is.
@@ -166,62 +179,68 @@ func (q searchQuery) where() string { return strings.Join(q.conditions, " AND ")
 // descending is the order of the IDs when walking in this direction.
 func (q searchQuery) descending(backwards bool) bool { return q.oldestFirst == backwards }
 
-func (q searchQuery) readPage(ctx context.Context, tx pgx.Tx, cursor *campaign.Cursor, length int) (campaign.Page, error) {
+// foundPage has the campaigns in the order of the search.
+type foundPage struct {
+	ids            []pgtype.UUID
+	previous, next *campaign.Cursor
+}
+
+func (q searchQuery) findPage(ctx context.Context, tx pgx.Tx, cursor *campaign.Cursor, length int) (foundPage, error) {
 	backwards := cursor != nil && cursor.Backwards
-	summaries, more, err := q.walk(ctx, tx, cursor, length)
+	ids, more, err := q.walk(ctx, tx, cursor, length)
 	if err != nil {
-		return campaign.Page{}, err
+		return foundPage{}, err
 	}
 	if backwards && !more {
 		// The beginning is reached. The first page is always full.
-		return q.readPage(ctx, tx, nil, length)
+		return q.findPage(ctx, tx, nil, length)
 	}
-	page := campaign.Page{Campaigns: summaries}
-	if len(summaries) == 0 {
+	page := foundPage{ids: ids}
+	if len(ids) == 0 {
 		return page, nil
 	}
+	first, last := ids[0].String(), ids[len(ids)-1].String()
 	before, after := more, more
 	if backwards {
-		after, err = q.hasMatch(ctx, tx, campaign.Cursor{CampaignID: summaries[len(summaries)-1].ID})
+		after, err = q.hasMatch(ctx, tx, campaign.Cursor{CampaignID: last})
 	} else {
 		before = false
 		if cursor != nil {
-			before, err = q.hasMatch(ctx, tx, campaign.Cursor{CampaignID: summaries[0].ID, Backwards: true})
+			before, err = q.hasMatch(ctx, tx, campaign.Cursor{CampaignID: first, Backwards: true})
 		}
 	}
 	if before {
-		page.Previous = &campaign.Cursor{CampaignID: summaries[0].ID, Backwards: true}
+		page.previous = &campaign.Cursor{CampaignID: first, Backwards: true}
 	}
 	if after {
-		page.Next = &campaign.Cursor{CampaignID: summaries[len(summaries)-1].ID}
+		page.next = &campaign.Cursor{CampaignID: last}
 	}
 	return page, err
 }
 
 // walk reads up to length campaigns from the cursor on, and tells whether there
 // are more. They are always in the order of the search.
-func (q searchQuery) walk(ctx context.Context, tx pgx.Tx, cursor *campaign.Cursor, length int) ([]campaign.Summary, bool, error) {
+func (q searchQuery) walk(ctx context.Context, tx pgx.Tx, cursor *campaign.Cursor, length int) ([]pgtype.UUID, bool, error) {
 	backwards := cursor != nil && cursor.Backwards
 	descending := q.descending(backwards)
 	if cursor != nil {
 		q = q.beyond(cursor.CampaignID, descending)
 	}
-	order := directionOf(descending)
-	query := summariesOf(fmt.Sprintf("SELECT * FROM campaigns c WHERE %s ORDER BY c.id%s LIMIT %d", q.where(), order, length+1)) + order
+	query := fmt.Sprintf("SELECT c.id FROM campaigns c WHERE %s ORDER BY c.id%s LIMIT %d", q.where(), directionOf(descending), length+1)
 	rows, err := tx.Query(ctx, query, q.args...)
 	if err != nil {
 		return nil, false, err
 	}
-	summaries, err := pgx.CollectRows(rows, pgx.RowToStructByPos[campaign.Summary])
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
 	if err != nil {
 		return nil, false, err
 	}
-	more := len(summaries) > length
-	summaries = summaries[:min(len(summaries), length)]
+	more := len(ids) > length
+	ids = ids[:min(len(ids), length)]
 	if backwards {
-		slices.Reverse(summaries)
+		slices.Reverse(ids)
 	}
-	return summaries, more, nil
+	return ids, more, nil
 }
 
 // hasMatch looks for the nearest campaign. EXISTS would ignore the order, and

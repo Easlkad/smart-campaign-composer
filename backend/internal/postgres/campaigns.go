@@ -102,13 +102,16 @@ func (c *Campaigns) Get(ctx context.Context, id string) (campaign.Campaign, erro
 	return found, err
 }
 
+// briefColumn is only the beginning of a long brief, of a campaign c.
+const briefColumn = `left(c.brief, 200)`
+
 // summariesOf describes the campaigns that a query selects, in the order of
 // their IDs and so of their creation. It counts only the messages of approved
 // campaigns that are not finished. Drafts have none, and finished campaigns have
 // their numbers, see CountFinished.
 func summariesOf(campaigns string) string {
 	return `
-		SELECT c.id::text, ` + stateColumn + `, left(c.brief, 200), c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, c.declined, ` + hasStarted + `,
+		SELECT c.id::text, ` + stateColumn + `, ` + briefColumn + `, c.created_at, c.approved_at, c.scheduled_at, c.stopped_at, c.declined, ` + hasStarted + `,
 			coalesce(c.final_messages, count.all_messages) + unprepared.size, count.waiting + unprepared.open,
 			coalesce(c.final_sent, count.sent), ` + personColumn("c", "created_by") + `, ` + requestColumns("c") + `
 		FROM (` + campaigns + `) c

@@ -32,6 +32,9 @@ type Queue interface {
 	// CountFinished saves the numbers of finished campaigns and returns for how
 	// many. It limits its own time.
 	CountFinished(ctx context.Context) (int, error)
+	// CountOutcomes counts for the reports, and returns for how many campaigns.
+	// It limits its own time, and mostly has nothing to do yet.
+	CountOutcomes(ctx context.Context) (int, error)
 }
 
 type Provider interface {
@@ -369,6 +372,9 @@ func (w *Worker) countRegularly(ctx context.Context) {
 	for ctx.Err() == nil {
 		if _, err := w.queue.CountFinished(ctx); err != nil && ctx.Err() == nil {
 			w.logger.ErrorContext(ctx, "cannot count finished campaigns", "error", err)
+		}
+		if _, err := w.queue.CountOutcomes(ctx); err != nil && ctx.Err() == nil {
+			w.logger.ErrorContext(ctx, "cannot count for the reports", "error", err)
 		}
 		sleep(ctx, countInterval)
 	}
