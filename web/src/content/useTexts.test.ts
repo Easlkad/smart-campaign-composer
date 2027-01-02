@@ -148,6 +148,19 @@ test('a language that nobody needs keeps its text until it is taken away', async
   assert.deepEqual(texts.copyTexts().map((text) => text.language), ['tr'])
 })
 
+test('a language that comes back costs no other call', async () => {
+  const texts = newTexts()
+  await texts.writeAll(task, ['tr', 'en'])
+  texts.select({ language: 'en' })
+  texts.edit('sms', 'edited')
+  await texts.changeLanguages(['tr'], ['tr'])
+  await texts.changeRule({ conditions: [{ type: 'city', cities: ['Ankara'] }] }, ['tr'])
+  server.requests = []
+  await texts.changeLanguages(['tr', 'en'], ['tr', 'en'])
+  assert.deepEqual(texts.states.value.map(({ language, content, outdated }) => [language, content.sms, outdated]), [['tr', 'text in tr', true], ['en', 'edited', true]])
+  assert.equal(server.requests.some((request) => request.includes('/compose')), false)
+})
+
 test('a text for another audience stays marked until it is checked', async () => {
   const inAnkara: Rule = { conditions: [{ type: 'city', cities: ['Ankara'] }] }
   const texts = newTexts()

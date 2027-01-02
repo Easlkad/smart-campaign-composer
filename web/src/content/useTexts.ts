@@ -20,6 +20,8 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
   /** Why the model has refused the whole campaign, empty otherwise. */
   const refusal = ref('')
   let shared: SharedTask | undefined
+  /** Texts of languages that were taken away. Writing them again would cost another call to the model. */
+  let setAside: Text[] = []
 
   const states = computed(() => drafts.value.map((draft) => draft.state))
   /** The text on the screen. */
@@ -48,6 +50,7 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     select({ language: '', variant: 'a' })
     angle.value = ''
     refusal.value = ''
+    setAside = []
     shared = undefined
   }
 
@@ -114,6 +117,7 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
   /** Starts an A/B test. */
   async function addVariant(chosen: Angle): Promise<void> {
     angle.value = chosen
+    forgetVariant()
     plan(plannedLanguages())
     select({ variant: 'b' })
     await Promise.all(plannedLanguages().map((language) => write(language, 'b')))
@@ -122,8 +126,14 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
   /** Ends the A/B test and throws text B away in every language. */
   function removeVariant() {
     angle.value = ''
+    forgetVariant()
     plan(plannedLanguages())
     select({ variant: 'a' })
+  }
+
+  /** A text B belongs to the angle that it was written for. */
+  function forgetVariant() {
+    setAside = setAside.filter((text) => text.variant === 'a')
   }
 
   /** Shows the texts of a saved campaign, and what its customers need besides them. */
@@ -145,14 +155,21 @@ export function useTexts(findCampaignId: () => string | undefined = () => undefi
     await Promise.all(drafts.value.map((draft) => draft.changeTask({ rule })))
   }
 
-  /** The texts of a language that is not chosen anymore are thrown away. Nothing is written for a new one yet. */
+  /** Nothing is written for a new language yet, but one that comes back brings its texts along. */
   async function changeLanguages(chosen: string[], needed: string[]): Promise<void> {
     if (shared === undefined) {
       return
     }
     shared = { ...shared, languages: chosen }
-    plan([...new Set([...plannedLanguages().filter((language) => chosen.includes(language)), ...needed])])
-    await Promise.all(drafts.value.map((draft) => draft.changeTask({ languages: chosen })))
+    const known = [...setAside, ...copyTexts()]
+    const returning = setAside.filter((text) => chosen.includes(text.language))
+    setAside = known.filter((text) => !chosen.includes(text.language))
+    const kept = [...plannedLanguages(), ...returning.map((text) => text.language)].filter((language) => chosen.includes(language))
+    plan([...new Set([...kept, ...needed])])
+    await Promise.all([
+      ...drafts.value.map((draft) => draft.changeTask({ languages: chosen })),
+      ...returning.map((text) => find(text.language, text.variant)?.restore(text)),
+    ])
   }
 
   /** Without its review a text cannot be approved. */

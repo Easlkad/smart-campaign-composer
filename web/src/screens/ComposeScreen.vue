@@ -317,7 +317,7 @@ async function applyRule(rule: Rule): Promise<boolean> {
 
 function chooseLanguages(languages: string[]) {
   const lost = textLanguages.value.filter((language) => !languages.includes(language)).map(nameLanguage).join(', ')
-  if (!proposal.value || (lost !== '' && !window.confirm(`Kampanyadan çıkarılacak metin: ${lost}. Devam edilsin mi?`))) {
+  if (!proposal.value || (lost !== '' && !window.confirm(`Kampanyadan çıkarılacak metin: ${lost}. Bu sayfadan ayrılmadan dili yeniden seçerseniz geri gelir. Devam edilsin mi?`))) {
     return
   }
   segment.chooseLanguages(languages)
