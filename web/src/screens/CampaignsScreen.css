@@ -31,7 +31,7 @@
 }
 
 /* The menu is right above the header here and offers the same. */
-@media (max-width: 900px) {
+@media (max-width: 56.25rem) {
   .create {
     display: none;
   }

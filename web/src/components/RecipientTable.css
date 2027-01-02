@@ -38,7 +38,7 @@
   font-weight: 600;
 }
 
-@media (max-width: 360px) {
+@media (max-width: 22.5rem) {
   .recipients th,
   .recipients td {
     padding-inline: var(--space-1);

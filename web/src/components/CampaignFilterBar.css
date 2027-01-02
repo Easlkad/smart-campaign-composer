@@ -7,7 +7,7 @@
 
 .more {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
   gap: var(--space-3);
   align-items: end;
 }
@@ -38,7 +38,7 @@
 
 /* All controls in the row are equally high, whatever the browser puts into them. */
 .bar :deep(:is(input:not([type='checkbox']), select, button)) {
-  height: 44px;
+  height: 2.75rem;
 }
 
 .error {
@@ -59,7 +59,7 @@
   display: none;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 37.5rem) {
   .opener {
     display: flex;
     justify-content: center;
