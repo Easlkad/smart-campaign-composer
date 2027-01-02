@@ -100,6 +100,8 @@ func describeError(err error) (int, apiError) {
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_angle", Message: compose.ErrInvalidAngle.Error()}
 	case errors.Is(err, compose.ErrInvalidLanguage) && !errors.Is(err, compose.ErrUnusableAnswer):
 		return http.StatusUnprocessableEntity, apiError{Code: "invalid_language", Message: compose.ErrInvalidLanguage.Error()}
+	case errors.Is(err, compose.ErrInvalidLanguages):
+		return http.StatusUnprocessableEntity, apiError{Code: "invalid_language", Message: compose.ErrInvalidLanguages.Error()}
 	case errors.Is(err, campaign.ErrNotFound):
 		return http.StatusNotFound, apiError{Code: "campaign_not_found", Message: campaign.ErrNotFound.Error()}
 	case errors.Is(err, campaign.ErrRevisionNotFound):

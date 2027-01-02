@@ -43,6 +43,9 @@ type draftRequest struct {
 	Texts []campaign.Text `json:"texts"`
 	// AngleB is empty or missing without an A/B test.
 	AngleB content.Angle `json:"angle_b"`
+	// Languages may be missing. A new campaign then gets all that are offered,
+	// and a saved one keeps its own.
+	Languages []string `json:"languages"`
 }
 
 func (r draftRequest) draft() (campaign.Draft, error) {
@@ -53,7 +56,7 @@ func (r draftRequest) draft() (campaign.Draft, error) {
 		// Without an A/B test nobody has to know about variants.
 		r.Texts[i].Variant = cmp.Or(text.Variant, content.A)
 	}
-	return campaign.Draft{Rule: *r.Rule, Texts: r.Texts, AngleB: r.AngleB}, nil
+	return campaign.Draft{Rule: *r.Rule, Texts: r.Texts, AngleB: r.AngleB, Languages: r.Languages}, nil
 }
 
 type createCampaignRequest struct {

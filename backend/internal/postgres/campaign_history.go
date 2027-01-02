@@ -126,7 +126,8 @@ const historyQuery = `
 	)
 	SELECT last.number, last.group_start, last.kind, last.version, line.number - line.first + 1, first.at, last.at, last.details,
 		(SELECT jsonb_build_object('username', username, 'name', name) FROM users WHERE users.id = last.actor_id),
-		last.draft, previous.version, previous.draft, line.first
+		last.draft, previous.version, previous.draft, line.first,
+		(SELECT language FROM campaigns WHERE id = $1)
 	FROM line
 	CROSS JOIN LATERAL (SELECT * FROM campaign_events WHERE campaign_id = $1 AND number = line.number LIMIT 1) last
 	CROSS JOIN LATERAL (SELECT at, version FROM campaign_events WHERE campaign_id = $1 AND number = line.first LIMIT 1) first
@@ -154,9 +155,12 @@ func (c *Campaigns) History(ctx context.Context, id string, request campaign.His
 		var event campaign.Event
 		var after, previous *campaign.Snapshot
 		var first int
+		var mainLanguage string
 		err := row.Scan(&event.Number, &event.GroupStart, &event.Kind, &event.Version, &event.Saves, &event.BeganAt, &event.At, &event.Details,
-			&event.By, &after, &event.PreviousVersion, &previous, &first)
+			&event.By, &after, &event.PreviousVersion, &previous, &first, &mainLanguage)
 		if after != nil && previous != nil {
+			previous.FillLanguages(mainLanguage)
+			after.FillLanguages(mainLanguage)
 			event.Changes = new(campaign.Compare(*previous, *after))
 		}
 		firsts = append(firsts, first)
@@ -180,10 +184,12 @@ func (c *Campaigns) Revision(ctx context.Context, id string, version int) (campa
 	if err != nil {
 		return campaign.Revision{}, err
 	}
-	query := `SELECT version, at, ` + personColumn("campaign_events", "actor_id") + `, draft
+	query := `SELECT version, at, ` + personColumn("campaign_events", "actor_id") + `, draft,
+			(SELECT language FROM campaigns WHERE id = $1)
 		FROM campaign_events WHERE campaign_id = $1 AND version = $2 AND draft IS NOT NULL`
-	revision := campaign.Revision{}
-	err = c.pool.QueryRow(ctx, query, campaignID, version).Scan(&revision.Version, &revision.At, &revision.By, &revision.Snapshot)
+	var revision campaign.Revision
+	var mainLanguage string
+	err = c.pool.QueryRow(ctx, query, campaignID, version).Scan(&revision.Version, &revision.At, &revision.By, &revision.Snapshot, &mainLanguage)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if err := c.confirmExists(ctx, campaignID); err != nil {
 			return campaign.Revision{}, err
@@ -193,6 +199,7 @@ func (c *Campaigns) Revision(ctx context.Context, id string, version int) (campa
 	if err != nil {
 		return campaign.Revision{}, fmt.Errorf("read revision: %w", err)
 	}
+	revision.FillLanguages(mainLanguage)
 	return revision, nil
 }
 

@@ -128,7 +128,7 @@ func TestDeletedCustomersAreInNoQuery(t *testing.T) {
 	if err != nil || !slices.Equal(vocabulary.Cities, []string{"İstanbul"}) {
 		t.Errorf("cities: got %v, error %v", vocabulary.Cities, err)
 	}
-	samples, err := segments.SampleRecipients(t.Context(), everybody, content.Readers{Language: "tr", MainLanguage: "tr"}, 10)
+	samples, err := segments.SampleRecipients(t.Context(), everybody, content.Readers{Language: "tr", MainLanguage: "tr", Languages: []string{"tr", "en"}}, 10)
 	if err != nil || len(samples) != 2 || slices.ContainsFunc(samples, func(sample content.Recipient) bool { return sample.FirstName == "" }) {
 		t.Errorf("samples: got %+v, error %v", samples, err)
 	}

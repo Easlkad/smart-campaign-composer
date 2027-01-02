@@ -140,7 +140,7 @@ func (s *Segments) SampleRecipients(
 	if err != nil {
 		return nil, err
 	}
-	args = append(args, limit-1, content.LanguagesOf(readers.MainLanguage), readers.MainLanguage, readers.Language)
+	args = append(args, limit-1, readers.Languages, readers.MainLanguage, readers.Language)
 	places := len(args)
 	filter = fmt.Sprintf("(%s) AND %s = $%d", filter, textLanguage(places-2, places-1), places)
 

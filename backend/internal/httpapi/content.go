@@ -37,6 +37,8 @@ type composeContentRequest struct {
 	// Language is the one of this text, MainLanguage the one of the brief.
 	Language     string `json:"language"`
 	MainLanguage string `json:"main_language"`
+	// Languages are all of the campaign, or missing when nobody has chosen.
+	Languages []string `json:"languages"`
 	// Alternative asks for text B of an A/B test.
 	Alternative *compose.Alternative `json:"alternative"`
 	// CampaignID is empty as long as the campaign has not been saved.
@@ -49,7 +51,7 @@ func (r composeContentRequest) task() (compose.Task, error) {
 	}
 	return compose.Task{
 		Brief: r.Brief, Rule: *r.Rule,
-		Readers:     content.Readers{Language: r.Language, MainLanguage: r.MainLanguage},
+		Readers:     content.Readers{Language: r.Language, MainLanguage: r.MainLanguage, Languages: r.Languages},
 		Alternative: r.Alternative,
 	}, nil
 }

@@ -262,7 +262,7 @@ func TestSampleRecipientsComeFromTheAudience(t *testing.T) {
 	segments := NewSegments(newSegmentTestPool(t))
 	sample := func(language, mainLanguage string, limit int, conditions ...segment.Condition) []string {
 		t.Helper()
-		readers := content.Readers{Language: language, MainLanguage: mainLanguage}
+		readers := content.Readers{Language: language, MainLanguage: mainLanguage, Languages: []string{"tr", "en"}}
 		samples, err := segments.SampleRecipients(t.Context(), segment.Rule{Conditions: conditions}, readers, limit)
 		if err != nil {
 			t.Fatalf("find samples: %v", err)
@@ -287,6 +287,11 @@ func TestSampleRecipientsComeFromTheAudience(t *testing.T) {
 		if got := sample(tt.language, tt.mainLanguage, 3, istanbul); !slices.Equal(got, tt.want) {
 			t.Errorf("the text in %q of a brief in %q: got %v, want %v", tt.language, tt.mainLanguage, got, tt.want)
 		}
+	}
+	onlyTurkish := content.Readers{Language: "tr", MainLanguage: "tr", Languages: []string{"tr"}}
+	everybody, err := segments.SampleRecipients(t.Context(), segment.Rule{Conditions: []segment.Condition{istanbul}}, onlyTurkish, 5)
+	if err != nil || len(everybody) != 3 {
+		t.Errorf("without an English text: got %v, error %v, want Bora too", everybody, err)
 	}
 	if got := sample("tr", "tr", 2); len(got) != 2 {
 		t.Errorf("got %v, want 2 of 3 customers", got)

@@ -132,6 +132,8 @@ func TestCampaignEndpoints(t *testing.T) {
 		{"GET", "/campaigns/creators", ``, http.StatusOK, `{"creators":[{"username":"ada","name":"Ada"}]}`},
 		{"GET", "/campaigns/7", ``, http.StatusOK, `"id":"7"`},
 		{"PUT", "/campaigns/7", `{"version":2,` + draft + `}`, http.StatusOK, `"version":3`},
+		{"PUT", "/campaigns/7", `{"version":2,"languages":["tr","fr"],` + draft + `}`, http.StatusOK, `"languages":["tr","fr"]`},
+		{"POST", "/campaigns", `{"brief":"x","unsupported":[],"languages":["tr"],` + draft + `}`, http.StatusCreated, `"languages":["tr"]`},
 		{"PUT", "/campaigns/7", `{"version":1,` + draft + `}`, http.StatusConflict, "approval_request_changed"},
 		{"PUT", "/campaigns/7", `{"version":1,"approval_requested_at":"2027-01-02T10:00:00.123456Z",` + draft + `}`, http.StatusOK, `"version":2`},
 		{"POST", "/campaigns/7/approve", `{"version":2}`, http.StatusOK, `"gaps_accepted":false`},

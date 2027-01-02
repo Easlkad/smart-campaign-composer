@@ -63,6 +63,11 @@ func TestContentFactsAreLoadedOnce(t *testing.T) {
 			}
 		}
 	}
+	inFrenchToo := content.Readers{Language: "tr", MainLanguage: "tr", Languages: []string{"tr", "fr"}}
+	if _, err := facts.SampleRecipients(t.Context(), livingIn("Ankara"), inFrenchToo, 3); err != nil || source.calls != 8 {
+		t.Errorf("other languages have other readers: got %d calls, error %v", source.calls, err)
+	}
+	source.calls--
 	if source.calls != 7 {
 		t.Errorf("asked the database %d times, want once for the vocabulary and three times for each rule", source.calls)
 	}

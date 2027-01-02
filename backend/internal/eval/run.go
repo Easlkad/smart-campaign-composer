@@ -82,7 +82,7 @@ func Run(ctx context.Context, model Model, customers Customers, shop Shop, optio
 		proposal, err := segmentComposer.Compose(ctx, c.Brief)
 		return segmentAnswer{asked: c, proposal: proposal, err: err}
 	})
-	contentComposer := compose.NewContentComposer(model, customers, trustedSites)
+	contentComposer := compose.NewContentComposer(model, customers, trustedSites, nil)
 	contentTrials := repeat(contents, options, func(c ContentCase) trial {
 		draft, err := contentComposer.Compose(ctx, c.task(), func(compose.ContentProgress) error { return nil })
 		return newContentTrial(c, draft, err)

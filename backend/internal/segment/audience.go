@@ -16,10 +16,24 @@ type LanguageAudience struct {
 	Language string `json:"language"`
 	// TextLanguage is the language that they are written to in.
 	TextLanguage string `json:"text_language"`
-	Total        int    `json:"total"`
-	SMS          int    `json:"sms"`
-	Email        int    `json:"email"`
+	// Available means that a campaign can choose this language.
+	Available bool `json:"available"`
+	Total     int  `json:"total"`
+	SMS       int  `json:"sms"`
+	Email     int  `json:"email"`
 }
 
 // Reachable is false when nobody of them gave consent.
 func (a LanguageAudience) Reachable() bool { return a.SMS+a.Email > 0 }
+
+// SuggestLanguages returns the main language and every available one that
+// somebody speaks who may be contacted.
+func (a Audience) SuggestLanguages(mainLanguage string) []string {
+	suggested := []string{mainLanguage}
+	for _, group := range a.Languages {
+		if group.Available && group.Reachable() && group.Language != mainLanguage {
+			suggested = append(suggested, group.Language)
+		}
+	}
+	return suggested
+}

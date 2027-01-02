@@ -69,10 +69,11 @@ type Service struct {
 	audience Audience
 	// trusted are the sites that a text may link to.
 	trusted content.Sites
+	offered content.Languages
 }
 
-func NewService(store Store, audience Audience, trusted content.Sites) *Service {
-	return &Service{store: store, audience: audience, trusted: trusted}
+func NewService(store Store, audience Audience, trusted content.Sites, offered content.Languages) *Service {
+	return &Service{store: store, audience: audience, trusted: trusted, offered: offered}
 }
 
 // Create saves a draft. Its content may still have problems, which only
@@ -83,7 +84,10 @@ func (s *Service) Create(ctx context.Context, by account.UserID, origin Origin, 
 		return Campaign{}, err
 	}
 	origin.Brief = brief
-	if err := checkTexts(origin.Language, draft); err != nil {
+	if draft.Languages, err = s.chooseLanguages(origin.Language, draft.Languages, nil); err != nil {
+		return Campaign{}, err
+	}
+	if err := checkTexts(draft); err != nil {
 		return Campaign{}, err
 	}
 	if err := s.checkRule(ctx, draft.Rule); err != nil {
@@ -129,7 +133,10 @@ func (s *Service) Update(ctx context.Context, id string, by account.UserID, vers
 	if err != nil {
 		return Campaign{}, err
 	}
-	if err := checkTexts(saved.Language, draft); err != nil {
+	if draft.Languages, err = s.chooseLanguages(saved.Language, draft.Languages, saved.Languages); err != nil {
+		return Campaign{}, err
+	}
+	if err := checkTexts(draft); err != nil {
 		return Campaign{}, err
 	}
 	draft.rememberOrigins(saved.Draft)
@@ -170,7 +177,10 @@ func (s *Service) Restore(ctx context.Context, id string, by account.UserID, res
 	if err := s.checkRule(ctx, old.Rule); err != nil {
 		return Campaign{}, err
 	}
-	if err := checkTexts(saved.Language, old.Draft); err != nil {
+	if err := s.checkOldLanguages(saved.Language, old.Languages, saved.Languages); err != nil {
+		return Campaign{}, err
+	}
+	if err := checkTexts(old.Draft); err != nil {
 		return Campaign{}, err
 	}
 	if old.Draft.sameAs(saved.Draft) {

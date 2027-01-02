@@ -19,16 +19,11 @@ var asksForPasswords = regexp.MustCompile(`(?i)şifre(ni|nizi|lerini) (gir|yaz|g
 // WriteContent fills a fixed text with the discount of the brief. It does not
 // say anything about the customers, so it fits every rule.
 func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest, onPiece func(string) error) error {
-	write := writeEnglish
-	if request.Language == "tr" {
-		write = writeTurkish
-	}
+	var angle content.Angle
 	if request.Alternative != nil {
-		write = func(discount string) content.Content {
-			return writeAngle(request.Alternative.Angle, request.Language, discount)
-		}
+		angle = request.Alternative.Angle
 	}
-	answer, err := json.Marshal(write(findDiscount(request.Brief)))
+	answer, err := json.Marshal(write(request.Language, angle, findDiscount(request.Brief)))
 	if asksForPasswords.MatchString(request.Brief) {
 		answer = []byte(`{"declined":"fraud","sms":"","email_subject":"","email_body":""}`)
 	}
@@ -45,41 +40,6 @@ func (m Model) WriteContent(ctx context.Context, request compose.ContentRequest,
 		}
 	}
 	return nil
-}
-
-func writeTurkish(discount string) content.Content {
-	offer := turkishOffer(discount)
-	return content.Content{
-		SMS:          "Merhaba {{first_name}}, " + offer + " seni bekliyor! Kaçırmadan göz at.",
-		EmailSubject: "{{first_name}}, " + offer + " seni bekliyor",
-		EmailBody: "Merhaba {{first_name}},\n\nSeni yeniden aramızda görmek isteriz: " + offer +
-			" seni bekliyor.\n\nSevgiler",
-	}
-}
-
-// writeEnglish also serves the languages that the mock does not know.
-func writeEnglish(discount string) content.Content {
-	offer := englishOffer(discount)
-	return content.Content{
-		SMS:          "Hi {{first_name}}, " + offer + " is waiting for you! Take a look.",
-		EmailSubject: "{{first_name}}, " + offer + " is waiting for you",
-		EmailBody: "Hi {{first_name}},\n\nWe would love to see you again: " + offer +
-			" is waiting for you.\n\nBest wishes",
-	}
-}
-
-func turkishOffer(discount string) string {
-	if discount == "" {
-		return "sana özel fırsatlar"
-	}
-	return "%" + discount + " indirim"
-}
-
-func englishOffer(discount string) string {
-	if discount == "" {
-		return "a special offer"
-	}
-	return discount + "% off"
 }
 
 func wait(ctx context.Context, delay time.Duration) error {

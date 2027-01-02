@@ -2,13 +2,11 @@ package compose
 
 import (
 	"context"
-	"errors"
+	"slices"
 
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 )
-
-var ErrInvalidLanguage = errors.New("a language must be a two-letter code, such as tr")
 
 // AudienceStore counts customers in the customer data.
 type AudienceStore interface {
@@ -21,24 +19,28 @@ type AudienceStore interface {
 
 // AudienceCounter counts the customers that a rule selects.
 type AudienceCounter struct {
-	store AudienceStore
+	store   AudienceStore
+	offered content.Languages
 }
 
-func NewAudienceCounter(store AudienceStore) *AudienceCounter {
-	return &AudienceCounter{store: store}
+func NewAudienceCounter(store AudienceStore, offered content.Languages) *AudienceCounter {
+	return &AudienceCounter{store: store, offered: offered}
 }
 
 // Count validates its arguments first, because they may come from the browser.
-func (c *AudienceCounter) Count(ctx context.Context, rule segment.Rule, mainLanguage string) (segment.Audience, error) {
-	if !content.IsLanguage(mainLanguage) {
-		return segment.Audience{}, ErrInvalidLanguage
+// Chosen is nil when nobody has chosen the languages yet.
+func (c *AudienceCounter) Count(ctx context.Context, rule segment.Rule, mainLanguage string, chosen []string) (segment.Audience, error) {
+	languages, err := ChooseLanguages(c.offered, mainLanguage, chosen)
+	if err != nil {
+		return segment.Audience{}, err
 	}
 	if err := c.validate(ctx, rule); err != nil {
 		return segment.Audience{}, err
 	}
 	audience, err := c.store.CountAudience(ctx, rule)
 	for i, group := range audience.Languages {
-		audience.Languages[i].TextLanguage = content.LanguageFor(group.Language, mainLanguage, content.LanguagesOf(mainLanguage))
+		audience.Languages[i].TextLanguage = content.LanguageFor(group.Language, mainLanguage, languages)
+		audience.Languages[i].Available = slices.Contains(c.offered.With(mainLanguage), group.Language)
 	}
 	return audience, err
 }

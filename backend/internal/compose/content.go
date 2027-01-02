@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"smart-campaign-composer/internal/content"
@@ -85,13 +86,6 @@ type Task struct {
 	WrittenFor *segment.Rule
 }
 
-func (t Task) checkLanguages() error {
-	if !content.IsLanguage(t.Language) || !content.IsLanguage(t.MainLanguage) {
-		return ErrInvalidLanguage
-	}
-	return nil
-}
-
 // Preview is the content as one customer would receive it.
 type Preview struct {
 	FirstName string          `json:"first_name"`
@@ -134,10 +128,11 @@ type ContentComposer struct {
 	store ContentStore
 	// trusted are the sites that a text may link to.
 	trusted content.Sites
+	offered content.Languages
 }
 
-func NewContentComposer(model ContentModel, store ContentStore, trusted content.Sites) *ContentComposer {
-	return &ContentComposer{model: model, store: store, trusted: trusted}
+func NewContentComposer(model ContentModel, store ContentStore, trusted content.Sites, offered content.Languages) *ContentComposer {
+	return &ContentComposer{model: model, store: store, trusted: trusted, offered: offered}
 }
 
 // Compose reports the text while it is being written. A text that breaks a
@@ -199,8 +194,13 @@ func (c *ContentComposer) Check(ctx context.Context, task Task, edited content.C
 
 // findSamples checks the task and returns a few of its readers.
 func (c *ContentComposer) findSamples(ctx context.Context, task Task) ([]content.Recipient, error) {
-	if err := task.checkLanguages(); err != nil {
+	readers := task.Readers
+	var err error
+	if readers.Languages, err = ChooseLanguages(c.offered, readers.MainLanguage, readers.Languages); err != nil {
 		return nil, err
+	}
+	if !slices.Contains(readers.Languages, readers.Language) {
+		return nil, ErrInvalidLanguages
 	}
 	vocabulary, err := c.store.Vocabulary(ctx)
 	if err != nil {
@@ -209,7 +209,7 @@ func (c *ContentComposer) findSamples(ctx context.Context, task Task) ([]content
 	if err := task.Rule.Validate(vocabulary); err != nil {
 		return nil, err
 	}
-	return c.store.SampleRecipients(ctx, task.Rule, task.Readers, maxPreviews)
+	return c.store.SampleRecipients(ctx, task.Rule, readers, maxPreviews)
 }
 
 func decodeContent(answer []byte) (content.Content, error) {

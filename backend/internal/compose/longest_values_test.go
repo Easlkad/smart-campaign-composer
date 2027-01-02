@@ -50,7 +50,7 @@ func TestOnlyTheAudienceCanMakeATextTooLong(t *testing.T) {
 			task := taskFor("brief")
 			task.Rule = tt.rule
 			written := content.Content{SMS: tt.sms, EmailSubject: "Konu", EmailBody: "Metin"}
-			draft, err := NewContentComposer(&writingModel{}, twoAudiences{asked: &asked}, nil).Check(t.Context(), task, written)
+			draft, err := NewContentComposer(&writingModel{}, twoAudiences{asked: &asked}, nil, content.Languages{"tr", "en"}).Check(t.Context(), task, written)
 			if err != nil {
 				t.Fatal(err)
 			}

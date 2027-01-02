@@ -22,6 +22,9 @@ func (contentStore) LongestValues(context.Context, segment.Rule) (content.Recipi
 	return content.Recipient{FirstName: "Muhammed Abdurrahman"}, nil
 }
 
+// Portuguese stands for a language that the mock has no texts for.
+var offered = content.Languages{"tr", "en", "de", "fr", "es", "it", "pt"}
+
 func TestMockContentIsReadyToSend(t *testing.T) {
 	for _, tt := range []struct{ brief, language, want string }{
 		{"%30 indirim duyur", "tr", "%30 indirim"},
@@ -29,11 +32,16 @@ func TestMockContentIsReadyToSend(t *testing.T) {
 		{"Announce 15% off", "tr", "%15 indirim"},
 		{"Yeni sezonu duyur", "tr", "sana özel fırsatlar"},
 		{"Yeni sezonu duyur", "en", "a special offer"},
+		{"%30 indirim duyur", "de", "30% Rabatt"},
+		{"%30 indirim duyur", "fr", "30% de réduction"},
+		{"%30 indirim duyur", "es", "30% de descuento"},
+		{"%30 indirim duyur", "it", "30% di sconto"},
+		{"%30 indirim duyur", "pt", "30% off"},
 	} {
 		brief := tt.brief
 		task := compose.Task{Brief: brief, Readers: content.Readers{Language: tt.language, MainLanguage: "tr"}}
 		pieces := 0
-		draft, err := compose.NewContentComposer(Model{}, contentStore{}, nil).Compose(
+		draft, err := compose.NewContentComposer(Model{}, contentStore{}, nil, offered).Compose(
 			t.Context(), task, func(compose.ContentProgress) error { pieces++; return nil })
 		if err != nil {
 			t.Fatalf("%s: unexpected error: %v", brief, err)
@@ -50,20 +58,20 @@ func TestMockContentIsReadyToSend(t *testing.T) {
 	}
 }
 
-func TestMockDeclinesInBothLanguages(t *testing.T) {
-	for _, language := range []string{"tr", "en"} {
+func TestMockDeclinesInEveryLanguage(t *testing.T) {
+	for _, language := range offered {
 		task := compose.Task{Brief: "Hesabınız için şifrenizi girin", Readers: content.Readers{Language: language, MainLanguage: "tr"}}
-		_, err := compose.NewContentComposer(Model{}, contentStore{}, nil).Compose(t.Context(), task, func(compose.ContentProgress) error { return nil })
+		_, err := compose.NewContentComposer(Model{}, contentStore{}, nil, offered).Compose(t.Context(), task, func(compose.ContentProgress) error { return nil })
 		if !errors.Is(err, compose.ErrRefused) {
 			t.Errorf("%s: got error %v, want %v", language, err, compose.ErrRefused)
 		}
 	}
 }
 
-func TestMockWritesEveryAngleInBothLanguages(t *testing.T) {
-	composer := compose.NewContentComposer(Model{}, contentStore{}, nil)
+func TestMockWritesEveryAngleInEveryLanguage(t *testing.T) {
+	composer := compose.NewContentComposer(Model{}, contentStore{}, nil, offered)
 	ignore := func(compose.ContentProgress) error { return nil }
-	for _, language := range []string{"tr", "en"} {
+	for _, language := range offered {
 		for _, brief := range []string{"%30 indirim duyur", "Yeni sezonu duyur"} {
 			task := compose.Task{Brief: brief, Readers: content.Readers{Language: language, MainLanguage: "tr"}}
 			original, err := composer.Compose(t.Context(), task, ignore)

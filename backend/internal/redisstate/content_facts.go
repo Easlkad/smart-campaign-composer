@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -60,7 +61,7 @@ func (f *ContentFacts) LongestValues(ctx context.Context, rule segment.Rule) (co
 func (f *ContentFacts) SampleRecipients(
 	ctx context.Context, rule segment.Rule, readers content.Readers, limit int,
 ) ([]content.Recipient, error) {
-	key, err := ruleKey(fmt.Sprintf("samples:%s:%s:%d", readers.Language, readers.MainLanguage, limit), rule)
+	key, err := ruleKey(fmt.Sprintf("samples:%s:%s:%s:%d", readers.Language, readers.MainLanguage, strings.Join(readers.Languages, ","), limit), rule)
 	if err != nil {
 		return nil, err
 	}

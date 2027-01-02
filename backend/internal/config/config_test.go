@@ -20,7 +20,8 @@ func TestLoadAPIUsesDefaults(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	want := API{HTTPAddr: ":8080", DatabaseURL: "postgres://db", RedisAddr: "redis:6379", LLM: LLM{AnthropicModel: "claude-haiku-5-5"}, LLMCallsPerHour: 200, SecureCookies: true}
+	want := API{HTTPAddr: ":8080", DatabaseURL: "postgres://db", RedisAddr: "redis:6379", LLM: LLM{AnthropicModel: "claude-haiku-5-5"}, LLMCallsPerHour: 200,
+		Languages: content.Languages{"tr", "en", "de", "fr", "es", "it"}, SecureCookies: true}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -35,6 +36,7 @@ func TestLoadAPIReadsEverySetting(t *testing.T) {
 		"ANTHROPIC_MODEL":    "test-model",
 		"LLM_CALLS_PER_HOUR": "7",
 		"TRUSTED_SITES":      "magaza.example,www.magaza.com.tr",
+		"LANGUAGES":          "tr,ar",
 		"SECURE_COOKIES":     "false",
 	}))
 	if err != nil {
@@ -44,7 +46,7 @@ func TestLoadAPIReadsEverySetting(t *testing.T) {
 	want := API{
 		HTTPAddr: ":9000", DatabaseURL: "postgres://db", RedisAddr: "redis:6379",
 		LLM: LLM{AnthropicAPIKey: "test-key", AnthropicModel: "test-model"}, LLMCallsPerHour: 7,
-		TrustedSites: content.Sites{"magaza.example", "www.magaza.com.tr"},
+		TrustedSites: content.Sites{"magaza.example", "www.magaza.com.tr"}, Languages: content.Languages{"tr", "ar"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -136,5 +138,17 @@ func TestDemoUsersAreOffUnlessWanted(t *testing.T) {
 		if got, err := WantsDemoUsers(lookupIn(map[string]string{"DEMO_USERS": value})); got != want || err != nil {
 			t.Errorf("%q: got %t, error %v", value, got, err)
 		}
+	}
+}
+
+func TestLanguagesAreASetting(t *testing.T) {
+	needed := map[string]string{"DATABASE_URL": "x", "REDIS_ADDR": "x"}
+	got, err := LoadAPI(lookupIn(needed))
+	if want := (content.Languages{"tr", "en", "de", "fr", "es", "it"}); err != nil || !reflect.DeepEqual(got.Languages, want) {
+		t.Errorf("without a setting: got %q, error %v", got.Languages, err)
+	}
+	needed["LANGUAGES"] = "Turkish"
+	if _, err := LoadAPI(lookupIn(needed)); err == nil {
+		t.Error("accepted a language that is no code")
 	}
 }

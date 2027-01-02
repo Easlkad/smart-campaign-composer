@@ -54,6 +54,7 @@ services:
       LLM_CALLS_PER_HOUR: ${LLM_CALLS_PER_HOUR:-}
       # Without a colon, an empty value stays empty and forbids every link.
       TRUSTED_SITES: ${TRUSTED_SITES-magaza.example}
+      LANGUAGES: ${LANGUAGES:-}
       # There is no HTTPS on localhost.
       SECURE_COOKIES: ${SECURE_COOKIES:-false}
     ports:

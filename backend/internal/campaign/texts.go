@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"smart-campaign-composer/internal/compose"
 	"smart-campaign-composer/internal/content"
 	"smart-campaign-composer/internal/segment"
 	"smart-campaign-composer/internal/validation"
@@ -56,20 +55,16 @@ func (e *MissingVariantError) Error() string {
 }
 
 // checkTexts runs on every save, because the texts come from the browser.
-func checkTexts(mainLanguage string, draft Draft) error {
-	if !content.IsLanguage(mainLanguage) {
-		return compose.ErrInvalidLanguage
-	}
+func checkTexts(draft Draft) error {
 	var problems validation.Problems
 	if draft.AngleB != "" && !draft.AngleB.Known() {
 		problems.AddCoded("angle_b", "angle", "", "unknown value %q", draft.AngleB)
 	}
-	allowed := content.LanguagesOf(mainLanguage)
 	seen := map[textKey]bool{}
 	for _, text := range draft.Texts {
 		key := textKey{text.Language, text.Variant}
-		if seen[key] || !slices.Contains(allowed, text.Language) {
-			problems.AddCoded(text.Language, "language", "", "must appear once for each variant and be one of: %s", strings.Join(allowed, ", "))
+		if seen[key] || !slices.Contains(draft.Languages, text.Language) {
+			problems.AddCoded(text.Language, "language", "", "must appear once for each variant and be one of: %s", strings.Join(draft.Languages, ", "))
 		}
 		if text.Variant != content.A && (text.Variant != content.B || draft.AngleB == "") {
 			problems.AddCoded(text.Language, "variant", "", "must be a, or b in a campaign with an angle for it")
@@ -94,6 +89,7 @@ func (d *Draft) rememberOrigins(saved Draft) {
 	for _, text := range saved.Texts {
 		origins[textKey{text.Language, text.Variant}] = cmp.Or(text.WrittenFor, &saved.Rule)
 	}
+	d.Texts = slices.Clone(d.Texts) // They still belong to the caller.
 	for i, text := range d.Texts {
 		if text.WrittenFor == nil {
 			d.Texts[i].WrittenFor = origins[textKey{text.Language, text.Variant}]
@@ -101,10 +97,11 @@ func (d *Draft) rememberOrigins(saved Draft) {
 	}
 }
 
-// sameAs ignores the order of the texts.
+// sameAs ignores the order of the texts and of the languages.
 func (d Draft) sameAs(other Draft) bool { return reflect.DeepEqual(d.ordered(), other.ordered()) }
 
 func (d Draft) ordered() Draft {
+	d.Languages = slices.Sorted(slices.Values(d.Languages))
 	d.Texts = slices.Clone(d.Texts)
 	for i, text := range d.Texts {
 		d.Texts[i].WrittenFor = cmp.Or(text.WrittenFor, &d.Rule)
@@ -157,7 +154,7 @@ func (c Campaign) findMissingTexts(audience segment.Audience, fallbacksAccepted 
 		if !group.Reachable() {
 			continue
 		}
-		needed := content.LanguageFor(group.Language, c.Language, content.LanguagesOf(c.Language))
+		needed := content.LanguageFor(group.Language, c.Language, c.Languages)
 		if slices.Contains(fallbacksAccepted, needed) {
 			needed = content.LanguageFor(group.Language, c.Language, available)
 		}

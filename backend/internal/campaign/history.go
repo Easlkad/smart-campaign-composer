@@ -116,9 +116,11 @@ type History struct {
 
 // Changes tells what is different between two versions.
 type Changes struct {
-	Rule   bool         `json:"rule"`
-	AngleB bool         `json:"angle_b"`
-	Texts  []TextChange `json:"texts"`
+	Rule   bool `json:"rule"`
+	AngleB bool `json:"angle_b"`
+	// Languages is about the choice, not about the texts.
+	Languages bool         `json:"languages"`
+	Texts     []TextChange `json:"texts"`
 }
 
 type TextChange struct {
@@ -131,7 +133,10 @@ type TextChange struct {
 
 // Compare lists the texts by language and variant.
 func Compare(before, after Snapshot) Changes {
-	changes := Changes{Rule: !before.Rule.Equal(after.Rule), AngleB: before.AngleB != after.AngleB, Texts: []TextChange{}}
+	changes := Changes{
+		Rule: !before.Rule.Equal(after.Rule), AngleB: before.AngleB != after.AngleB, Texts: []TextChange{},
+		Languages: !slices.Equal(before.ordered().Languages, after.ordered().Languages),
+	}
 	old := before.textsByKey()
 	for key, text := range after.textsByKey() {
 		previous, existed := old[key]
